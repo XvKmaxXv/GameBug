@@ -1,0 +1,64 @@
+@import "tailwindcss";
+
+:root {
+  color-scheme: dark;
+  font-family:
+    Inter,
+    system-ui,
+    -apple-system,
+    "Segoe UI",
+    Roboto,
+    sans-serif;
+}
+
+body {
+  margin: 0;
+  background-color: var(--color-slate-900);
+}
+
+/* Tipografia da documentação renderizada a partir de markdown. */
+.docs-content h1 {
+  @apply mb-4 text-3xl font-bold text-white;
+}
+.docs-content h2 {
+  @apply mt-8 mb-3 text-2xl font-semibold text-white;
+}
+.docs-content h3 {
+  @apply mt-6 mb-2 text-xl font-semibold text-white;
+}
+.docs-content p {
+  @apply mb-4 leading-7 text-slate-300;
+}
+.docs-content ul {
+  @apply mb-4 list-disc pl-6 text-slate-300;
+}
+.docs-content ol {
+  @apply mb-4 list-decimal pl-6 text-slate-300;
+}
+.docs-content li {
+  @apply mb-1 leading-7;
+}
+.docs-content code {
+  @apply rounded bg-slate-800 px-1.5 py-0.5 text-sm text-violet-200;
+}
+.docs-content strong {
+  @apply text-white;
+}
+.docs-content a {
+  @apply text-violet-300 underline underline-offset-4;
+}
+.docs-content table {
+  @apply mb-6 w-full border-collapse text-left text-sm;
+}
+.docs-content th {
+  @apply border-b border-slate-700 px-3 py-2 font-semibold text-white;
+}
+.docs-content td {
+  @apply border-b border-slate-800 px-3 py-2 align-top text-slate-300;
+}
+.docs-content blockquote {
+  @apply mb-4 border-l-4 border-violet-500 bg-slate-800/50 px-4 py-2;
+}
+.docs-content blockquote p {
+  @apply mb-0;
+}

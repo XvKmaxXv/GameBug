@@ -1,0 +1,114 @@
+import type { INestApplication } from "@nestjs/common";
+import { DocumentBuilder, type OpenAPIObject, SwaggerModule } from "@nestjs/swagger";
+import type { Request, Response } from "express";
+import helmet from "helmet";
+import { Logger } from "nestjs-pino";
+import { cleanupOpenApiDoc, ZodValidationPipe } from "nestjs-zod";
+import { ProblemDetailsFilter } from "./common/problem-details.filter";
+import { ENV } from "./config/env.module";
+import type { Env } from "./config/env";
+
+/** Tags do Swagger, na ordem em que aparecem. Tags sem rotas são aceitas. */
+export const OPENAPI_TAGS = [
+  {
+    name: "Autenticação",
+    description: "Login, logout, renovação de token, cadastro e recuperação de senha.",
+  },
+  { name: "Catálogo", description: "Jogos, busca, filtros, detalhes e avaliações." },
+  { name: "Carrinho e Checkout", description: "Carrinho, cupons, finalização da compra e pedidos." },
+  { name: "Aluguel", description: "Aluguéis ativos e expirados, e renovação." },
+  { name: "Assinatura", description: "Planos, assinatura atual, upgrade, downgrade e cancelamento." },
+  { name: "Biblioteca", description: 'Jogos acessíveis ao usuário e o "Jogar" simulado.' },
+  { name: "Perfil", description: "Dados do usuário, preferências e avatar." },
+  { name: "Lista de desejos", description: "Jogos desejados e a ordem da lista." },
+  { name: "Caixa de e-mail", description: "Caixa de e-mail simulada: o site nunca envia e-mail de verdade." },
+  { name: "Notificações", description: "Notificações da sessão, inclusive as enviadas em tempo real." },
+  {
+    name: "Ferramentas de teste",
+    description:
+      "Ferramentas para preparar cenários de teste: reset da caixa de areia da sessão, relógio de teste e incidentes. Não fazem parte do produto.",
+  },
+  { name: "Sistema", description: "Saúde e configuração da aplicação." },
+] as const;
+
+const SWAGGER_PATH = "api/docs";
+const OPENAPI_PATH = "/api/openapi.json";
+const REDOC_VERSION = "2.5.0";
+
+/** Documento OpenAPI público (sem as rotas de admin). Reutilizado pelo export do snapshot. */
+export function buildOpenApiDocument(app: INestApplication): OpenAPIObject {
+  const builder = new DocumentBuilder()
+    .setTitle("GameBug API")
+    .setDescription(
+      "API do GameBug, um **ambiente de treino de QA**: site de jogos fictícios para praticar testes " +
+        "manuais, de interface e de API. Este documento descreve o **comportamento correto** (o contrato). " +
+        "Jogos, pagamentos e dados são fictícios: não use dados reais.\n\n" +
+        "Erros seguem o padrão Problem Details (RFC 9457), em `application/problem+json`. " +
+        "Dados inválidos respondem **422**.",
+    )
+    .setVersion("0.1.0")
+    .addBearerAuth({ type: "http", scheme: "bearer", bearerFormat: "JWT" }, "bearer");
+  for (const tag of OPENAPI_TAGS) builder.addTag(tag.name, tag.description);
+  return cleanupOpenApiDoc(SwaggerModule.createDocument(app, builder.build()));
+}
+
+function redocHtml(): string {
+  return `<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>GameBug API — ReDoc</title>
+  </head>
+  <body>
+    <redoc spec-url="${OPENAPI_PATH}"></redoc>
+    <script src="https://cdn.redoc.ly/redoc/v${REDOC_VERSION}/bundles/redoc.standalone.js"></script>
+  </body>
+</html>`;
+}
+
+/** Configuração comum da API: usada pelo main.ts e pelos testes. */
+export function configureApp(app: INestApplication): void {
+  const env = app.get<Env>(ENV);
+
+  app.useLogger(app.get(Logger));
+  app.setGlobalPrefix("api");
+  app.useGlobalPipes(new ZodValidationPipe());
+  app.useGlobalFilters(new ProblemDetailsFilter());
+
+  const http = app.getHttpAdapter().getInstance() as { disable(setting: string): void };
+  http.disable("x-powered-by");
+
+  // ReDoc: página própria, com CSP que libera só o script do ReDoc (CDN) e os workers dele.
+  app.use(
+    "/api/redoc",
+    helmet({
+      contentSecurityPolicy: {
+        directives: {
+          scriptSrc: ["'self'", "https://cdn.redoc.ly"],
+          workerSrc: ["'self'", "blob:"],
+          styleSrc: ["'self'", "'unsafe-inline'", "https://fonts.googleapis.com"],
+          fontSrc: ["'self'", "https://fonts.gstatic.com", "data:"],
+          imgSrc: ["'self'", "data:", "https:"],
+        },
+      },
+    }),
+  );
+  app.use((req: Request, res: Response, next: () => void) => {
+    if (req.path === "/api/redoc" || req.path === "/api/redoc/") {
+      res.type("html").send(redocHtml());
+      return;
+    }
+    next();
+  });
+  app.use(helmet());
+
+  app.enableCors({ origin: env.CORS_ORIGINS.length > 0 ? env.CORS_ORIGINS : false, credentials: true });
+
+  SwaggerModule.setup(SWAGGER_PATH, app, () => buildOpenApiDocument(app), {
+    jsonDocumentUrl: OPENAPI_PATH.slice(1),
+    yamlDocumentUrl: "api/openapi.yaml",
+    customSiteTitle: "GameBug API — Swagger",
+    swaggerOptions: { persistAuthorization: true },
+  });
+}

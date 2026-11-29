@@ -1,0 +1,8 @@
+node_modules
+dist
+coverage
+pnpm-lock.yaml
+.superpowers
+apps/api/openapi.json
+apps/api/prisma/migrations
+docs/superpowers

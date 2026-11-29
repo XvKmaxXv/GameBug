@@ -1,0 +1,43 @@
+// Esquema do banco do GameBug. Migrações versionadas em prisma/migrations.
+generator client {
+  provider      = "prisma-client-js"
+  binaryTargets = ["native", "linux-musl-openssl-3.0.x"]
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+/// Sessão de teste: criada a cada login. Guarda o gabarito (bugs ativos) e o relógio próprio.
+model TestSession {
+  id                 String         @id @default(uuid()) @db.Uuid
+  username           String
+  seed               String?
+  /// Gabarito da sessão. Nunca é exposto fora do admin.
+  activeBugs         String[]       @map("active_bugs")
+  /// 16 hexadecimais aleatórios, base dos tokens opacos do frontend.
+  nonce              String
+  /// Deslocamento do relógio de teste, em segundos (CHECK >= 0 na migração).
+  clockOffsetSeconds Int            @default(0) @map("clock_offset_seconds")
+  startedAt          DateTime       @default(now()) @map("started_at") @db.Timestamptz(3)
+  lastSeenAt         DateTime       @map("last_seen_at") @db.Timestamptz(3)
+  events             SessionEvent[]
+
+  @@index([username, startedAt])
+  @@map("test_sessions")
+}
+
+/// Evento relevante de uma sessão (áreas exercitadas, resets...). `at` segue o relógio da sessão.
+model SessionEvent {
+  id        Int         @id @default(autoincrement())
+  sessionId String      @map("session_id") @db.Uuid
+  session   TestSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  at        DateTime    @db.Timestamptz(3)
+  kind      String
+  area      String?
+  data      Json        @default("{}")
+
+  @@index([sessionId, at])
+  @@map("session_events")
+}

@@ -1,0 +1,23 @@
+{
+  "name": "@gamebug/shared",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Schemas Zod e tipos compartilhados entre a API e o frontend do GameBug",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "lint": "eslint .",
+    "test": "echo \"@gamebug/shared: sem testes próprios (cobertos pela API)\""
+  },
+  "dependencies": {
+    "zod": "^3.25.76"
+  },
+  "devDependencies": {
+    "typescript": "~5.9.3"
+  },
+  "files": [
+    "dist"
+  ]
+}
