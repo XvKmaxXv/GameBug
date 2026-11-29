@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link, NavLink, useLocation } from "react-router-dom";
+import { useAuth } from "@/auth/AuthProvider";
 import { Button } from "@/components/ui/button";
 import { MOBILE_QUERY, useMediaQuery } from "@/hooks/useMediaQuery";
 import { t } from "@/i18n/pt-BR";
@@ -30,6 +31,43 @@ function NavLinks({ vertical }: { vertical: boolean }) {
         </li>
       ))}
     </ul>
+  );
+}
+
+/** Área do usuário: logado, o nome, "Minha sessão" e "Sair"; sem login, "Entrar". */
+function UserArea({ vertical }: { vertical: boolean }) {
+  const { status, me, logout } = useAuth();
+  if (status === "carregando") return null;
+  if (status === "anonimo" || !me) {
+    return (
+      <Link
+        to="/login"
+        data-testid="header-entrar"
+        className="block rounded-md bg-violet-600 px-3 py-2 text-sm font-medium text-white hover:bg-violet-500"
+      >
+        {t.auth.entrar}
+      </Link>
+    );
+  }
+  return (
+    <div
+      className={cn("flex gap-2 text-sm", vertical ? "flex-col" : "items-center")}
+      aria-label={t.auth.menuUsuario}
+    >
+      <span data-testid="header-usuario" className="px-3 py-2 text-slate-200">
+        {me.usuario.nome}
+      </span>
+      <Link
+        to="/minha-sessao"
+        data-testid="header-minha-sessao"
+        className="block rounded-md px-3 py-2 text-slate-300 hover:bg-slate-800 hover:text-white"
+      >
+        {t.auth.minhaSessao}
+      </Link>
+      <Button type="button" variant="ghost" data-testid="header-sair" onClick={() => void logout()}>
+        {t.auth.sair}
+      </Button>
+    </div>
   );
 }
 
@@ -69,15 +107,21 @@ export function Header() {
             </svg>
           </Button>
         ) : (
-          <nav aria-label={t.nav.principal}>
-            <NavLinks vertical={false} />
-          </nav>
+          <div className="flex items-center gap-4">
+            <nav aria-label={t.nav.principal}>
+              <NavLinks vertical={false} />
+            </nav>
+            <UserArea vertical={false} />
+          </div>
         )}
       </div>
 
       {isMobile && aberto && (
         <nav id="menu-principal" aria-label={t.nav.principal} className="border-t border-slate-800 px-4 py-2">
           <NavLinks vertical />
+          <div className="mt-2 border-t border-slate-800 pt-2">
+            <UserArea vertical />
+          </div>
         </nav>
       )}
     </header>
