@@ -11,21 +11,117 @@ datasource db {
 
 /// Sessão de teste: criada a cada login. Guarda o gabarito (bugs ativos) e o relógio próprio.
 model TestSession {
-  id                 String         @id @default(uuid()) @db.Uuid
-  username           String
-  seed               String?
+  id                     String         @id @default(uuid()) @db.Uuid
+  username               String
+  seed                   String?
   /// Gabarito da sessão. Nunca é exposto fora do admin.
-  activeBugs         String[]       @map("active_bugs")
+  activeBugs             String[]       @map("active_bugs")
   /// 16 hexadecimais aleatórios, base dos tokens opacos do frontend.
-  nonce              String
+  nonce                  String
   /// Deslocamento do relógio de teste, em segundos (CHECK >= 0 na migração).
-  clockOffsetSeconds Int            @default(0) @map("clock_offset_seconds")
-  startedAt          DateTime       @default(now()) @map("started_at") @db.Timestamptz(3)
-  lastSeenAt         DateTime       @map("last_seen_at") @db.Timestamptz(3)
-  events             SessionEvent[]
+  clockOffsetSeconds     Int            @default(0) @map("clock_offset_seconds")
+  startedAt              DateTime       @default(now()) @map("started_at") @db.Timestamptz(3)
+  lastSeenAt             DateTime       @map("last_seen_at") @db.Timestamptz(3)
+  /// Conta do cadastro dona da sessão (null para os usuários de teste pré-cadastrados).
+  accountId              String?        @map("account_id") @db.Uuid
+  account                Account?       @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  /// Deslocamento do relógio do login (prazos da sessão), em segundos. Só cresce (CHECK >= 0).
+  authClockOffsetSeconds Int            @default(0) @map("auth_clock_offset_seconds")
+  /// Última atividade, na hora do RELÓGIO DO LOGIN.
+  lastActivityAt         DateTime       @default(now()) @map("last_activity_at") @db.Timestamptz(3)
+  revokedAt              DateTime?      @map("revoked_at") @db.Timestamptz(3)
+  /// logout | inatividade | duracao_maxima | reuso_renovacao | senha_alterada
+  revokeReason           String?        @map("revoke_reason")
+  /// Tentativas de renovação nesta sessão (base do bug de renovação instável).
+  refreshAttempts        Int            @default(0) @map("refresh_attempts")
+  events                 SessionEvent[]
+  refreshTokens          RefreshToken[]
 
   @@index([username, startedAt])
+  @@index([accountId])
   @@map("test_sessions")
+}
+
+enum AccountStatus {
+  pendente
+  ativa
+
+  @@map("account_status")
+}
+
+/// Conta criada pelo cadastro. O e-mail fica como gravado (normalizado, salvo pelo bug de e-mail duplicado).
+model Account {
+  id                 String        @id @default(uuid()) @db.Uuid
+  email              String        @unique
+  name               String
+  passwordHash       String        @map("password_hash")
+  status             AccountStatus
+  /// Gabarito da conta (bugs de escopo conta). Nunca é exposto fora do admin.
+  activeBugs         String[]      @map("active_bugs")
+  /// Relógio da conta (prazos dos e-mails), em segundos (CHECK >= 0).
+  clockOffsetSeconds Int           @default(0) @map("clock_offset_seconds")
+  createdAt          DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
+  confirmedAt        DateTime?     @map("confirmed_at") @db.Timestamptz(3)
+  sessions           TestSession[]
+  emailCodes         EmailCode[]
+
+  @@map("accounts")
+}
+
+/// Token de renovação: só o hash é guardado. Tempos em hora real (tolerância de 10 s entre abas).
+model RefreshToken {
+  id           String      @id @default(uuid()) @db.Uuid
+  sessionId    String      @map("session_id") @db.Uuid
+  session      TestSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  tokenHash    String      @unique @map("token_hash")
+  createdAt    DateTime    @default(now()) @map("created_at") @db.Timestamptz(3)
+  usedAt       DateTime?   @map("used_at") @db.Timestamptz(3)
+  replacedById String?     @map("replaced_by_id") @db.Uuid
+
+  @@index([sessionId])
+  @@map("refresh_tokens")
+}
+
+enum EmailCodeKind {
+  confirmacao
+  recuperacao
+
+  @@map("email_code_kind")
+}
+
+/// Código de 6 dígitos + link de um e-mail. `expiresAt` segue o relógio da conta.
+model EmailCode {
+  id            String        @id @default(uuid()) @db.Uuid
+  accountId     String        @map("account_id") @db.Uuid
+  account       Account       @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  kind          EmailCodeKind
+  code          String
+  linkToken     String        @unique @map("link_token")
+  expiresAt     DateTime      @map("expires_at") @db.Timestamptz(3)
+  usedAt        DateTime?     @map("used_at") @db.Timestamptz(3)
+  invalidatedAt DateTime?     @map("invalidated_at") @db.Timestamptz(3)
+  createdAt     DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@index([accountId, kind])
+  @@map("email_codes")
+}
+
+/// Mensagem da caixa de e-mail simulada. `sentAt` segue o relógio da conta; `createdAt` é hora real (limpeza).
+model InboxMessage {
+  id        String    @id @default(uuid()) @db.Uuid
+  to        String
+  toLower   String    @map("to_lower")
+  subject   String
+  bodyText  String    @map("body_text")
+  bodyHtml  String    @map("body_html")
+  links     String[]
+  code      String?
+  sentAt    DateTime  @map("sent_at") @db.Timestamptz(3)
+  readAt    DateTime? @map("read_at") @db.Timestamptz(3)
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@index([toLower, sentAt])
+  @@map("inbox_messages")
 }
 
 /// Evento relevante de uma sessão (áreas exercitadas, resets...). `at` segue o relógio da sessão.
