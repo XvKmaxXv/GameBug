@@ -19,6 +19,19 @@ export function now(state: ClockState, realNow: Date = new Date()): Date {
   return new Date(realNow.getTime() + state.clockOffsetSeconds * 1000);
 }
 
+/** Estado do relógio do LOGIN de uma sessão (prazos do token, inatividade e duração máxima). */
+export interface AuthClockState {
+  readonly authClockOffsetSeconds: number;
+}
+
+/**
+ * Hora do relógio do login. Separado do relógio do produto: avançar dias para testar um aluguel
+ * não pode derrubar a sessão. Só anda junto quando o avanço pede `afeta_login`.
+ */
+export function authNow(state: AuthClockState, realNow: Date = new Date()): Date {
+  return new Date(realNow.getTime() + state.authClockOffsetSeconds * 1000);
+}
+
 /** Devolve o novo `clockOffsetSeconds` depois de avançar `delta`. */
 export function advance(
   state: ClockState,

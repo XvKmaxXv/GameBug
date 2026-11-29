@@ -106,6 +106,32 @@ describe("Ferramentas de teste com sessão", () => {
     expect((await request(server).get("/api/test/clock")).body.deslocamento_segundos).toBe(2000 * 86400);
   });
 
+  it("avanço sem afeta_login não mexe no login", async () => {
+    const r = await request(server).post("/api/test/clock/advance").send({ dias: 8 });
+    expect(r.status).toBe(200);
+    expect(r.body).toMatchObject({ deslocamento_segundos: 691200, deslocamento_login_segundos: 0 });
+  });
+
+  it("avanço com afeta_login move os dois", async () => {
+    const r = await request(server).post("/api/test/clock/advance").send({ minutos: 31, afeta_login: true });
+    expect(r.status).toBe(200);
+    expect(r.body).toMatchObject({ deslocamento_segundos: 1860, deslocamento_login_segundos: 1860 });
+    expect(clockStateSchema.safeParse(r.body).success).toBe(true);
+  });
+
+  it("reset volta só o produto", async () => {
+    await request(server).post("/api/test/clock/advance").send({ minutos: 31, afeta_login: true });
+    const r = await request(server).post("/api/test/clock/reset");
+    expect(r.body).toMatchObject({ deslocamento_segundos: 0, deslocamento_login_segundos: 1860 });
+    const g = await request(server).get("/api/test/clock");
+    expect(g.body).toMatchObject({ deslocamento_segundos: 0, deslocamento_login_segundos: 1860 });
+  });
+
+  it("afeta_login não booleano → 422", async () => {
+    const r = await request(server).post("/api/test/clock/advance").send({ minutos: 1, afeta_login: "sim" });
+    expect(r.status).toBe(422);
+  });
+
   it("reset do relógio volta a 0", async () => {
     await request(server).post("/api/test/clock/advance").send({ dias: 3 });
     const r = await request(server).post("/api/test/clock/reset");

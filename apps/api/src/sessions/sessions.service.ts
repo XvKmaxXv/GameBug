@@ -85,10 +85,18 @@ export class SessionsService {
    * Soma `seconds` ao relógio numa única instrução UPDATE, só se o total não passar do limite.
    * Atômico: avanços concorrentes na mesma sessão se acumulam todos. Devolve null se estouraria o limite.
    */
-  async advanceClock(sessionId: string, seconds: number): Promise<TestSession | null> {
+  async advanceClock(sessionId: string, seconds: number, affectsLogin = false): Promise<TestSession | null> {
+    const limit = MAX_OFFSET_SECONDS - seconds;
     const { count } = await this.prisma.testSession.updateMany({
-      where: { id: sessionId, clockOffsetSeconds: { lte: MAX_OFFSET_SECONDS - seconds } },
-      data: { clockOffsetSeconds: { increment: seconds } },
+      where: {
+        id: sessionId,
+        clockOffsetSeconds: { lte: limit },
+        ...(affectsLogin ? { authClockOffsetSeconds: { lte: limit } } : {}),
+      },
+      data: {
+        clockOffsetSeconds: { increment: seconds },
+        ...(affectsLogin ? { authClockOffsetSeconds: { increment: seconds } } : {}),
+      },
     });
     return count === 0 ? null : this.prisma.testSession.findUniqueOrThrow({ where: { id: sessionId } });
   }

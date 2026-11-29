@@ -26,7 +26,11 @@ class ClockAdvanceDto extends createZodDto(clockAdvanceSchema) {}
 class ClockStateDto extends createZodDto(clockStateSchema) {}
 class SandboxResetDto extends createZodDto(z.object({ resetado: z.literal(true) })) {}
 
-const CLOCK_EXAMPLE: ClockState = { agora: "2026-01-18T14:00:00.000Z", deslocamento_segundos: 8 * 86400 };
+const CLOCK_EXAMPLE: ClockState = {
+  agora: "2026-01-18T14:00:00.000Z",
+  deslocamento_segundos: 8 * 86400,
+  deslocamento_login_segundos: 0,
+};
 
 const unauthorized = ApiUnauthorizedResponse({
   description: "Sem sessão válida.",
@@ -35,7 +39,11 @@ const unauthorized = ApiUnauthorizedResponse({
 });
 
 function clockState(session: TestSession): ClockState {
-  return { agora: now(session).toISOString(), deslocamento_segundos: session.clockOffsetSeconds };
+  return {
+    agora: now(session).toISOString(),
+    deslocamento_segundos: session.clockOffsetSeconds,
+    deslocamento_login_segundos: session.authClockOffsetSeconds,
+  };
 }
 
 @ApiTags("Ferramentas de teste")
@@ -66,14 +74,17 @@ export class TestToolsController {
   @ApiOperation({
     summary: "Avança o relógio da sessão",
     description:
-      "Avança o relógio de teste só desta sessão, em dias, horas e minutos (inteiros, não negativos e com total maior que zero). " +
-      "Os avanços se acumulam, até 3650 dias no total. O relógio só anda para frente: para voltar, use o reset.",
+      "Avança o relógio de teste do produto só desta sessão, em dias, horas e minutos (inteiros, não negativos e com total maior que zero). " +
+      "Os avanços se acumulam, até 3650 dias no total. O relógio só anda para frente: para voltar, use o reset. " +
+      "Avançar o relógio do produto não desloga. Com `afeta_login: true`, avança também o relógio do login, que conta " +
+      "a validade do token de acesso (15 min), a inatividade (30 min) e a duração máxima da sessão (2 h).",
   })
   @ApiBody({
     type: ClockAdvanceDto,
     examples: {
       oitoDias: { summary: "8 dias", value: { dias: 8 } },
       combinado: { summary: "1 dia, 2 horas e 30 minutos", value: { dias: 1, horas: 2, minutos: 30 } },
+      inatividade: { summary: "Testar a inatividade do login", value: { minutos: 31, afeta_login: true } },
     },
   })
   @ApiOkResponse({ description: "Relógio avançado.", type: ClockStateDto, example: CLOCK_EXAMPLE })
@@ -116,7 +127,7 @@ export class TestToolsController {
       }
       throw e;
     }
-    const updated = await this.sessions.advanceClock(session.id, seconds);
+    const updated = await this.sessions.advanceClock(session.id, seconds, parsed.data.afeta_login === true);
     if (!updated) throw new ProblemException(HttpStatus.UNPROCESSABLE_ENTITY, AVANCO_INVALIDO);
     return clockState(updated);
   }
@@ -125,12 +136,14 @@ export class TestToolsController {
   @HttpCode(HttpStatus.OK)
   @ApiOperation({
     summary: "Volta o relógio da sessão ao normal",
-    description: "Zera o deslocamento do relógio de teste desta sessão: a hora volta a ser a hora real.",
+    description:
+      "Zera o deslocamento do relógio de teste do produto desta sessão: a hora volta a ser a hora real. " +
+      "O relógio do login não volta (deslocamento_login_segundos continua igual).",
   })
   @ApiOkResponse({
     description: "Relógio de volta à hora real.",
     type: ClockStateDto,
-    example: { agora: "2026-01-10T12:00:00.000Z", deslocamento_segundos: 0 },
+    example: { agora: "2026-01-10T12:00:00.000Z", deslocamento_segundos: 0, deslocamento_login_segundos: 0 },
   })
   @unauthorized
   async resetClock(@CurrentSession() session: TestSession): Promise<ClockState> {

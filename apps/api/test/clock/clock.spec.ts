@@ -1,10 +1,16 @@
 import { describe, expect, it } from "vitest";
-import { advance, InvalidClockAdvanceError, MAX_OFFSET_SECONDS, now } from "../../src/clock/clock";
+import { advance, authNow, InvalidClockAdvanceError, MAX_OFFSET_SECONDS, now } from "../../src/clock/clock";
 
 const real = new Date("2026-01-10T12:00:00Z");
 
 describe("relógio da sessão", () => {
   it("sem deslocamento é a hora real", () => expect(now({ clockOffsetSeconds: 0 }, real)).toEqual(real));
+
+  it("authNow soma o deslocamento do login, não o do produto", () => {
+    const s = { clockOffsetSeconds: 86400, authClockOffsetSeconds: 1860 };
+    expect(authNow(s, real).toISOString()).toBe("2026-01-10T12:31:00.000Z");
+    expect(now(s, real).toISOString()).toBe("2026-01-11T12:00:00.000Z");
+  });
 
   it("avanços acumulam", () => {
     let s = { clockOffsetSeconds: 0 };

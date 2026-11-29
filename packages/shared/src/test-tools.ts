@@ -13,6 +13,8 @@ export const clockAdvanceSchema = z
     dias: parte("dias"),
     horas: parte("horas"),
     minutos: parte("minutos"),
+    /** true: avança também o relógio do login (prazos da sessão: token, inatividade, duração máxima). */
+    afeta_login: z.boolean({ invalid_type_error: "afeta_login precisa ser true ou false" }).optional(),
   })
   .strict()
   .refine((v) => v.dias + v.horas + v.minutos > 0, {
@@ -26,6 +28,8 @@ export type ClockAdvance = z.infer<typeof clockAdvanceSchema>;
 export const clockStateSchema = z.object({
   agora: z.string().datetime({ offset: true }),
   deslocamento_segundos: z.number().int(),
+  /** Deslocamento do relógio do login (só cresce; o reset não o volta). */
+  deslocamento_login_segundos: z.number().int(),
 });
 
 export type ClockState = z.infer<typeof clockStateSchema>;

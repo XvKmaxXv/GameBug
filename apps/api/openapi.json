@@ -3,6 +3,9 @@
     "schemas": {
       "ClockAdvanceDto": {
         "properties": {
+          "afeta_login": {
+            "type": "boolean"
+          },
           "dias": {
             "default": 0,
             "exclusiveMinimum": false,
@@ -30,13 +33,17 @@
             "format": "date-time",
             "type": "string"
           },
+          "deslocamento_login_segundos": {
+            "type": "integer"
+          },
           "deslocamento_segundos": {
             "type": "integer"
           }
         },
         "required": [
           "agora",
-          "deslocamento_segundos"
+          "deslocamento_segundos",
+          "deslocamento_login_segundos"
         ],
         "type": "object"
       },
@@ -279,6 +286,7 @@
               "application/json": {
                 "example": {
                   "agora": "2026-01-18T14:00:00.000Z",
+                  "deslocamento_login_segundos": 0,
                   "deslocamento_segundos": 691200
                 },
                 "schema": {
@@ -318,7 +326,7 @@
     },
     "/api/test/clock/advance": {
       "post": {
-        "description": "Avança o relógio de teste só desta sessão, em dias, horas e minutos (inteiros, não negativos e com total maior que zero). Os avanços se acumulam, até 3650 dias no total. O relógio só anda para frente: para voltar, use o reset.",
+        "description": "Avança o relógio de teste do produto só desta sessão, em dias, horas e minutos (inteiros, não negativos e com total maior que zero). Os avanços se acumulam, até 3650 dias no total. O relógio só anda para frente: para voltar, use o reset. Avançar o relógio do produto não desloga. Com `afeta_login: true`, avança também o relógio do login, que conta a validade do token de acesso (15 min), a inatividade (30 min) e a duração máxima da sessão (2 h).",
         "operationId": "TestToolsController_advanceClock",
         "parameters": [],
         "requestBody": {
@@ -331,6 +339,13 @@
                     "dias": 1,
                     "horas": 2,
                     "minutos": 30
+                  }
+                },
+                "inatividade": {
+                  "summary": "Testar a inatividade do login",
+                  "value": {
+                    "afeta_login": true,
+                    "minutos": 31
                   }
                 },
                 "oitoDias": {
@@ -353,6 +368,7 @@
               "application/json": {
                 "example": {
                   "agora": "2026-01-18T14:00:00.000Z",
+                  "deslocamento_login_segundos": 0,
                   "deslocamento_segundos": 691200
                 },
                 "schema": {
@@ -414,7 +430,7 @@
     },
     "/api/test/clock/reset": {
       "post": {
-        "description": "Zera o deslocamento do relógio de teste desta sessão: a hora volta a ser a hora real.",
+        "description": "Zera o deslocamento do relógio de teste do produto desta sessão: a hora volta a ser a hora real. O relógio do login não volta (deslocamento_login_segundos continua igual).",
         "operationId": "TestToolsController_resetClock",
         "parameters": [],
         "responses": {
@@ -423,6 +439,7 @@
               "application/json": {
                 "example": {
                   "agora": "2026-01-10T12:00:00.000Z",
+                  "deslocamento_login_segundos": 0,
                   "deslocamento_segundos": 0
                 },
                 "schema": {
