@@ -5,6 +5,7 @@ import { AppLayout } from "./layout/AppLayout";
 import { ConfirmPage } from "./pages/ConfirmPage";
 import { DocsPage } from "./pages/DocsPage";
 import { ForgotPasswordPage } from "./pages/ForgotPasswordPage";
+import { GameDetailPage } from "./pages/GameDetailPage";
 import { GamesPage } from "./pages/GamesPage";
 import { HomePage } from "./pages/HomePage";
 import { InboxMessagePage } from "./pages/InboxMessagePage";
@@ -22,6 +23,7 @@ export function App() {
         <Route element={<AppLayout />}>
           <Route index element={<HomePage />} />
           <Route path="jogos" element={<GamesPage />} />
+          <Route path="jogos/:slug" element={<GameDetailPage />} />
           <Route path="docs" element={<DocsPage />} />
           <Route path="docs/:slug" element={<DocsPage />} />
           <Route path="login" element={<LoginPage />} />

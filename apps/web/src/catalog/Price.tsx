@@ -12,14 +12,17 @@ export function Price({
   emPromocao,
   testId,
   className,
+  variacao = true,
 }: {
   preco: number;
   promocional: number | null;
   emPromocao: boolean;
   testId?: string | undefined;
   className?: string;
+  /** false fora do card da listagem: a variação de preço cortado é só do card. */
+  variacao?: boolean;
 }) {
-  const apertado = useVariant(PRICE_TIGHT);
+  const apertado = useVariant(PRICE_TIGHT) && variacao;
   const vigente = emPromocao && promocional !== null ? promocional : preco;
   return (
     <p data-testid={testId} className={cn("flex items-baseline gap-2", className)}>
