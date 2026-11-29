@@ -25,6 +25,15 @@ docker compose up --build
 
 Se `localhost` não responder (no Windows ele pode resolver para IPv6 e cair em outro programa na porta 8080), use `127.0.0.1` no lugar.
 
+## Usuários de teste
+
+Todos os usuários de teste usam a senha `gamebug123`. O `qa_user` é a referência, sem bugs.
+
+| O quê                                                   | Onde                                                                                          |
+| ------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
+| Lista de usuários e ferramentas (seed, relógios, reset) | [Guia de teste](docs/produto/90-guia-de-teste.md), também em `/docs/90-guia-de-teste` no site |
+| Caixa de e-mail simulada                                | http://localhost:8080/inbox (o site nunca envia e-mail de verdade)                            |
+
 ## Documentos
 
 - [Documento de design](docs/superpowers/specs/2026-11-28-site-jogos-qa-design.md)

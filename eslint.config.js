@@ -53,5 +53,10 @@ export default tseslint.config(
     files: ["**/*.js", "**/*.mjs"],
     ...tseslint.configs.disableTypeChecked,
   },
+  {
+    // Scripts de linha de comando rodam no Node.
+    files: ["**/scripts/**/*.mjs"],
+    languageOptions: { globals: globals.node },
+  },
   prettier,
 );

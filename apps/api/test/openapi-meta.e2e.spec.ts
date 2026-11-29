@@ -7,7 +7,13 @@ import { createTestApp } from "./helpers/create-test-app";
 interface Schema {
   info: { title: string; description: string };
   tags: { name: string; description: string }[];
-  paths: Record<string, Record<string, { tags?: string[]; description?: string }>>;
+  paths: Record<
+    string,
+    Record<
+      string,
+      { tags?: string[]; description?: string; security?: unknown[]; responses?: Record<string, unknown> }
+    >
+  >;
   components?: { securitySchemes?: Record<string, unknown> };
 }
 
@@ -73,6 +79,36 @@ describe("Swagger, ReDoc e OpenAPI", () => {
         expect(op.tags?.length, `${method} ${path} sem tag`).toBeGreaterThan(0);
         expect(op.description, `${method} ${path} sem descrição`).toBeTruthy();
       }
+    }
+  });
+
+  it("rotas da Etapa 1 documentadas, com exemplos, e as protegidas com security", () => {
+    const rotas: [string, string, boolean][] = [
+      ["post", "/api/auth/login", false],
+      ["post", "/api/auth/refresh", false],
+      ["post", "/api/auth/logout", false],
+      ["get", "/api/auth/me", true],
+      ["post", "/api/auth/register", false],
+      ["post", "/api/auth/confirm", false],
+      ["post", "/api/auth/confirm/resend", false],
+      ["post", "/api/auth/password/forgot", false],
+      ["post", "/api/auth/password/reset", false],
+      ["get", "/api/inbox", false],
+      ["delete", "/api/inbox", false],
+      ["get", "/api/inbox/{id}", false],
+      ["post", "/api/inbox/{id}/read", false],
+      ["get", "/api/test/account-clock", false],
+      ["post", "/api/test/account-clock/advance", false],
+      ["post", "/api/test/account-clock/reset", false],
+      ["get", "/api/test/clock", true],
+      ["post", "/api/test/clock/advance", true],
+    ];
+    for (const [metodo, rota, protegida] of rotas) {
+      const op = schema.paths[rota]?.[metodo];
+      expect(op, `${metodo.toUpperCase()} ${rota} ausente`).toBeDefined();
+      expect(op!.description, `${metodo} ${rota} sem descrição`).toBeTruthy();
+      expect(Object.keys(op!.responses ?? {}).length, `${metodo} ${rota} sem respostas`).toBeGreaterThan(0);
+      if (protegida) expect(op!.security, `${metodo} ${rota} sem security`).toBeTruthy();
     }
   });
 });

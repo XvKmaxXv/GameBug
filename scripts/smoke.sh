@@ -34,4 +34,20 @@ if ! curl -fsS -m 5 -o /dev/null "${BASE}/api/docs"; then
   exit 1
 fi
 
+# Login do qa_user e /api/auth/me com o token.
+login=$(curl -fsS -m 5 -H 'content-type: application/json' \
+  -d '{"usuario":"qa_user","senha":"'"${TEST_USERS_PASSWORD:-gamebug123}"'"}' "${BASE}/api/auth/login") || {
+  echo "FALHOU: login do qa_user não respondeu 200"
+  exit 1
+}
+token=$(sed -n 's/.*"access_token":"\([^"]*\)".*/\1/p' <<<"$login")
+if [ -z "$token" ]; then
+  echo "FALHOU: login do qa_user sem access_token"
+  exit 1
+fi
+if ! curl -fsS -m 5 -o /dev/null -H "Authorization: Bearer ${token}" "${BASE}/api/auth/me"; then
+  echo "FALHOU: /api/auth/me não respondeu 200 com o token"
+  exit 1
+fi
+
 echo "smoke OK"

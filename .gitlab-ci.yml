@@ -55,12 +55,15 @@ web:test:
   script:
     - pnpm --filter web test
     - pnpm --filter web build
+    # O build do site não pode conter códigos nem sintomas de bug.
+    - pnpm --filter web check:bundle
   rules:
     - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
     - changes:
         - apps/web/**/*
         - packages/shared/**/*
         - docs/produto/**/*
+        - apps/api/src/bugs/**/*
         - pnpm-lock.yaml
 
 build:
