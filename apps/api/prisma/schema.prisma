@@ -11,29 +11,34 @@ datasource db {
 
 /// Sessão de teste: criada a cada login. Guarda o gabarito (bugs ativos) e o relógio próprio.
 model TestSession {
-  id                     String         @id @default(uuid()) @db.Uuid
+  id                     String          @id @default(uuid()) @db.Uuid
   username               String
   seed                   String?
   /// Gabarito da sessão. Nunca é exposto fora do admin.
-  activeBugs             String[]       @map("active_bugs")
+  activeBugs             String[]        @map("active_bugs")
   /// 16 hexadecimais aleatórios, base dos tokens opacos do frontend.
   nonce                  String
   /// Deslocamento do relógio de teste, em segundos (CHECK >= 0 na migração).
-  clockOffsetSeconds     Int            @default(0) @map("clock_offset_seconds")
-  startedAt              DateTime       @default(now()) @map("started_at") @db.Timestamptz(3)
-  lastSeenAt             DateTime       @map("last_seen_at") @db.Timestamptz(3)
+  clockOffsetSeconds     Int             @default(0) @map("clock_offset_seconds")
+  startedAt              DateTime        @default(now()) @map("started_at") @db.Timestamptz(3)
+  lastSeenAt             DateTime        @map("last_seen_at") @db.Timestamptz(3)
   /// Conta do cadastro dona da sessão (null para os usuários de teste pré-cadastrados).
-  accountId              String?        @map("account_id") @db.Uuid
-  account                Account?       @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  accountId              String?         @map("account_id") @db.Uuid
+  account                Account?        @relation(fields: [accountId], references: [id], onDelete: Cascade)
   /// Deslocamento do relógio do login (prazos da sessão), em segundos. Só cresce (CHECK >= 0).
-  authClockOffsetSeconds Int            @default(0) @map("auth_clock_offset_seconds")
+  authClockOffsetSeconds Int             @default(0) @map("auth_clock_offset_seconds")
   /// Última atividade, na hora do RELÓGIO DO LOGIN.
-  lastActivityAt         DateTime       @default(now()) @map("last_activity_at") @db.Timestamptz(3)
-  revokedAt              DateTime?      @map("revoked_at") @db.Timestamptz(3)
+  lastActivityAt         DateTime        @default(now()) @map("last_activity_at") @db.Timestamptz(3)
+  revokedAt              DateTime?       @map("revoked_at") @db.Timestamptz(3)
   /// logout | inatividade | duracao_maxima | reuso_renovacao | senha_alterada
-  revokeReason           String?        @map("revoke_reason")
+  revokeReason           String?         @map("revoke_reason")
   /// Tentativas de renovação nesta sessão (base do bug de renovação instável).
-  refreshAttempts        Int            @default(0) @map("refresh_attempts")
+  refreshAttempts        Int             @default(0) @map("refresh_attempts")
+  /// Listagens válidas do catálogo nesta sessão (base do bug de listagem intermitente).
+  catalogListCalls       Int             @default(0) @map("catalog_list_calls")
+  /// Avaliações criadas nesta sessão (base do bug de avaliação duplicada).
+  reviewsCreated         Int             @default(0) @map("reviews_created")
+  sessionReviews         SessionReview[]
   events                 SessionEvent[]
   refreshTokens          RefreshToken[]
 
@@ -136,4 +141,101 @@ model SessionEvent {
 
   @@index([sessionId, at])
   @@map("session_events")
+}
+
+/// Gênero do catálogo (dados fixos, carregados na subida).
+model Genre {
+  id    String      @id
+  nome  String
+  games GameGenre[]
+
+  @@map("genres")
+}
+
+/// Plataforma do catálogo (dados fixos).
+model Platform {
+  id    String         @id
+  nome  String
+  games GamePlatform[]
+
+  @@map("platforms")
+}
+
+/// Jogo fictício do catálogo (dados fixos). Preços em centavos.
+model Game {
+  id                 Int             @id
+  slug               String          @unique
+  nome               String
+  classificacao      String
+  precoCentavos      Int             @map("preco_centavos")
+  aluguel3Centavos   Int             @map("aluguel_3_centavos")
+  aluguel7Centavos   Int             @map("aluguel_7_centavos")
+  aluguel14Centavos  Int             @map("aluguel_14_centavos")
+  planos             String[]
+  lancamento         DateTime        @db.Timestamptz(3)
+  descricao          String
+  /// Preço promocional e duração em dias a partir do início da sessão (null = sem promoção).
+  promoPrecoCentavos Int?            @map("promo_preco_centavos")
+  promoDias          Int?            @map("promo_dias")
+  destaque           Boolean
+  /// Nome e descrição em minúsculas e sem acentos, para a busca.
+  searchText         String          @map("search_text")
+  genres             GameGenre[]
+  platforms          GamePlatform[]
+  fixedReviews       FixedReview[]
+  sessionReviews     SessionReview[]
+
+  @@map("games")
+}
+
+model GameGenre {
+  gameId  Int    @map("game_id")
+  genreId String @map("genre_id")
+  game    Game   @relation(fields: [gameId], references: [id], onDelete: Cascade)
+  genre   Genre  @relation(fields: [genreId], references: [id], onDelete: Cascade)
+
+  @@id([gameId, genreId])
+  @@map("game_genres")
+}
+
+model GamePlatform {
+  gameId     Int      @map("game_id")
+  platformId String   @map("platform_id")
+  game       Game     @relation(fields: [gameId], references: [id], onDelete: Cascade)
+  platform   Platform @relation(fields: [platformId], references: [id], onDelete: Cascade)
+
+  @@id([gameId, platformId])
+  @@map("game_platforms")
+}
+
+/// Avaliação fixa (dados fixos), vista por todos.
+model FixedReview {
+  id         Int      @id
+  gameId     Int      @map("game_id")
+  game       Game     @relation(fields: [gameId], references: [id], onDelete: Cascade)
+  autor      String
+  nota       Int
+  comentario String
+  data       DateTime @db.Timestamptz(3)
+
+  @@index([gameId])
+  @@map("fixed_reviews")
+}
+
+/// Avaliação feita numa sessão: só aquela sessão a vê; o reset da caixa de areia apaga.
+/// Sem índice único por (sessão, jogo): o bug de avaliação duplicada precisa gravar duas.
+model SessionReview {
+  id         String      @id @default(uuid()) @db.Uuid
+  sessionId  String      @map("session_id") @db.Uuid
+  session    TestSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  gameId     Int         @map("game_id")
+  game       Game        @relation(fields: [gameId], references: [id], onDelete: Cascade)
+  autor      String
+  nota       Int
+  comentario String
+  /// Hora do relógio do produto da sessão.
+  createdAt  DateTime    @map("created_at") @db.Timestamptz(3)
+
+  @@index([sessionId, gameId])
+  @@map("session_reviews")
 }
