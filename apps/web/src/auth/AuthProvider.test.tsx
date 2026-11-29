@@ -135,7 +135,7 @@ describe("AuthProvider", () => {
     localStorage.clear();
   });
 
-  test("o aviso aparece uma vez: as flags da sessão vencida são apagadas, e a próxima visita a uma página aberta é anônima", async () => {
+  test("o aviso aparece uma vez por sessão morta: a próxima visita a uma página aberta é de visitante, e as flags ficam para o aviso", async () => {
     saveFlags({ nonce: "n1", tokens: ["aaaaaaaaaaaaaaaa"] });
     mockApi({
       "GET /auth/me": { status: 401, body: PROBLEMA },
@@ -143,7 +143,8 @@ describe("AuthProvider", () => {
     });
     const { unmount } = renderProtegida();
     await screen.findByText(/expirou=1/);
-    expect(loadFlags()).toBeNull();
+    // As flags continuam: o aviso de sessão expirada (e as variações dele) ainda precisam delas.
+    expect(loadFlags()).not.toBeNull();
     unmount();
 
     render(
@@ -157,7 +158,25 @@ describe("AuthProvider", () => {
     );
     await new Promise((r) => setTimeout(r, 50));
     expect(screen.getByTestId("onde")).toHaveTextContent("/jogos");
-    expect(screen.getByTestId("onde")).not.toHaveTextContent("login");
+    expect(loadFlags()).not.toBeNull();
+    localStorage.clear();
+  });
+
+  test("login novo depois do aviso: uma nova expiração volta a avisar", async () => {
+    localStorage.clear();
+    saveFlags({ nonce: "n1", tokens: ["aaaaaaaaaaaaaaaa"] });
+    mockApi({
+      "GET /auth/me": { status: 401, body: PROBLEMA },
+      "POST /auth/refresh": { status: 401, body: PROBLEMA },
+    });
+    const primeira = renderProtegida();
+    await screen.findByText(/expirou=1/);
+    primeira.unmount();
+    saveFlags({ nonce: "n2", tokens: ["bbbbbbbbbbbbbbbb"] }); // como faz o login
+    renderProtegida();
+    const url = new URL((await screen.findByTestId("onde")).textContent ?? "", "http://x");
+    expect(url.searchParams.get("expirou")).toBe("1");
+    localStorage.clear();
   });
 
   test("visitante sem login anterior vai ao login sem o aviso", async () => {

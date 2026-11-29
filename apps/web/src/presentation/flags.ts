@@ -30,6 +30,21 @@ export function loadFlags(): PresentationFlags | null {
 
 export function clearFlags(): void {
   localStorage.removeItem(KEY);
+  localStorage.removeItem(KEY_AVISO);
+}
+
+const KEY_AVISO = "gb_aviso_expiracao";
+
+/** Marca que a expiração da sessão destas flags já foi avisada (o aviso aparece uma vez por sessão morta). */
+export function markExpiryNotified(): void {
+  const flags = loadFlags();
+  if (flags) localStorage.setItem(KEY_AVISO, flags.nonce);
+}
+
+/** true se a expiração da sessão das flags guardadas já foi avisada. */
+export function expiryNotified(): boolean {
+  const flags = loadFlags();
+  return flags !== null && localStorage.getItem(KEY_AVISO) === flags.nonce;
 }
 
 async function sha256Hex16(text: string): Promise<string> {
