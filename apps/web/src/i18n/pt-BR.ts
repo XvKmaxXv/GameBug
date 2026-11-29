@@ -116,6 +116,13 @@ export const t = {
     carregando: "Carregando...",
   },
   erroGenerico: "Algo deu errado. Tente novamente.",
+  catalogo: {
+    semAvaliacoes: "Sem avaliações",
+    emPromocao: "Em promoção",
+    capaDe: "Capa de",
+    imagemDe: (n: number, nome: string) => `Imagem ${n} de ${nome}`,
+    notaDe: (nota: string) => `Nota ${nota} de 5`,
+  },
   sessao: {
     titulo: "Minha sessão",
     usuario: "Usuário",
