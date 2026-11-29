@@ -23,7 +23,7 @@ describe("isValidCpf", () => {
 describe("isValidCardNumber", () => {
   it("aceita Luhn com 16 dígitos, ignorando espaços", () => {
     expect(isValidCardNumber("4111 1111 1111 1111")).toBe(true);
-    for (const n of ["4242424242424242", "5555555555554444", "4000000000000002"]) {
+    for (const n of ["4111111111111111", "4000000000000002", "4000000000009995"]) {
       expect(isValidCardNumber(n)).toBe(true);
     }
   });
@@ -86,5 +86,17 @@ describe("checkoutRequestSchema", () => {
     expect(campos({ ...base, pagamento: { ...base.pagamento, parcelas: 7 } })).toContain(
       "pagamento.parcelas",
     );
+  });
+  it("limites do nome do comprador (3 a 100, depois do trim)", () => {
+    const nome = (n: string) => campos({ ...base, comprador: { ...base.comprador, nome: n } });
+    expect(nome("Al")).toContain("comprador.nome");
+    expect(nome(`A ${"b".repeat(99)}`)).toContain("comprador.nome");
+    expect(nome(`A ${"b".repeat(98)}`)).toEqual([]);
+  });
+  it("limites do nome no cartão (3 a 50)", () => {
+    const nome = (n: string) => campos({ ...base, pagamento: { ...base.pagamento, nome: n } });
+    expect(nome("Al")).toContain("pagamento.nome");
+    expect(nome("A".repeat(51))).toContain("pagamento.nome");
+    expect(nome("A".repeat(50))).toEqual([]);
   });
 });

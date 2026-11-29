@@ -110,8 +110,8 @@ export type ApplyCoupon = z.infer<typeof applyCouponSchema>;
 const comprador = z.object({
   nome: texto("Nome")
     .trim()
-    .min(1, "Informe o nome completo.")
-    .max(120, "O nome pode ter no máximo 120 caracteres.")
+    .min(3, "O nome precisa ter pelo menos 3 caracteres.")
+    .max(100, "O nome pode ter no máximo 100 caracteres.")
     .refine((v) => v.split(/\s+/).filter(Boolean).length >= 2, "Informe nome e sobrenome."),
   cpf: texto("CPF").refine(isValidCpf, "CPF inválido."),
   email: texto("E-mail").max(254, "O e-mail pode ter no máximo 254 caracteres.").email("E-mail inválido."),
@@ -123,8 +123,8 @@ const pagamentoCartao = z.object({
   numero: texto("Número do cartão").refine(isValidCardNumber, "Número de cartão inválido."),
   nome: texto("Nome no cartão")
     .trim()
-    .min(1, "Informe o nome impresso no cartão.")
-    .max(120, "O nome no cartão pode ter no máximo 120 caracteres."),
+    .min(3, "O nome no cartão precisa ter pelo menos 3 caracteres.")
+    .max(50, "O nome no cartão pode ter no máximo 50 caracteres."),
   validade: texto("Validade").refine((v) => parseExpiry(v) !== null, "Validade inválida. Use MM/AA."),
   cvv: texto("CVV").regex(/^\d{3}$/, "CVV inválido. Use 3 dígitos."),
   parcelas: z
