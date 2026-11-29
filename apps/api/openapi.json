@@ -171,6 +171,265 @@
         ],
         "type": "object"
       },
+      "GameDetailDto": {
+        "properties": {
+          "aluguel": {
+            "properties": {
+              "dias_14": {
+                "type": "number"
+              },
+              "dias_3": {
+                "type": "number"
+              },
+              "dias_7": {
+                "type": "number"
+              }
+            },
+            "required": [
+              "dias_3",
+              "dias_7",
+              "dias_14"
+            ],
+            "type": "object"
+          },
+          "classificacao": {
+            "enum": [
+              "L",
+              "10",
+              "12",
+              "14",
+              "16",
+              "18"
+            ],
+            "type": "string"
+          },
+          "descricao": {
+            "type": "string"
+          },
+          "destaque": {
+            "type": "boolean"
+          },
+          "em_promocao": {
+            "type": "boolean"
+          },
+          "generos": {
+            "items": {
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "nome": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "nome"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "id": {
+            "type": "integer"
+          },
+          "lancamento": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "nome": {
+            "type": "string"
+          },
+          "nota": {
+            "nullable": true,
+            "type": "number"
+          },
+          "planos": {
+            "items": {
+              "enum": [
+                "basico",
+                "premium"
+              ],
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "plataformas": {
+            "items": {
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "nome": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "nome"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "preco": {
+            "type": "number"
+          },
+          "preco_promocional": {
+            "nullable": true,
+            "type": "number"
+          },
+          "promocao_termina_em": {
+            "format": "date-time",
+            "nullable": true,
+            "type": "string"
+          },
+          "slug": {
+            "type": "string"
+          },
+          "total_avaliacoes": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "slug",
+          "nome",
+          "generos",
+          "plataformas",
+          "classificacao",
+          "preco",
+          "preco_promocional",
+          "em_promocao",
+          "nota",
+          "total_avaliacoes",
+          "descricao",
+          "lancamento",
+          "aluguel",
+          "planos",
+          "promocao_termina_em",
+          "destaque"
+        ],
+        "type": "object"
+      },
+      "GamesPageDto": {
+        "properties": {
+          "itens": {
+            "items": {
+              "properties": {
+                "classificacao": {
+                  "enum": [
+                    "L",
+                    "10",
+                    "12",
+                    "14",
+                    "16",
+                    "18"
+                  ],
+                  "type": "string"
+                },
+                "em_promocao": {
+                  "type": "boolean"
+                },
+                "generos": {
+                  "items": {
+                    "properties": {
+                      "id": {
+                        "type": "string"
+                      },
+                      "nome": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "nome"
+                    ],
+                    "type": "object"
+                  },
+                  "type": "array"
+                },
+                "id": {
+                  "type": "integer"
+                },
+                "nome": {
+                  "type": "string"
+                },
+                "nota": {
+                  "nullable": true,
+                  "type": "number"
+                },
+                "plataformas": {
+                  "items": {
+                    "properties": {
+                      "id": {
+                        "type": "string"
+                      },
+                      "nome": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "nome"
+                    ],
+                    "type": "object"
+                  },
+                  "type": "array"
+                },
+                "preco": {
+                  "type": "number"
+                },
+                "preco_promocional": {
+                  "nullable": true,
+                  "type": "number"
+                },
+                "slug": {
+                  "type": "string"
+                },
+                "total_avaliacoes": {
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "id",
+                "slug",
+                "nome",
+                "generos",
+                "plataformas",
+                "classificacao",
+                "preco",
+                "preco_promocional",
+                "em_promocao",
+                "nota",
+                "total_avaliacoes"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "pagina": {
+            "type": "integer"
+          },
+          "tamanho": {
+            "type": "integer"
+          },
+          "total": {
+            "type": "integer"
+          },
+          "total_paginas": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "itens",
+          "pagina",
+          "tamanho",
+          "total",
+          "total_paginas"
+        ],
+        "type": "object"
+      },
       "HealthDegradedDto": {
         "properties": {
           "database": {
@@ -210,6 +469,298 @@
         "required": [
           "status",
           "database"
+        ],
+        "type": "object"
+      },
+      "HomeDto": {
+        "properties": {
+          "destaques": {
+            "items": {
+              "properties": {
+                "classificacao": {
+                  "enum": [
+                    "L",
+                    "10",
+                    "12",
+                    "14",
+                    "16",
+                    "18"
+                  ],
+                  "type": "string"
+                },
+                "em_promocao": {
+                  "type": "boolean"
+                },
+                "generos": {
+                  "items": {
+                    "properties": {
+                      "id": {
+                        "type": "string"
+                      },
+                      "nome": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "nome"
+                    ],
+                    "type": "object"
+                  },
+                  "type": "array"
+                },
+                "id": {
+                  "type": "integer"
+                },
+                "nome": {
+                  "type": "string"
+                },
+                "nota": {
+                  "nullable": true,
+                  "type": "number"
+                },
+                "plataformas": {
+                  "items": {
+                    "properties": {
+                      "id": {
+                        "type": "string"
+                      },
+                      "nome": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "nome"
+                    ],
+                    "type": "object"
+                  },
+                  "type": "array"
+                },
+                "preco": {
+                  "type": "number"
+                },
+                "preco_promocional": {
+                  "nullable": true,
+                  "type": "number"
+                },
+                "slug": {
+                  "type": "string"
+                },
+                "total_avaliacoes": {
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "id",
+                "slug",
+                "nome",
+                "generos",
+                "plataformas",
+                "classificacao",
+                "preco",
+                "preco_promocional",
+                "em_promocao",
+                "nota",
+                "total_avaliacoes"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "em_promocao": {
+            "items": {
+              "properties": {
+                "classificacao": {
+                  "enum": [
+                    "L",
+                    "10",
+                    "12",
+                    "14",
+                    "16",
+                    "18"
+                  ],
+                  "type": "string"
+                },
+                "em_promocao": {
+                  "type": "boolean"
+                },
+                "generos": {
+                  "items": {
+                    "properties": {
+                      "id": {
+                        "type": "string"
+                      },
+                      "nome": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "nome"
+                    ],
+                    "type": "object"
+                  },
+                  "type": "array"
+                },
+                "id": {
+                  "type": "integer"
+                },
+                "nome": {
+                  "type": "string"
+                },
+                "nota": {
+                  "nullable": true,
+                  "type": "number"
+                },
+                "plataformas": {
+                  "items": {
+                    "properties": {
+                      "id": {
+                        "type": "string"
+                      },
+                      "nome": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "nome"
+                    ],
+                    "type": "object"
+                  },
+                  "type": "array"
+                },
+                "preco": {
+                  "type": "number"
+                },
+                "preco_promocional": {
+                  "nullable": true,
+                  "type": "number"
+                },
+                "slug": {
+                  "type": "string"
+                },
+                "total_avaliacoes": {
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "id",
+                "slug",
+                "nome",
+                "generos",
+                "plataformas",
+                "classificacao",
+                "preco",
+                "preco_promocional",
+                "em_promocao",
+                "nota",
+                "total_avaliacoes"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "mais_bem_avaliados": {
+            "items": {
+              "properties": {
+                "classificacao": {
+                  "enum": [
+                    "L",
+                    "10",
+                    "12",
+                    "14",
+                    "16",
+                    "18"
+                  ],
+                  "type": "string"
+                },
+                "em_promocao": {
+                  "type": "boolean"
+                },
+                "generos": {
+                  "items": {
+                    "properties": {
+                      "id": {
+                        "type": "string"
+                      },
+                      "nome": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "nome"
+                    ],
+                    "type": "object"
+                  },
+                  "type": "array"
+                },
+                "id": {
+                  "type": "integer"
+                },
+                "nome": {
+                  "type": "string"
+                },
+                "nota": {
+                  "nullable": true,
+                  "type": "number"
+                },
+                "plataformas": {
+                  "items": {
+                    "properties": {
+                      "id": {
+                        "type": "string"
+                      },
+                      "nome": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "nome"
+                    ],
+                    "type": "object"
+                  },
+                  "type": "array"
+                },
+                "preco": {
+                  "type": "number"
+                },
+                "preco_promocional": {
+                  "nullable": true,
+                  "type": "number"
+                },
+                "slug": {
+                  "type": "string"
+                },
+                "total_avaliacoes": {
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "id",
+                "slug",
+                "nome",
+                "generos",
+                "plataformas",
+                "classificacao",
+                "preco",
+                "preco_promocional",
+                "em_promocao",
+                "nota",
+                "total_avaliacoes"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "destaques",
+          "em_promocao",
+          "mais_bem_avaliados"
         ],
         "type": "object"
       },
@@ -423,6 +974,24 @@
           "sessao"
         ],
         "type": "object"
+      },
+      "OptionListDto": {
+        "items": {
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "nome": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "id",
+            "nome"
+          ],
+          "type": "object"
+        },
+        "type": "array"
       },
       "ProblemDetailsDto": {
         "properties": {
@@ -1105,6 +1674,344 @@
         ]
       }
     },
+    "/api/games": {
+      "get": {
+        "description": "Busca (nome e descrição, sem diferenciar maiúsculas nem acentos), filtros (`genero` repetível = qualquer um, `plataforma`, `preco_max` ≤ preço vigente), ordem (desempate por nome A→Z) e paginação. Rota aberta: sem login, como visitante (promoções sempre ativas). Com login, valem o relógio da sessão e as avaliações da sessão.",
+        "operationId": "CatalogController_list",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "busca",
+            "required": false,
+            "schema": {
+              "maxLength": 80,
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "genero",
+            "required": false,
+            "schema": {
+              "items": {
+                "enum": [
+                  "acao",
+                  "aventura",
+                  "rpg",
+                  "estrategia",
+                  "corrida",
+                  "esporte",
+                  "puzzle",
+                  "terror"
+                ],
+                "type": "string"
+              },
+              "type": "array"
+            }
+          },
+          {
+            "in": "query",
+            "name": "plataforma",
+            "required": false,
+            "schema": {
+              "enum": [
+                "pc",
+                "console",
+                "portatil",
+                "celular"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "preco_max",
+            "required": false,
+            "schema": {
+              "exclusiveMaximum": false,
+              "exclusiveMinimum": false,
+              "maximum": 300,
+              "minimum": 0,
+              "type": "number"
+            }
+          },
+          {
+            "in": "query",
+            "name": "ordem",
+            "required": false,
+            "schema": {
+              "default": "relevancia",
+              "enum": [
+                "relevancia",
+                "menor_preco",
+                "maior_preco",
+                "nota",
+                "lancamento",
+                "nome"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "pagina",
+            "required": false,
+            "schema": {
+              "default": 1,
+              "exclusiveMaximum": false,
+              "exclusiveMinimum": false,
+              "maximum": 9007199254740991,
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "tamanho",
+            "required": false,
+            "schema": {
+              "default": 12,
+              "exclusiveMaximum": false,
+              "exclusiveMinimum": false,
+              "maximum": 48,
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "itens": [
+                    {
+                      "classificacao": "14",
+                      "em_promocao": false,
+                      "generos": [
+                        {
+                          "id": "acao",
+                          "nome": "Ação"
+                        }
+                      ],
+                      "id": 2,
+                      "nome": "Estrela de Ferro",
+                      "nota": 4.5,
+                      "plataformas": [
+                        {
+                          "id": "pc",
+                          "nome": "PC"
+                        }
+                      ],
+                      "preco": 100,
+                      "preco_promocional": null,
+                      "slug": "estrela-de-ferro",
+                      "total_avaliacoes": 6
+                    }
+                  ],
+                  "pagina": 1,
+                  "tamanho": 12,
+                  "total": 40,
+                  "total_paginas": 4
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/GamesPageDto"
+                }
+              }
+            },
+            "description": "Uma página de jogos."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "Sessão expirada ou inválida.",
+                  "status": 401,
+                  "title": "Não autenticado",
+                  "type": "about:blank"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "Token ou cookie de sessão presente, mas vencido ou inválido (sem token, a rota é aberta)."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "Parâmetro inválido."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "Não foi possível carregar os jogos agora. Tente novamente.",
+                  "status": 503,
+                  "title": "Serviço indisponível",
+                  "type": "about:blank"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "Listagem indisponível no momento; tente de novo."
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Listar jogos",
+        "tags": [
+          "Catálogo"
+        ]
+      }
+    },
+    "/api/games/{id}": {
+      "get": {
+        "description": "Aceita o id numérico ou o slug. Rota aberta: sem login, como visitante (promoções sempre ativas). Com login, valem o relógio da sessão e as avaliações da sessão.",
+        "operationId": "CatalogController_detail",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "example": "estrela-de-ferro",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "aluguel": {
+                    "dias_14": 39.9,
+                    "dias_3": 14.9,
+                    "dias_7": 24.9
+                  },
+                  "classificacao": "14",
+                  "descricao": "Pilote um robô remendado com sucata...",
+                  "destaque": false,
+                  "em_promocao": false,
+                  "generos": [
+                    {
+                      "id": "acao",
+                      "nome": "Ação"
+                    }
+                  ],
+                  "id": 2,
+                  "lancamento": "2024-11-02T00:00:00.000Z",
+                  "nome": "Estrela de Ferro",
+                  "nota": 4.5,
+                  "planos": [],
+                  "plataformas": [
+                    {
+                      "id": "pc",
+                      "nome": "PC"
+                    }
+                  ],
+                  "preco": 100,
+                  "preco_promocional": null,
+                  "promocao_termina_em": null,
+                  "slug": "estrela-de-ferro",
+                  "total_avaliacoes": 6
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/GameDetailDto"
+                }
+              }
+            },
+            "description": "O jogo."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "Sessão expirada ou inválida.",
+                  "status": 401,
+                  "title": "Não autenticado",
+                  "type": "about:blank"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "Token ou cookie de sessão presente, mas vencido ou inválido (sem token, a rota é aberta)."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "Jogo não encontrado.",
+                  "status": 404,
+                  "title": "Não encontrado",
+                  "type": "about:blank"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "Jogo inexistente."
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Detalhe de um jogo",
+        "tags": [
+          "Catálogo"
+        ]
+      }
+    },
+    "/api/genres": {
+      "get": {
+        "description": "Opções do filtro de gênero.",
+        "operationId": "CatalogController_genres",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "example": [
+                  {
+                    "id": "acao",
+                    "nome": "Ação"
+                  }
+                ],
+                "schema": {
+                  "$ref": "#/components/schemas/OptionListDto"
+                }
+              }
+            },
+            "description": "Os 8 gêneros."
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Gêneros",
+        "tags": [
+          "Catálogo"
+        ]
+      }
+    },
     "/api/health": {
       "get": {
         "description": "Informa se a API está no ar e se consegue falar com o banco de dados. Não exige autenticação.",
@@ -1143,6 +2050,103 @@
         "summary": "Saúde da aplicação",
         "tags": [
           "Sistema"
+        ]
+      }
+    },
+    "/api/home": {
+      "get": {
+        "description": "Destaques (5), jogos em promoção agora (por menor preço) e os 6 mais bem avaliados. Rota aberta: sem login, como visitante (promoções sempre ativas). Com login, valem o relógio da sessão e as avaliações da sessão.",
+        "operationId": "CatalogController_home",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "destaques": [
+                    {
+                      "classificacao": "14",
+                      "em_promocao": false,
+                      "generos": [
+                        {
+                          "id": "acao",
+                          "nome": "Ação"
+                        }
+                      ],
+                      "id": 2,
+                      "nome": "Estrela de Ferro",
+                      "nota": 4.5,
+                      "plataformas": [
+                        {
+                          "id": "pc",
+                          "nome": "PC"
+                        }
+                      ],
+                      "preco": 100,
+                      "preco_promocional": null,
+                      "slug": "estrela-de-ferro",
+                      "total_avaliacoes": 6
+                    }
+                  ],
+                  "em_promocao": [],
+                  "mais_bem_avaliados": [
+                    {
+                      "classificacao": "14",
+                      "em_promocao": false,
+                      "generos": [
+                        {
+                          "id": "acao",
+                          "nome": "Ação"
+                        }
+                      ],
+                      "id": 2,
+                      "nome": "Estrela de Ferro",
+                      "nota": 4.5,
+                      "plataformas": [
+                        {
+                          "id": "pc",
+                          "nome": "PC"
+                        }
+                      ],
+                      "preco": 100,
+                      "preco_promocional": null,
+                      "slug": "estrela-de-ferro",
+                      "total_avaliacoes": 6
+                    }
+                  ]
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/HomeDto"
+                }
+              }
+            },
+            "description": "As três listas da home."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "Sessão expirada ou inválida.",
+                  "status": 401,
+                  "title": "Não autenticado",
+                  "type": "about:blank"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "Token ou cookie de sessão presente, mas vencido ou inválido (sem token, a rota é aberta)."
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Vitrine da home",
+        "tags": [
+          "Catálogo"
         ]
       }
     },
@@ -1341,6 +2345,40 @@
         "summary": "Marcar como lido",
         "tags": [
           "Caixa de e-mail"
+        ]
+      }
+    },
+    "/api/platforms": {
+      "get": {
+        "description": "Opções do filtro de plataforma.",
+        "operationId": "CatalogController_platforms",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "example": [
+                  {
+                    "id": "pc",
+                    "nome": "PC"
+                  }
+                ],
+                "schema": {
+                  "$ref": "#/components/schemas/OptionListDto"
+                }
+              }
+            },
+            "description": "As 4 plataformas."
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Plataformas",
+        "tags": [
+          "Catálogo"
         ]
       }
     },
