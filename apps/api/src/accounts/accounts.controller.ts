@@ -14,7 +14,10 @@ import {
   accountStatusResponseSchema,
   confirmRequestSchema,
   emailRequestSchema,
+  type ForgotResponse,
+  forgotResponseSchema,
   registerRequestSchema,
+  resetRequestSchema,
 } from "@gamebug/shared";
 import type { Request } from "express";
 import { createZodDto } from "nestjs-zod";
@@ -27,6 +30,10 @@ class RegisterRequestDto extends createZodDto(registerRequestSchema) {}
 class ConfirmRequestDto extends createZodDto(confirmRequestSchema) {}
 class EmailRequestDto extends createZodDto(emailRequestSchema) {}
 class AccountStatusDto extends createZodDto(accountStatusResponseSchema) {}
+class ResetRequestDto extends createZodDto(resetRequestSchema) {}
+class ForgotResponseDto extends createZodDto(forgotResponseSchema) {}
+
+export const MENSAGEM_FORGOT = "Se o e-mail estiver cadastrado, enviaremos as instruções.";
 
 const problem = (status: number, title: string, detail: string) => ({
   type: "about:blank",
@@ -113,5 +120,54 @@ export class AccountsController {
   @ApiUnprocessableEntityResponse({ description: "E-mail inválido.", type: ProblemDetailsDto })
   async resend(@Body() body: EmailRequestDto, @Req() req: Request): Promise<void> {
     await this.accounts.resend(body.email, publicOrigin(req));
+  }
+
+  @Post("password/forgot")
+  @HttpCode(HttpStatus.ACCEPTED)
+  @ApiOperation({
+    summary: "Pedir recuperação de senha",
+    description:
+      "Responde sempre 202 com a mesma mensagem, exista a conta ou não. Se a conta existir e estiver ativa, envia " +
+      '"Redefinição de senha" com código de 6 dígitos e link, válidos por 15 minutos no relógio da conta. ' +
+      "Um pedido novo invalida o anterior. Usuários de teste não têm recuperação de senha.",
+  })
+  @ApiBody({ type: EmailRequestDto, examples: { pedido: { value: { email: "qa+ana@exemplo.test" } } } })
+  @ApiAcceptedResponse({
+    description: "Pedido recebido.",
+    type: ForgotResponseDto,
+    example: { mensagem: MENSAGEM_FORGOT },
+  })
+  @ApiUnprocessableEntityResponse({ description: "E-mail inválido.", type: ProblemDetailsDto })
+  async forgot(@Body() body: EmailRequestDto, @Req() req: Request): Promise<ForgotResponse> {
+    await this.accounts.forgot(body.email, publicOrigin(req));
+    return { mensagem: MENSAGEM_FORGOT };
+  }
+
+  @Post("password/reset")
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary: "Definir nova senha",
+    description:
+      "Troca a senha com `{ email, codigo, nova_senha }` ou `{ token, nova_senha }`. Encerra todas as sessões " +
+      'abertas da conta e envia "Sua senha foi alterada". A nova senha segue a regra do cadastro.',
+  })
+  @ApiBody({
+    type: ResetRequestDto,
+    examples: {
+      codigo: {
+        summary: "Por código",
+        value: { email: "qa+ana@exemplo.test", codigo: "482913", nova_senha: "novaSenha9" },
+      },
+      link: { summary: "Pelo token do link", value: { token: "Zx8…", nova_senha: "novaSenha9" } },
+    },
+  })
+  @ApiOkResponse({ description: "Senha trocada.", example: { email: "qa+ana@exemplo.test" } })
+  @ApiUnprocessableEntityResponse({
+    description: "Código inválido, expirado ou já usado, ou nova senha fora da regra.",
+    type: ProblemDetailsDto,
+    example: problem(422, "Dados inválidos", CODIGO_INVALIDO),
+  })
+  reset(@Body() body: ResetRequestDto): Promise<{ email: string }> {
+    return this.accounts.resetPassword(body);
   }
 }

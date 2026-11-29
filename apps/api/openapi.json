@@ -160,6 +160,17 @@
         ],
         "type": "object"
       },
+      "ForgotResponseDto": {
+        "properties": {
+          "mensagem": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "mensagem"
+        ],
+        "type": "object"
+      },
       "HealthDegradedDto": {
         "properties": {
           "database": {
@@ -479,6 +490,33 @@
           "nome",
           "email",
           "senha"
+        ],
+        "type": "object"
+      },
+      "ResetRequestDto": {
+        "properties": {
+          "codigo": {
+            "pattern": "^\\d{6}$",
+            "type": "string"
+          },
+          "email": {
+            "maxLength": 254,
+            "type": "string"
+          },
+          "nova_senha": {
+            "maxLength": 64,
+            "minLength": 8,
+            "pattern": "\\d",
+            "type": "string"
+          },
+          "token": {
+            "maxLength": 200,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "nova_senha"
         ],
         "type": "object"
       },
@@ -826,6 +864,125 @@
           }
         ],
         "summary": "Usuário e sessão atuais",
+        "tags": [
+          "Autenticação"
+        ]
+      }
+    },
+    "/api/auth/password/forgot": {
+      "post": {
+        "description": "Responde sempre 202 com a mesma mensagem, exista a conta ou não. Se a conta existir e estiver ativa, envia \"Redefinição de senha\" com código de 6 dígitos e link, válidos por 15 minutos no relógio da conta. Um pedido novo invalida o anterior. Usuários de teste não têm recuperação de senha.",
+        "operationId": "AccountsController_forgot",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "examples": {
+                "pedido": {
+                  "value": {
+                    "email": "qa+ana@exemplo.test"
+                  }
+                }
+              },
+              "schema": {
+                "$ref": "#/components/schemas/EmailRequestDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "mensagem": "Se o e-mail estiver cadastrado, enviaremos as instruções."
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ForgotResponseDto"
+                }
+              }
+            },
+            "description": "Pedido recebido."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "E-mail inválido."
+          }
+        },
+        "summary": "Pedir recuperação de senha",
+        "tags": [
+          "Autenticação"
+        ]
+      }
+    },
+    "/api/auth/password/reset": {
+      "post": {
+        "description": "Troca a senha com `{ email, codigo, nova_senha }` ou `{ token, nova_senha }`. Encerra todas as sessões abertas da conta e envia \"Sua senha foi alterada\". A nova senha segue a regra do cadastro.",
+        "operationId": "AccountsController_reset",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "examples": {
+                "codigo": {
+                  "summary": "Por código",
+                  "value": {
+                    "codigo": "482913",
+                    "email": "qa+ana@exemplo.test",
+                    "nova_senha": "novaSenha9"
+                  }
+                },
+                "link": {
+                  "summary": "Pelo token do link",
+                  "value": {
+                    "nova_senha": "novaSenha9",
+                    "token": "Zx8…"
+                  }
+                }
+              },
+              "schema": {
+                "$ref": "#/components/schemas/ResetRequestDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "email": "qa+ana@exemplo.test"
+                }
+              }
+            },
+            "description": "Senha trocada."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "Código inválido ou expirado.",
+                  "status": 422,
+                  "title": "Dados inválidos",
+                  "type": "about:blank"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "Código inválido, expirado ou já usado, ou nova senha fora da regra."
+          }
+        },
+        "summary": "Definir nova senha",
         "tags": [
           "Autenticação"
         ]

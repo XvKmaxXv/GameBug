@@ -1,5 +1,5 @@
 import { HttpStatus, Inject, Injectable } from "@nestjs/common";
-import type { AccountStatusResponse, ConfirmRequest, RegisterRequest } from "@gamebug/shared";
+import type { AccountStatusResponse, ConfirmRequest, RegisterRequest, ResetRequest } from "@gamebug/shared";
 import type { Account } from "@prisma/client";
 import { accountBugCodes, isActive } from "../bugs/active";
 import { ProblemException } from "../common/problem-details.filter";
@@ -9,11 +9,20 @@ import { hashPassword } from "../auth/passwords";
 import { InboxService } from "../inbox/inbox.service";
 import { PrismaService } from "../prisma/prisma.service";
 import { accountNow, EmailCodes } from "./email-codes";
-import { confirmacaoEmail, type EmailContent, novoCodigoEmail } from "./emails";
+import {
+  confirmacaoEmail,
+  type EmailContent,
+  novoCodigoEmail,
+  recuperacaoEmail,
+  senhaAlteradaEmail,
+} from "./emails";
 
 export const EMAIL_JA_CADASTRADO = "Este e-mail já está cadastrado.";
 /** Validade do código de confirmação, em minutos no relógio da conta. */
 export const CONFIRMACAO_MINUTOS = 24 * 60;
+
+/** Validade do código de recuperação de senha, em minutos no relógio da conta. */
+export const RECUPERACAO_MINUTOS = 15;
 
 export const normalizeEmail = (email: string) => email.trim().toLowerCase();
 
@@ -82,6 +91,41 @@ export class AccountsService {
   async resend(email: string, origin: string): Promise<void> {
     const account = await this.findByEmail(email);
     if (account?.status === "pendente") await this.sendCode(account, origin, novoCodigoEmail);
+  }
+
+  /** Pedido de recuperação: só contas ativas recebem o e-mail. A resposta é sempre a mesma. */
+  async forgot(email: string, origin: string): Promise<void> {
+    const account = await this.findByEmail(email);
+    if (account?.status !== "ativa") return;
+    // ⚠️ Bug proposital (AUTH_CODIGO_RESET_EXPIRA_CEDO): o código vale 5 min, mas o e-mail diz 15.
+    const minutos = isActive(account, "AUTH_CODIGO_RESET_EXPIRA_CEDO", this.env) ? 5 : RECUPERACAO_MINUTOS;
+    const { code, linkToken } = await this.codes.create(account, "recuperacao", minutos);
+    const content = recuperacaoEmail(account.name, code, `${origin}/redefinir-senha?token=${linkToken}`);
+    await this.inbox.send({ ...content, to: account.email, sentAt: accountNow(account) });
+  }
+
+  /** Troca a senha com o código ou o link, encerra todas as sessões da conta e avisa por e-mail. */
+  async resetPassword(input: ResetRequest): Promise<{ email: string }> {
+    const target =
+      input.token !== undefined
+        ? { linkToken: input.token }
+        : { account: await this.findByEmail(input.email!), code: input.codigo! };
+    const account = await this.codes.consume(target, "recuperacao");
+    await this.prisma.account.update({
+      where: { id: account.id },
+      data: { passwordHash: await hashPassword(input.nova_senha) },
+    });
+    await this.prisma.testSession.updateMany({
+      where: { accountId: account.id, revokedAt: null },
+      data: { revokedAt: new Date(), revokeReason: "senha_alterada" },
+    });
+    await this.prisma.refreshToken.deleteMany({ where: { session: { accountId: account.id } } });
+    await this.inbox.send({
+      ...senhaAlteradaEmail(account.name),
+      to: account.email,
+      sentAt: accountNow(account),
+    });
+    return { email: account.email };
   }
 
   private async sendCode(

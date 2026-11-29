@@ -112,3 +112,30 @@ export type ConfirmRequest = z.infer<typeof confirmRequestSchema>;
 /** Corpo de `POST /api/auth/confirm/resend` e de `POST /api/auth/password/forgot`. */
 export const emailRequestSchema = z.object({ email: emailSchema });
 export type EmailRequest = z.infer<typeof emailRequestSchema>;
+
+/** Corpo de `POST /api/auth/password/reset`: e-mail + código, ou o token do link, e a nova senha. */
+export const resetRequestSchema = z
+  .object({
+    email: emailSchema.optional(),
+    codigo: codigoSchema.optional(),
+    token: linkTokenSchema.optional(),
+    nova_senha: passwordSchema,
+  })
+  .strict()
+  .superRefine((v, ctx) => {
+    if (v.token !== undefined) return;
+    for (const campo of ["email", "codigo"] as const) {
+      if (v[campo] === undefined) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: [campo],
+          message: "Informe o e-mail e o código, ou o token.",
+        });
+      }
+    }
+  });
+export type ResetRequest = z.infer<typeof resetRequestSchema>;
+
+/** Resposta de `POST /api/auth/password/forgot` (sempre a mesma). */
+export const forgotResponseSchema = z.object({ mensagem: z.string() });
+export type ForgotResponse = z.infer<typeof forgotResponseSchema>;
