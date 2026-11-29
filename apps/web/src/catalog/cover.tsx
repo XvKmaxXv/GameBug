@@ -1,3 +1,4 @@
+import { useId } from "react";
 import { t } from "@/i18n/pt-BR";
 
 export interface CoverRecipe {
@@ -121,7 +122,9 @@ export function GameCover({
 }) {
   const r = coverRecipe(slug);
   const [fundo, meio] = r.cores;
-  const id = `g-${slug}-${variante}`;
+  // Id único por SVG: o mesmo jogo pode aparecer duas vezes na página (carrossel e vitrine, imagem grande e
+  // miniatura); com ids repetidos o navegador usaria o degradê do primeiro, mesmo escondido.
+  const id = `g${useId().replace(/[^a-zA-Z0-9]/g, "")}`;
   const rotulo = variante === 0 ? `${t.catalogo.capaDe} ${nome}` : t.catalogo.imagemDe(variante, nome);
   return (
     <svg

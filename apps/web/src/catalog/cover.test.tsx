@@ -19,4 +19,21 @@ describe("capas", () => {
     expect(screen.getByRole("img", { name: "Imagem 2 de Vale dos Ecos" })).toBeInTheDocument();
     expect(container.innerHTML).not.toBe(capa);
   });
+
+  test("a mesma capa duas vezes na página: cada SVG usa o próprio degradê (ids únicos)", () => {
+    // Na home o mesmo jogo aparece no carrossel e numa vitrine; se o primeiro estiver escondido e os ids
+    // forem iguais, o navegador pinta o segundo com o degradê do escondido, e a capa fica em branco.
+    const { container } = render(
+      <>
+        <GameCover slug="cavaleiros-da-aurora" nome="Cavaleiros da Aurora" />
+        <GameCover slug="cavaleiros-da-aurora" nome="Cavaleiros da Aurora" />
+      </>,
+    );
+    const svgs = [...container.querySelectorAll("svg")];
+    const ids = svgs.map((svg) => svg.querySelector("linearGradient")!.id);
+    expect(new Set(ids).size).toBe(2);
+    svgs.forEach((svg, i) => {
+      expect(svg.querySelector("rect")!.getAttribute("fill")).toBe(`url(#${ids[i]})`);
+    });
+  });
 });
