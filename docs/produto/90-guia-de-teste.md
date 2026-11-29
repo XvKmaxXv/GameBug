@@ -43,7 +43,7 @@ Todos usam a mesma senha: **`gamebug123`**.
 
 ## Biblioteca inicial
 
-- Todo usuário de teste começa com **2 jogos comprados**, a **biblioteca inicial**: **Estrela de Ferro** (`estrela-de-ferro`) e **Vale dos Ecos** (`vale-dos-ecos`), com 2 pedidos pagos no histórico. Nenhum dos dois está em promoção.
+- Todo usuário de teste começa com **2 jogos comprados**, a **biblioteca inicial**: **Torres de Cristal** (`torres-de-cristal`) e **Arena de Gelo** (`arena-de-gelo`), com 2 pedidos pagos no histórico. Nenhum dos dois está em promoção.
 - Contas do cadastro começam com a biblioteca vazia.
 - O reset volta a este estado e esvazia o carrinho.
 

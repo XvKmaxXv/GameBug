@@ -4,7 +4,7 @@ Esta página define o carrinho, os cupons, o checkout (cartão e Pix), os pedido
 
 ## Biblioteca inicial
 
-- Todos os **usuários de teste** pré-cadastrados começam com os mesmos **2 jogos comprados**: **Estrela de Ferro** (`estrela-de-ferro`) e **Vale dos Ecos** (`vale-dos-ecos`). Nenhum dos dois está em promoção.
+- Todos os **usuários de teste** pré-cadastrados começam com os mesmos **2 jogos comprados**: **Torres de Cristal** (`torres-de-cristal`) e **Arena de Gelo** (`arena-de-gelo`). Nenhum dos dois está em promoção.
 - O estado inicial vem com **2 pedidos pagos** correspondentes no histórico, datados antes do início da sessão.
 - **Contas criadas em "Criar conta"** começam com a biblioteca vazia e sem pedidos.
 - O **reset dos dados de teste** (`POST /api/test/reset`) volta a este estado e esvazia o carrinho.
@@ -169,7 +169,7 @@ Dados inválidos do formulário (nome, CPF, e-mail, número, nome no cartão, va
 
 ## Critérios de aceite
 
-- **Dado** o login com o `qa_user`, **quando** abro `/biblioteca`, **então** vejo Estrela de Ferro e Vale dos Ecos.
+- **Dado** o login com o `qa_user`, **quando** abro `/biblioteca`, **então** vejo Torres de Cristal e Arena de Gelo.
 - **Dado** uma conta nova do cadastro, **quando** abro `/biblioteca`, **então** vejo "Você ainda não tem jogos".
 - **Dado** um jogo que já está no carrinho, **quando** tento adicioná-lo de novo, **então** recebo 409 "Este jogo já está no carrinho.".
 - **Dado** um jogo da biblioteca, **quando** tento adicioná-lo ao carrinho, **então** recebo 409 "Você já tem este jogo." e o detalhe mostra "Na sua biblioteca".
