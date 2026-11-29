@@ -2,11 +2,17 @@ import { Route, Routes } from "react-router-dom";
 import { AuthProvider } from "./auth/AuthProvider";
 import { RequireAuth } from "./auth/RequireAuth";
 import { AppLayout } from "./layout/AppLayout";
+import { ConfirmPage } from "./pages/ConfirmPage";
 import { DocsPage } from "./pages/DocsPage";
+import { ForgotPasswordPage } from "./pages/ForgotPasswordPage";
 import { HomePage } from "./pages/HomePage";
+import { InboxMessagePage } from "./pages/InboxMessagePage";
+import { InboxPage } from "./pages/InboxPage";
 import { LoginPage } from "./pages/LoginPage";
 import { MySessionPage } from "./pages/MySessionPage";
 import { NotFoundPage } from "./pages/NotFoundPage";
+import { RegisterPage } from "./pages/RegisterPage";
+import { ResetPasswordPage } from "./pages/ResetPasswordPage";
 
 export function App() {
   return (
@@ -17,6 +23,12 @@ export function App() {
           <Route path="docs" element={<DocsPage />} />
           <Route path="docs/:slug" element={<DocsPage />} />
           <Route path="login" element={<LoginPage />} />
+          <Route path="cadastro" element={<RegisterPage />} />
+          <Route path="confirmar" element={<ConfirmPage />} />
+          <Route path="esqueci-senha" element={<ForgotPasswordPage />} />
+          <Route path="redefinir-senha" element={<ResetPasswordPage />} />
+          <Route path="inbox" element={<InboxPage />} />
+          <Route path="inbox/:id" element={<InboxMessagePage />} />
           <Route
             path="minha-sessao"
             element={

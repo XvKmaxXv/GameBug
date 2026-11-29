@@ -1,0 +1,16 @@
+/**
+ * Registro interno da política de localizadores (design geral, seção 5.5): cada tela é "com_testid" ou
+ * "sem_nada". Não aparece na documentação pública. Telas "sem_nada" continuam acessíveis
+ * (roles, labels e textos), mas não têm nenhum data-testid.
+ */
+export const LOCATOR_POLICY: Readonly<Record<string, "com_testid" | "sem_nada">> = {
+  "/login": "com_testid",
+  "/cadastro": "com_testid",
+  cabecalho: "com_testid",
+  "/confirmar": "sem_nada",
+  "/esqueci-senha": "sem_nada",
+  "/redefinir-senha": "sem_nada",
+  "/inbox": "sem_nada",
+  "/inbox/:id": "sem_nada",
+  "/minha-sessao": "sem_nada",
+};
