@@ -89,6 +89,116 @@
         ],
         "type": "object"
       },
+      "LoginRequestDto": {
+        "properties": {
+          "seed": {
+            "pattern": "^[A-Za-z0-9_-]{1,32}$",
+            "type": "string"
+          },
+          "senha": {
+            "maxLength": 128,
+            "minLength": 1,
+            "type": "string"
+          },
+          "usuario": {
+            "maxLength": 254,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "usuario",
+          "senha"
+        ],
+        "type": "object"
+      },
+      "LoginResponseDto": {
+        "properties": {
+          "access_token": {
+            "type": "string"
+          },
+          "expira_em": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "token_type": {
+            "enum": [
+              "Bearer"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "access_token",
+          "token_type",
+          "expira_em"
+        ],
+        "type": "object"
+      },
+      "MeResponseDto": {
+        "properties": {
+          "sessao": {
+            "properties": {
+              "agora": {
+                "format": "date-time",
+                "type": "string"
+              },
+              "expira_em": {
+                "format": "date-time",
+                "type": "string"
+              },
+              "id": {
+                "format": "uuid",
+                "type": "string"
+              },
+              "inicio": {
+                "format": "date-time",
+                "type": "string"
+              },
+              "seed": {
+                "nullable": true,
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "inicio",
+              "expira_em",
+              "agora",
+              "seed"
+            ],
+            "type": "object"
+          },
+          "usuario": {
+            "properties": {
+              "login": {
+                "type": "string"
+              },
+              "nome": {
+                "type": "string"
+              },
+              "tipo": {
+                "enum": [
+                  "pre_cadastrado",
+                  "conta"
+                ],
+                "type": "string"
+              }
+            },
+            "required": [
+              "login",
+              "nome",
+              "tipo"
+            ],
+            "type": "object"
+          }
+        },
+        "required": [
+          "usuario",
+          "sessao"
+        ],
+        "type": "object"
+      },
       "ProblemDetailsDto": {
         "properties": {
           "detail": {
@@ -183,6 +293,240 @@
   },
   "openapi": "3.0.0",
   "paths": {
+    "/api/auth/login": {
+      "post": {
+        "description": "Usuários de teste entram pelo nome de usuário (exato) e a senha comum; contas do cadastro entram pelo e-mail. Cria uma sessão nova e devolve o token de acesso (15 min) no corpo e em dois cookies HttpOnly: `gb_access` (token de acesso) e `gb_refresh` (token de renovação, só enviado para /api/auth). Use o `access_token` no botão **Authorize** ou no cabeçalho `Authorization: Bearer`. `seed` (opcional) só vale para o `chaos_user`.",
+        "operationId": "AuthController_login",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "examples": {
+                "chaos": {
+                  "summary": "chaos_user com seed",
+                  "value": {
+                    "seed": "suite-01",
+                    "senha": "gamebug123",
+                    "usuario": "chaos_user"
+                  }
+                },
+                "conta": {
+                  "summary": "Conta do cadastro",
+                  "value": {
+                    "senha": "segredo123",
+                    "usuario": "ana@exemplo.test"
+                  }
+                },
+                "qa": {
+                  "summary": "Usuário de referência",
+                  "value": {
+                    "senha": "gamebug123",
+                    "usuario": "qa_user"
+                  }
+                }
+              },
+              "schema": {
+                "$ref": "#/components/schemas/LoginRequestDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "access_token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzaWQiOiIuLi4iLCJzdWIiOiJxYV91c2VyIn0.assinatura",
+                  "expira_em": "2026-01-10T12:15:00.000Z",
+                  "token_type": "Bearer"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/LoginResponseDto"
+                }
+              }
+            },
+            "description": "Login feito."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "Usuário ou senha inválidos.",
+                  "status": 401,
+                  "title": "Não autenticado",
+                  "type": "about:blank"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "Usuário inexistente ou senha errada (mensagem sempre igual)."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "Confirme seu e-mail antes de entrar.",
+                  "status": 403,
+                  "title": "Acesso negado",
+                  "type": "about:blank"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "Conta do cadastro ainda não confirmada."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "Os dados enviados são inválidos.",
+                  "errors": [
+                    {
+                      "campo": "usuario",
+                      "mensagem": "usuario é obrigatório"
+                    }
+                  ],
+                  "status": 422,
+                  "title": "Dados inválidos",
+                  "type": "about:blank"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "Campos ausentes ou inválidos (inclusive seed fora do formato)."
+          }
+        },
+        "summary": "Entrar",
+        "tags": [
+          "Autenticação"
+        ]
+      }
+    },
+    "/api/auth/logout": {
+      "post": {
+        "description": "Encerra a sessão no servidor (os tokens de acesso e de renovação dela deixam de valer) e apaga os cookies. Aceita o cookie ou o `Authorization: Bearer`. Sem sessão, também responde 204.",
+        "operationId": "AuthController_logout",
+        "parameters": [],
+        "responses": {
+          "204": {
+            "description": "Sessão encerrada (ou já não havia sessão)."
+          }
+        },
+        "summary": "Sair",
+        "tags": [
+          "Autenticação"
+        ]
+      }
+    },
+    "/api/auth/me": {
+      "get": {
+        "description": "Dados do usuário logado e da sessão: início, fim da duração máxima (`expira_em`), hora do relógio de teste do produto (`agora`) e a seed (só do chaos_user).",
+        "operationId": "AuthController_me",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "sessao": {
+                    "agora": "2026-01-10T12:05:00.000Z",
+                    "expira_em": "2026-01-10T14:00:00.000Z",
+                    "id": "6f1f8c55-6a0e-4f5e-9d6b-1c2d3e4f5a6b",
+                    "inicio": "2026-01-10T12:00:00.000Z",
+                    "seed": null
+                  },
+                  "usuario": {
+                    "login": "qa_user",
+                    "nome": "qa_user",
+                    "tipo": "pre_cadastrado"
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/MeResponseDto"
+                }
+              }
+            },
+            "description": "Sessão atual."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "Sessão expirada ou inválida.",
+                  "status": 401,
+                  "title": "Não autenticado",
+                  "type": "about:blank"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "Sem sessão válida."
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Usuário e sessão atuais",
+        "tags": [
+          "Autenticação"
+        ]
+      }
+    },
+    "/api/auth/refresh": {
+      "post": {
+        "description": "Usa o cookie `gb_refresh` para emitir um novo token de acesso e um novo token de renovação (rotação). Duas renovações quase simultâneas com o mesmo token funcionam; reaproveitar um token já trocado depois disso encerra a sessão. A renovação não conta como atividade do usuário.",
+        "operationId": "AuthController_refresh",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "access_token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzaWQiOiIuLi4iLCJzdWIiOiJxYV91c2VyIn0.assinatura",
+                  "expira_em": "2026-01-10T12:15:00.000Z",
+                  "token_type": "Bearer"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/LoginResponseDto"
+                }
+              }
+            },
+            "description": "Tokens renovados."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "Sessão expirada ou inválida.",
+                  "status": 401,
+                  "title": "Não autenticado",
+                  "type": "about:blank"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "Sem cookie, cookie inválido, sessão encerrada, inativa ou na duração máxima."
+          }
+        },
+        "summary": "Renovar o token de acesso",
+        "tags": [
+          "Autenticação"
+        ]
+      }
+    },
     "/api/health": {
       "get": {
         "description": "Informa se a API está no ar e se consegue falar com o banco de dados. Não exige autenticação.",
@@ -251,7 +595,7 @@
             "content": {
               "application/json": {
                 "example": {
-                  "detail": "Não autenticado.",
+                  "detail": "Sessão expirada ou inválida.",
                   "status": 401,
                   "title": "Não autenticado",
                   "type": "about:blank"
@@ -300,7 +644,7 @@
             "content": {
               "application/json": {
                 "example": {
-                  "detail": "Não autenticado.",
+                  "detail": "Sessão expirada ou inválida.",
                   "status": 401,
                   "title": "Não autenticado",
                   "type": "about:blank"
@@ -382,7 +726,7 @@
             "content": {
               "application/json": {
                 "example": {
-                  "detail": "Não autenticado.",
+                  "detail": "Sessão expirada ou inválida.",
                   "status": 401,
                   "title": "Não autenticado",
                   "type": "about:blank"
@@ -453,7 +797,7 @@
             "content": {
               "application/json": {
                 "example": {
-                  "detail": "Não autenticado.",
+                  "detail": "Sessão expirada ou inválida.",
                   "status": 401,
                   "title": "Não autenticado",
                   "type": "about:blank"
@@ -500,7 +844,7 @@
             "content": {
               "application/json": {
                 "example": {
-                  "detail": "Não autenticado.",
+                  "detail": "Sessão expirada ou inválida.",
                   "status": 401,
                   "title": "Não autenticado",
                   "type": "about:blank"

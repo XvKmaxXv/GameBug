@@ -1,16 +1,24 @@
 import { randomBytes } from "node:crypto";
 import { Inject, Injectable } from "@nestjs/common";
 import { seedSchema } from "@gamebug/shared";
-import type { Prisma, SessionEvent, TestSession } from "@prisma/client";
+import type { Account, Prisma, SessionEvent, TestSession } from "@prisma/client";
 import { BUG_CATALOG, BUG_PACKS, type BugPacks } from "../bugs/bugs.module";
 import { BugCatalog } from "../bugs/catalog";
+import { isActive } from "../bugs/active";
 import { draw, newSeed } from "../bugs/engine";
-import { MAX_OFFSET_SECONDS, now } from "../clock/clock";
+import { authNow, MAX_OFFSET_SECONDS, now } from "../clock/clock";
 import { ENV } from "../config/env.module";
 import type { Env } from "../config/env";
 import { PrismaService } from "../prisma/prisma.service";
 import { PROFILES } from "../users/profiles";
 import { InvalidSeedError, UnknownProfileError } from "./errors";
+
+/** Detalhe de todo 401 de sessão (guard e renovação). */
+export const SESSAO_INVALIDA = "Sessão expirada ou inválida.";
+
+export type RevokeReason = "logout" | "inatividade" | "duracao_maxima" | "reuso_renovacao" | "senha_alterada";
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 @Injectable()
 export class SessionsService {
@@ -58,6 +66,71 @@ export class SessionsService {
     });
   }
 
+  /**
+   * Sessão de uma conta do cadastro. Contas sem bugs ficam sem bugs; contas do domínio de bugs
+   * (gabarito da conta não vazio) recebem também o pacote auth nas sessões.
+   */
+  createForAccount(account: Account): Promise<TestSession> {
+    const activeBugs =
+      this.env.BUGS_ENABLED && account.activeBugs.length > 0 ? [...this.packs.auth].sort() : [];
+    return this.prisma.testSession.create({
+      data: {
+        username: account.email,
+        accountId: account.id,
+        seed: null,
+        activeBugs,
+        nonce: randomBytes(8).toString("hex"),
+        lastSeenAt: new Date(),
+      },
+    });
+  }
+
+  /** Sessão ainda não revogada, ou null (id inexistente, que não é UUID, ou revogada). */
+  async findAlive(sessionId: string): Promise<TestSession | null> {
+    if (!UUID.test(sessionId)) return null;
+    const session = await this.prisma.testSession.findUnique({ where: { id: sessionId } });
+    return session && !session.revokedAt ? session : null;
+  }
+
+  /**
+   * Aplica a duração máxima e a inatividade no relógio do login. Se alguma passou, revoga a sessão
+   * (gravando o motivo) e devolve false. Vale para o guard e para a renovação.
+   */
+  async checkDeadlines(session: TestSession): Promise<boolean> {
+    const agora = authNow(session).getTime();
+    if (agora - session.startedAt.getTime() > this.env.SESSION_MAX_HOURS * 3600_000) {
+      await this.revoke(session.id, "duracao_maxima");
+      return false;
+    }
+    const inativo = agora - session.lastActivityAt.getTime() > this.env.SESSION_IDLE_MINUTES * 60_000;
+    // ⚠️ Bug proposital (AUTH_INATIVIDADE_IGNORADA): a inatividade não é aplicada.
+    if (inativo && !isActive(session, "AUTH_INATIVIDADE_IGNORADA", this.env)) {
+      await this.revoke(session.id, "inatividade");
+      return false;
+    }
+    return true;
+  }
+
+  /** Marca a atividade: `lastActivityAt` no relógio do login e `lastSeenAt` na hora real. */
+  async markActivity(session: TestSession): Promise<TestSession> {
+    const lastActivityAt = authNow(session);
+    const lastSeenAt = new Date();
+    await this.prisma.testSession.updateMany({
+      where: { id: session.id },
+      data: { lastActivityAt, lastSeenAt },
+    });
+    return { ...session, lastActivityAt, lastSeenAt };
+  }
+
+  /** Revoga a sessão (idempotente: a primeira revogação e o seu motivo valem). */
+  async revoke(sessionId: string, reason: RevokeReason): Promise<void> {
+    await this.prisma.testSession.updateMany({
+      where: { id: sessionId, revokedAt: null },
+      data: { revokedAt: new Date(), revokeReason: reason },
+    });
+    await this.prisma.refreshToken.deleteMany({ where: { sessionId } });
+  }
+
   /** Grava um evento da sessão, com a hora do relógio da sessão. */
   recordEvent(
     session: TestSession,
@@ -78,7 +151,7 @@ export class SessionsService {
 
   /** Marca o último acesso (hora real, não a do relógio de teste). */
   async touch(sessionId: string): Promise<void> {
-    await this.prisma.testSession.update({ where: { id: sessionId }, data: { lastSeenAt: new Date() } });
+    await this.prisma.testSession.updateMany({ where: { id: sessionId }, data: { lastSeenAt: new Date() } });
   }
 
   /**

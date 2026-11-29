@@ -51,6 +51,12 @@ export class RefreshTokenService {
     return { kind: "ok", sessionId: token.sessionId, newRaw };
   }
 
+  /** Sessão dona de um token de renovação (usado ou não), sem trocá-lo. */
+  async sessionIdOf(raw: string): Promise<string | null> {
+    const token = await this.prisma.refreshToken.findUnique({ where: { tokenHash: hash(raw) } });
+    return token?.sessionId ?? null;
+  }
+
   async revokeAll(sessionId: string): Promise<void> {
     await this.prisma.refreshToken.deleteMany({ where: { sessionId } });
   }

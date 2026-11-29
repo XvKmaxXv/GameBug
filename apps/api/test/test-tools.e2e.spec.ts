@@ -29,7 +29,11 @@ describe("Ferramentas de teste sem sessão", () => {
     const r = await request(appSemOverride.getHttpServer())[method](path);
     expect(r.status).toBe(401);
     expect(r.headers["content-type"]).toMatch(/application\/problem\+json/);
-    expect(r.body).toMatchObject({ status: 401, title: "Não autenticado", detail: "Não autenticado." });
+    expect(r.body).toMatchObject({
+      status: 401,
+      title: "Não autenticado",
+      detail: "Sessão expirada ou inválida.",
+    });
   });
 });
 

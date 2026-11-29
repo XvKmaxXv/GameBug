@@ -19,5 +19,5 @@ export const UNAUTHORIZED_EXAMPLE = {
   type: "about:blank",
   title: "Não autenticado",
   status: 401,
-  detail: "Não autenticado.",
+  detail: "Sessão expirada ou inválida.",
 };
