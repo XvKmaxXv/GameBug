@@ -1,0 +1,153 @@
+import type { INestApplication } from "@nestjs/common";
+import { clockStateSchema } from "@gamebug/shared";
+import request from "supertest";
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { PrismaService } from "../src/prisma/prisma.service";
+import { SandboxRegistry } from "../src/sandbox/sandbox.registry";
+import { CurrentSessionGuard } from "../src/sessions/current-session.guard";
+import { SessionsService } from "../src/sessions/sessions.service";
+import { createTestApp } from "./helpers/create-test-app";
+import { truncateAll } from "./helpers/db";
+import { fakeSessionGuard } from "./helpers/session-auth";
+
+const AVANCO_INVALIDO = "Avanço inválido: informe um valor positivo de até 3650 dias no total.";
+
+describe("Ferramentas de teste sem sessão", () => {
+  let appSemOverride: INestApplication;
+  beforeAll(async () => {
+    appSemOverride = await createTestApp();
+  });
+  afterAll(async () => appSemOverride.close());
+
+  it.each([
+    ["get", "/api/test/clock"],
+    ["post", "/api/test/clock/advance"],
+    ["post", "/api/test/clock/reset"],
+    ["post", "/api/test/reset"],
+    ["get", "/api/session/flags"],
+  ] as const)("sem sessão: %s %s → 401", async (method, path) => {
+    const r = await request(appSemOverride.getHttpServer())[method](path);
+    expect(r.status).toBe(401);
+    expect(r.headers["content-type"]).toMatch(/application\/problem\+json/);
+    expect(r.body).toMatchObject({ status: 401, title: "Não autenticado", detail: "Não autenticado." });
+  });
+});
+
+describe("Ferramentas de teste com sessão", () => {
+  let app: INestApplication;
+  const auth = fakeSessionGuard(() => app);
+  let server: ReturnType<INestApplication["getHttpServer"]>;
+
+  beforeAll(async () => {
+    app = await createTestApp({
+      configure: (b) => b.overrideGuard(CurrentSessionGuard).useValue(auth.guard),
+    });
+    server = app.getHttpServer();
+  });
+  afterAll(async () => app.close());
+  beforeEach(async () => {
+    await truncateAll(app.get(PrismaService));
+    auth.use(await app.get(SessionsService).create("qa_user"));
+  });
+
+  it("consulta o relógio: sem deslocamento é a hora real", async () => {
+    const r = await request(server).get("/api/test/clock");
+    expect(r.status).toBe(200);
+    expect(clockStateSchema.safeParse(r.body).success).toBe(true);
+    expect(r.body.deslocamento_segundos).toBe(0);
+    expect(Math.abs(new Date(r.body.agora).getTime() - Date.now())).toBeLessThan(5000);
+  });
+
+  it("avançar 8 dias", async () => {
+    const r = await request(server).post("/api/test/clock/advance").send({ dias: 8 });
+    expect(r.status).toBe(200);
+    expect(r.body.deslocamento_segundos).toBe(8 * 86400);
+    expect(Math.abs(new Date(r.body.agora).getTime() - (Date.now() + 8 * 86400_000))).toBeLessThan(5000);
+  });
+
+  it("avanços válidos se acumulam e persistem", async () => {
+    await request(server).post("/api/test/clock/advance").send({ dias: 1 });
+    await request(server).post("/api/test/clock/advance").send({ horas: 2, minutos: 30 });
+    const r = await request(server).get("/api/test/clock");
+    expect(r.body.deslocamento_segundos).toBe(86400 + 2 * 3600 + 30 * 60);
+  });
+
+  it.each([{ dias: -1 }, {}, { dias: 0 }, { dias: 4000 }, { dias: "dez" }, { dias: 1.5 }, { semanas: 1 }])(
+    "avanço inválido %o -> 422",
+    async (b) => {
+      const r = await request(server).post("/api/test/clock/advance").send(b);
+      expect(r.status).toBe(422);
+      expect(r.headers["content-type"]).toMatch(/application\/problem\+json/);
+      expect(r.body).toMatchObject({ status: 422, title: "Dados inválidos", detail: AVANCO_INVALIDO });
+    },
+  );
+
+  it("estouro acumulado de 3650 dias -> 422 e o relógio não muda", async () => {
+    expect((await request(server).post("/api/test/clock/advance").send({ dias: 3000 })).status).toBe(200);
+    const r = await request(server).post("/api/test/clock/advance").send({ dias: 700 });
+    expect(r.status).toBe(422);
+    expect(r.body.detail).toBe(AVANCO_INVALIDO);
+    expect((await request(server).get("/api/test/clock")).body.deslocamento_segundos).toBe(3000 * 86400);
+  });
+
+  it("reset do relógio volta a 0", async () => {
+    await request(server).post("/api/test/clock/advance").send({ dias: 3 });
+    const r = await request(server).post("/api/test/clock/reset");
+    expect(r.status).toBe(200);
+    expect(r.body.deslocamento_segundos).toBe(0);
+  });
+
+  it("o relógio é por sessão", async () => {
+    const outra = await app.get(SessionsService).create("qa_user");
+    await request(server).post("/api/test/clock/advance").send({ dias: 5 });
+    auth.use(outra);
+    expect((await request(server).get("/api/test/clock")).body.deslocamento_segundos).toBe(0);
+  });
+
+  it("reset da caixa de areia", async () => {
+    const r = await request(server).post("/api/test/reset");
+    expect(r.status).toBe(200);
+    expect(r.body).toEqual({ resetado: true });
+  });
+
+  it("reset da caixa de areia chama os handlers registrados", async () => {
+    const chamados: string[] = [];
+    app.get(SandboxRegistry).register("area-de-teste", (s) => {
+      chamados.push(s.username);
+      return Promise.resolve();
+    });
+    await request(server).post("/api/test/reset");
+    expect(chamados).toEqual(["qa_user"]);
+  });
+
+  it("toda requisição com sessão atualiza o último acesso", async () => {
+    const prisma = app.get(PrismaService);
+    const s = await app.get(SessionsService).create("qa_user");
+    await prisma.testSession.update({
+      where: { id: s.id },
+      data: { lastSeenAt: new Date("2020-01-01T00:00:00Z") },
+    });
+    auth.use(s);
+    await request(server).get("/api/test/clock");
+    const depois = await prisma.testSession.findUniqueOrThrow({ where: { id: s.id } });
+    expect(Math.abs(depois.lastSeenAt.getTime() - Date.now())).toBeLessThan(5000);
+  });
+
+  it("rotas documentadas na tag Ferramentas de teste, com exemplos", async () => {
+    const schema = (await request(server).get("/api/openapi.json")).body;
+    for (const [path, method] of [
+      ["/api/test/clock", "get"],
+      ["/api/test/clock/advance", "post"],
+      ["/api/test/clock/reset", "post"],
+      ["/api/test/reset", "post"],
+    ] as const) {
+      const op = schema.paths[path]?.[method];
+      expect(op?.tags, `${method} ${path}`).toEqual(["Ferramentas de teste"]);
+      expect(op?.security, `${method} ${path}`).toEqual([{ bearer: [] }]);
+      expect(JSON.stringify(op?.responses?.["200"]), `${method} ${path}`).toMatch(/example/);
+      expect(op?.responses?.["401"], `${method} ${path}`).toBeTruthy();
+    }
+    expect(schema.paths["/api/test/clock/advance"].post.responses["422"]).toBeTruthy();
+    expect(JSON.stringify(schema.paths["/api/test/clock/advance"].post.requestBody)).toMatch(/example/);
+  });
+});
