@@ -6,7 +6,10 @@
     "experimentalDecorators": true,
     "emitDecoratorMetadata": true,
     "outDir": "dist",
-    "types": ["node"]
+    "types": ["node"],
+    "paths": {
+      "@gamebug/shared": ["../../packages/shared/src/index.ts"]
+    }
   },
   "include": ["src", "test", "scripts"]
 }

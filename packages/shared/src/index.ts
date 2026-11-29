@@ -1,3 +1,5 @@
+export * from "./seed";
+
 /** Formato de erro da API (Problem Details, RFC 9457). */
 export interface ProblemDetails {
   type: string;
