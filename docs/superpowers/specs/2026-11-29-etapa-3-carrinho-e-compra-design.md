@@ -51,7 +51,7 @@ O Matheus aprovou as regras da seção 5 e os bugs da seção 7, e delegou todas
 - **Carrinho, checkout, pedidos e biblioteca exigem login** (401 sem sessão). Na tela, "Comprar" sem login leva a `/login?volta=...`.
 - Tudo é da **caixa de areia da sessão**. O reset (`POST /api/test/reset`) devolve carrinho, pedidos, biblioteca e uso de cupons ao estado inicial do usuário.
 - **Toda data usa o relógio do produto da sessão:** promoções, expiração do Pix, validade do cartão e datas dos pedidos.
-- **Dinheiro sempre em centavos inteiros** na API e no banco. A tela formata em reais.
+- **Dinheiro em centavos inteiros no banco e nos cálculos.** A API devolve reais como `number` com 2 casas (`89.9`), como o catálogo da Etapa 2 (escolha do construtor, para manter a API coerente). A tela formata em reais.
 
 ## 4. Abordagens consideradas (escolhas do construtor; o Matheus delegou)
 
