@@ -16,7 +16,10 @@ export function useCoverSlug(slug: string): string {
   return (alternativa && CAPA_ALTERNATIVA[slug]) || slug;
 }
 
-/** Card de um jogo. `testIds` só na listagem (a home não tem data-testid). */
+/**
+ * Card de um jogo. `testIds` marca o card da listagem: só ele tem data-testid (a home não tem) e só nele
+ * vale a variação de preço cortado, como diz o gabarito.
+ */
 export function GameCard({ jogo, testIds = false }: { jogo: GameSummary; testIds?: boolean }) {
   const capa = useCoverSlug(jogo.slug);
   return (
@@ -42,6 +45,7 @@ export function GameCard({ jogo, testIds = false }: { jogo: GameSummary; testIds
           promocional={jogo.preco_promocional}
           emPromocao={jogo.em_promocao}
           testId={testIds ? `jogos-preco-${jogo.slug}` : undefined}
+          variacao={testIds}
         />
       </div>
     </article>

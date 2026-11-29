@@ -47,6 +47,14 @@ describe("GameCard", () => {
     await expect.poll(() => valor().className).toMatch(/truncate/);
   });
 
+  test("PRICE_TIGHT só no card da listagem: o da home (sem testIds) não corta", async () => {
+    ligarVariacoes(PRICE_TIGHT);
+    const { container } = renderComAuth(<GameCard jogo={jogo({ preco: 120 })} />, logado);
+    await new Promise((r) => setTimeout(r, 20));
+    expect(container.querySelector("p span.font-semibold")).not.toHaveClass("truncate");
+    expect(container).toHaveTextContent("R$ 120,00");
+  });
+
   test("PRICE_TIGHT não afeta preços abaixo de 100", async () => {
     ligarVariacoes(PRICE_TIGHT);
     renderComAuth(<GameCard testIds jogo={jogo({ preco: 99.9 })} />, logado);
