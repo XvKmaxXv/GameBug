@@ -19,7 +19,19 @@ export type BugCode =
   | "CAT_AVALIACAO_DUPLICADA"
   | "CAT_FILTRO_PRECO_EXCLUSIVO"
   | "CAT_ORDEM_NOTA_DESEMPATE"
-  | "CAT_TOTAL_ERRADO";
+  | "CAT_TOTAL_ERRADO"
+  | "CHK_CUPOM_ACUMULA_PROMO"
+  | "CHK_TOTAL_CENTAVO"
+  | "CHK_ACEITA_JOGO_COMPRADO"
+  | "CHK_UMAVEZ_REUTILIZAVEL"
+  | "CHK_VALIDADE_PASSADA"
+  | "CHK_CUPOM_CAIXA_ESPACO"
+  | "CHK_CONTADOR_DESATUALIZADO"
+  | "CHK_CUPOM_LENTO"
+  | "CHK_PAGAMENTO_DUPLICADO"
+  | "CHK_ERROS_SEM_ANUNCIO"
+  | "CHK_STATUS_201_VIRA_200"
+  | "CHK_PEDIDO_SEM_DESCONTO";
 
 /** Contas do cadastro com este domínio recebem os bugs de autenticação (documentado no guia de teste). */
 export const AUTH_BUG_DOMAIN = "@auth-bug.test";

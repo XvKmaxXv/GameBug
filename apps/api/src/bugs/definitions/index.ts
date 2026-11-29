@@ -2,6 +2,7 @@
 import type { BugDefinition } from "../catalog";
 import { AUTH_BUGS } from "./auth";
 import { CATALOG_BUGS } from "./catalog";
+import { CHECKOUT_BUGS } from "./checkout";
 
 /** Todas as definições de bugs, uma lista por área (`definitions/<area>.ts`). */
-export const DEFINITIONS: readonly BugDefinition[] = [...AUTH_BUGS, ...CATALOG_BUGS];
+export const DEFINITIONS: readonly BugDefinition[] = [...AUTH_BUGS, ...CATALOG_BUGS, ...CHECKOUT_BUGS];

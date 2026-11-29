@@ -3,7 +3,7 @@ import type { BugCatalog } from "./catalog";
 
 export type PackName = "auth" | "checkout" | "rental" | "subscription" | "visual" | "slow" | "flaky";
 
-/** Pacotes fixos de bugs dos usuários de teste (os das próximas áreas ainda vazios). */
+/** Pacotes fixos de bugs dos usuários de teste (aluguel e assinatura ainda vazios). */
 export const PACKS: Readonly<Record<PackName, readonly string[]>> = {
   auth: [
     "AUTH_LOGOUT_NAO_REVOGA",
@@ -11,7 +11,20 @@ export const PACKS: Readonly<Record<PackName, readonly string[]>> = {
     "AUTH_RENOVACAO_INSTAVEL",
     "AUTH_AVISO_EXPIRACAO_SEM_ANUNCIO",
   ],
-  checkout: [],
+  checkout: [
+    "CHK_CUPOM_ACUMULA_PROMO",
+    "CHK_TOTAL_CENTAVO",
+    "CHK_ACEITA_JOGO_COMPRADO",
+    "CHK_UMAVEZ_REUTILIZAVEL",
+    "CHK_VALIDADE_PASSADA",
+    "CHK_CUPOM_CAIXA_ESPACO",
+    "CHK_CONTADOR_DESATUALIZADO",
+    "CHK_CUPOM_LENTO",
+    "CHK_PAGAMENTO_DUPLICADO",
+    "CHK_ERROS_SEM_ANUNCIO",
+    "CHK_STATUS_201_VIRA_200",
+    "CHK_PEDIDO_SEM_DESCONTO",
+  ],
   rental: [],
   subscription: [],
   visual: ["CAT_CAPA_TROCADA", "CAT_PRECO_CORTADO", "CAT_ESTRELAS_ARREDONDADAS"],

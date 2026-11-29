@@ -66,7 +66,7 @@ describe("bugs do catálogo", () => {
     expect([...PACKS.flaky].sort()).toEqual(["CAT_AVALIACAO_DUPLICADA", "CAT_LISTA_FALHA_INTERMITENTE"]);
   });
 
-  it("drawableCodes tem 14", () => expect(CATALOG.drawableCodes()).toHaveLength(14));
+  it("drawableCodes tem 26", () => expect(CATALOG.drawableCodes()).toHaveLength(26));
 
   it("cada CHAOS_SEEDS sorteia o seu bug com 5 bugs por login", () => {
     for (const [codigo, seed] of Object.entries(CHAOS_SEEDS)) {
