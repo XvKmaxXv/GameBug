@@ -59,3 +59,6 @@ body {
 .docs-content blockquote {
   @apply mb-4 border-l-4 border-violet-500 bg-slate-800/50 px-4 py-2;
 }
+.docs-content blockquote p {
+  @apply mb-0;
+}
