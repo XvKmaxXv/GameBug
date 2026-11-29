@@ -84,6 +84,8 @@ export const gameDetailSchema = gameSummarySchema.extend({
   /** Fim da promoção no relógio da sessão; null sem login ou sem promoção ativa. */
   promocao_termina_em: z.string().datetime({ offset: true }).nullable(),
   destaque: z.boolean(),
+  /** Sempre false sem login. */
+  na_biblioteca: z.boolean(),
 });
 export type GameDetail = z.infer<typeof gameDetailSchema>;
 

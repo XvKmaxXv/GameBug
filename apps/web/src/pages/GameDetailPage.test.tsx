@@ -15,6 +15,7 @@ function detalhe(over: Partial<GameDetail> = {}): GameDetail {
     planos: ["basico", "premium"],
     promocao_termina_em: null,
     destaque: false,
+    na_biblioteca: false,
     ...over,
   };
 }

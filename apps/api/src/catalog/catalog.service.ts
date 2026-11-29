@@ -155,6 +155,7 @@ export class CatalogService {
       planos: v.row.planos as GameDetail["planos"],
       promocao_termina_em: v.terminaEm?.toISOString() ?? null,
       destaque: v.row.destaque,
+      na_biblioteca: false,
     };
   }
 

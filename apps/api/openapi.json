@@ -258,6 +258,9 @@
             "format": "date-time",
             "type": "string"
           },
+          "na_biblioteca": {
+            "type": "boolean"
+          },
           "nome": {
             "type": "string"
           },
@@ -329,7 +332,8 @@
           "aluguel",
           "planos",
           "promocao_termina_em",
-          "destaque"
+          "destaque",
+          "na_biblioteca"
         ],
         "type": "object"
       },
