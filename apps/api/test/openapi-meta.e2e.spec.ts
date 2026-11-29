@@ -111,4 +111,24 @@ describe("Swagger, ReDoc e OpenAPI", () => {
       if (protegida) expect(op!.security, `${metodo} ${rota} sem security`).toBeTruthy();
     }
   });
+
+  it("rotas do catálogo (Etapa 2) documentadas na tag Catálogo, e a avaliação com security", () => {
+    const rotas: [string, string, boolean][] = [
+      ["get", "/api/games", false],
+      ["get", "/api/games/{id}", false],
+      ["get", "/api/genres", false],
+      ["get", "/api/platforms", false],
+      ["get", "/api/home", false],
+      ["get", "/api/games/{id}/reviews", false],
+      ["post", "/api/games/{id}/reviews", true],
+    ];
+    for (const [metodo, rota, protegida] of rotas) {
+      const op = schema.paths[rota]?.[metodo];
+      expect(op, `${metodo.toUpperCase()} ${rota} ausente`).toBeDefined();
+      expect(op!.tags, `${metodo} ${rota} fora da tag Catálogo`).toEqual(["Catálogo"]);
+      expect(op!.description, `${metodo} ${rota} sem descrição`).toBeTruthy();
+      expect(Object.keys(op!.responses ?? {}).length, `${metodo} ${rota} sem respostas`).toBeGreaterThan(0);
+      if (protegida) expect(op!.security, `${metodo} ${rota} sem security`).toBeTruthy();
+    }
+  });
 });

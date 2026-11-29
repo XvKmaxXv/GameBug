@@ -50,4 +50,14 @@ if ! curl -fsS -m 5 -o /dev/null -H "Authorization: Bearer ${token}" "${BASE}/ap
   exit 1
 fi
 
+# Catálogo: os 40 jogos fixos foram carregados.
+games=$(curl -fsS -m 5 "${BASE}/api/games") || {
+  echo "FALHOU: /api/games não respondeu 200"
+  exit 1
+}
+if ! grep -q '"total":40' <<<"$games"; then
+  echo "FALHOU: /api/games não tem total 40"
+  exit 1
+fi
+
 echo "smoke OK"
