@@ -31,6 +31,16 @@ export default tseslint.config(
     rules: { "@typescript-eslint/consistent-type-imports": "off" },
   },
   {
+    // Nos testes, supertest e asserções sobre JSON trabalham com `any` por natureza
+    // (r.body, getHttpServer()); as asserções é que garantem o formato.
+    files: ["**/test/**/*.ts", "**/*.test.{ts,tsx}", "**/*.spec.ts"],
+    rules: {
+      "@typescript-eslint/no-unsafe-argument": "off",
+      "@typescript-eslint/no-unsafe-assignment": "off",
+      "@typescript-eslint/no-unsafe-member-access": "off",
+    },
+  },
+  {
     files: ["apps/web/**/*.{ts,tsx}"],
     plugins: { "react-hooks": reactHooks, "jsx-a11y": jsxA11y },
     languageOptions: { globals: globals.browser },

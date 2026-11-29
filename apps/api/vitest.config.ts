@@ -13,5 +13,9 @@ export default defineConfig({
   test: {
     include: ["test/**/*.spec.ts"],
     environment: "node",
+    globalSetup: ["test/setup.ts"],
+    // Os testes e2e compartilham o banco de teste: um arquivo de cada vez.
+    fileParallelism: false,
+    hookTimeout: 30_000,
   },
 });
