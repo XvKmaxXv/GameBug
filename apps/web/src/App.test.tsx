@@ -35,11 +35,12 @@ function renderAt(path: string) {
 afterEach(() => vi.unstubAllGlobals());
 
 describe("App", () => {
-  test("home mostra o nome e 'Em construção'", () => {
+  test("home mostra o nome e o link para os jogos", () => {
     mockViewport(1280);
     renderAt("/");
     expect(screen.getByRole("heading", { level: 1, name: "GameBug" })).toBeInTheDocument();
-    expect(screen.getByText("Em construção")).toBeInTheDocument();
+    expect(screen.queryByText("Em construção")).toBeNull();
+    expect(screen.getAllByRole("link", { name: "Ver todos os jogos" })[0]).toHaveAttribute("href", "/jogos");
   });
 
   test("/docs mostra a introdução", () => {
