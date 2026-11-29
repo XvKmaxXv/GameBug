@@ -1,0 +1,198 @@
+# Carrinho e compra
+
+Esta página define o carrinho, os cupons, o checkout (cartão e Pix), os pedidos e a biblioteca. Tudo aqui exige **login**. Os pagamentos são fictícios: nenhum dinheiro nem cartão de verdade é usado.
+
+## Biblioteca inicial
+
+- Todos os **usuários de teste** pré-cadastrados começam com os mesmos **2 jogos comprados**: **Estrela de Ferro** (`estrela-de-ferro`) e **Vale dos Ecos** (`vale-dos-ecos`). Nenhum dos dois está em promoção.
+- O estado inicial vem com **2 pedidos pagos** correspondentes no histórico, datados antes do início da sessão.
+- **Contas criadas em "Criar conta"** começam com a biblioteca vazia e sem pedidos.
+- O **reset dos dados de teste** (`POST /api/test/reset`) volta a este estado e esvazia o carrinho.
+
+## Carrinho (`/carrinho`)
+
+- Só **compra**. Cada jogo entra **uma vez só**, e o carrinho tem no máximo **10 jogos**.
+- O **preço de cada item** é o vigente no relógio da sessão: o promocional, se a promoção estiver ativa. Nos itens em promoção, a tela mostra o preço original riscado.
+- **Totais:** `subtotal` (soma dos preços vigentes), `desconto_cupom` e `total`.
+- **Carrinho vazio:** a tela mostra "Seu carrinho está vazio" e um link para `/jogos`.
+- **Cabeçalho:** com login, aparece o ícone do carrinho com a **quantidade de itens**. Ela atualiza na hora ao adicionar ou remover.
+- **Detalhe do jogo:** o botão "Comprar" adiciona ao carrinho, com o aviso "Adicionado ao carrinho" e o link "Ver carrinho".
+  - Se o jogo já está no carrinho, o botão vira "No carrinho" (desativado).
+  - Se o jogo já está na biblioteca, vira "Na sua biblioteca" (desativado).
+  - Sem login, "Comprar" leva ao login e volta para o jogo.
+  - "Alugar" continua desativado, com "Em breve".
+- **`na_biblioteca`:** `GET /api/games/{id}` devolve `na_biblioteca` (`true` ou `false`). É `true` quando o jogo está na biblioteca da sessão e **sempre `false` sem login**.
+
+## Cupons
+
+| Código       | Efeito               | Regra                                               |
+| ------------ | -------------------- | --------------------------------------------------- |
+| `BEMVINDO10` | 10% de desconto      | Sem restrição                                       |
+| `MENOS20`    | R$ 20,00 de desconto | Só quando a base do cupom for **R$ 100,00 ou mais** |
+| `VERAO2025`  | Nenhum               | Expirado: "Este cupom expirou."                     |
+| `UMAVEZ`     | 15% de desconto      | Vale em **um pedido pago por sessão**               |
+
+- **Um cupom por carrinho.** Aplicar outro troca o anterior.
+- **O cupom não acumula com promoção.** A **base do cupom** é a soma só dos itens **sem promoção**. Se todos os itens estão em promoção, o cupom é recusado.
+- O desconto percentual é calculado **uma vez sobre a base**, arredondado para o centavo mais próximo (meio centavo arredonda para cima). O desconto nunca passa da base.
+- O código é aceito **sem diferenciar maiúsculas de minúsculas e ignorando espaços nas pontas**: `bemvindo10` vale.
+- **`UMAVEZ`** é consumido quando um pedido com ele fica **pago**. Aplicar, remover e aplicar de novo antes de pagar continua valendo. Pedido recusado ou Pix expirado **não** consome o cupom.
+- **O cupom é reavaliado a cada leitura do carrinho.** Se a regra deixar de valer (item removido, `MENOS20` abaixo de R$ 100,00, promoção que passa a valer e tira o item da base), o cupom sai do carrinho, e o carrinho mostra o motivo uma vez, no campo `aviso_cupom`.
+- Na tela: o campo "Cupom" com o botão "Aplicar". Com o cupom aplicado, aparecem o código, o desconto e "Remover".
+
+## Checkout (`/checkout`)
+
+- Só abre com o carrinho não vazio. Senão, volta ao carrinho.
+- O **resumo** mostra os itens e os totais, iguais aos do carrinho.
+- O aviso "Ambiente de treino: use só dados fictícios." aparece acima do formulário.
+
+### Dados do comprador
+
+Todos obrigatórios.
+
+| Campo         | Regra                                                                                                |
+| ------------- | ---------------------------------------------------------------------------------------------------- |
+| Nome completo | 3 a 100 caracteres, com pelo menos duas palavras                                                     |
+| CPF           | Máscara `000.000.000-00` e dígitos verificadores válidos. CPF com todos os dígitos iguais é inválido |
+| E-mail        | Formato válido. É para ele que vão os e-mails do pedido                                              |
+
+### Forma de pagamento
+
+Em radio: "Cartão de crédito" ou "Pix".
+
+| Campo do cartão | Regra                                                                                                                     |
+| --------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| Número          | 16 dígitos, máscara `0000 0000 0000 0000` e número de cartão válido (algoritmo de Luhn)                                   |
+| Nome no cartão  | 3 a 50 caracteres                                                                                                         |
+| Validade        | `MM/AA`, mês de 01 a 12 e **não vencida**. O cartão vale até o **último dia do mês** da validade, no relógio da sessão    |
+| CVV             | 3 dígitos                                                                                                                 |
+| Parcelas        | Lista suspensa de **1x a 6x sem juros**, com parcela mínima de **R$ 10,00**: só aparecem as opções que respeitam o mínimo |
+
+- O valor de cada parcela é o total dividido. Os **centavos que sobram vão na primeira parcela**.
+- Validade vencida → **422** no campo `pagamento.validade`: "Cartão vencido.".
+
+### Cartões mágicos
+
+| Número                       | Resultado                                    |
+| ---------------------------- | -------------------------------------------- |
+| `4111 1111 1111 1111`        | Aprovado                                     |
+| `4000 0000 0000 0002`        | Recusado: "Pagamento recusado pelo emissor." |
+| `4000 0000 0000 9995`        | Recusado: "Saldo insuficiente."              |
+| Qualquer outro número válido | Aprovado                                     |
+
+### Pagar
+
+- **Erros do formulário** aparecem ao lado de cada campo e são anunciados ao leitor de tela. O primeiro campo com erro recebe o foco ao tentar pagar.
+- **"Pagar"** fica desativado e mostra "Processando..." enquanto o pedido é enviado.
+- **Preço mudou:** a tela envia o total que mostrou (`total_esperado`). Se o servidor calcular outro (por exemplo, uma promoção venceu no relógio), responde **409** "Os preços mudaram. Confira o novo total." com os totais novos. A tela atualiza o resumo e **não cria pedido**.
+- **Cartão aprovado:** o pedido fica **pago**, o carrinho esvazia, os jogos entram na biblioteca e a tela vai para `/pedidos/{id}` com "Compra concluída".
+- **Cartão recusado:** **402** com a mensagem do cartão. O pedido fica **recusado** no histórico, o carrinho **continua igual** e a tela mostra o erro para tentar de novo.
+- **Pix:** o pedido fica **aguardando pagamento**, o carrinho esvazia e a tela vai para `/pedidos/{id}`.
+- **Renovação no meio do checkout:** se o token expirar durante o pagamento, o site renova sozinho e a compra conclui **uma vez só**.
+
+## Pix
+
+- O pedido mostra um **código Pix "copia e cola" fictício**, com o botão "Copiar", e o prazo: **30 minutos** no relógio da sessão.
+- O botão **"Simular pagamento"** confirma o Pix: o pedido fica **pago**, os jogos entram na biblioteca e o `UMAVEZ`, se usado, é consumido.
+- Passado o prazo, o pedido vira **expirado** (calculado na leitura, pelo relógio da sessão). Simular o pagamento de um Pix expirado é recusado.
+- Enquanto um Pix aguarda, os jogos dele **não podem entrar em outro carrinho**.
+- Confirmar o Pix de um pedido pago com cartão é recusado.
+
+## Pedidos (`/pedidos` e `/pedidos/{id}`)
+
+- **Lista:** número do pedido, data, quantidade de jogos, total e status, do mais novo para o mais antigo.
+- **Detalhe:** itens com o preço pago (e o original, se havia promoção), subtotal, cupom e desconto, total, forma de pagamento (cartão com os 4 últimos dígitos e as parcelas, ou Pix) e status.
+
+| Status                 | Significado                                      |
+| ---------------------- | ------------------------------------------------ |
+| `pago`                 | Pagamento aprovado; os jogos estão na biblioteca |
+| `aguardando_pagamento` | Pix criado e dentro do prazo                     |
+| `recusado`             | Cartão recusado                                  |
+| `expirado`             | Pix vencido sem pagamento                        |
+
+- O **número do pedido** é legível e sequencial na sessão, como `GB-0003`. O `id` da API é outro (uuid).
+- Pedido de outra sessão → **404**, como se não existisse.
+
+## Biblioteca (`/biblioteca`)
+
+- Lista os jogos comprados: capa, nome e data da compra, do mais novo para o mais antigo. Cada jogo leva ao detalhe.
+- Vazia: "Você ainda não tem jogos" e um link para `/jogos`.
+
+## E-mails
+
+Os dois e-mails do pedido estão descritos na [caixa de e-mail](03-caixa-de-email). O destinatário é o e-mail digitado no checkout.
+
+## API
+
+Tags "Carrinho e Checkout" e "Biblioteca" no Swagger.
+
+| Rota                                | O que faz                                                                                                                                                                                 |
+| ----------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET /api/cart`                     | Carrinho com itens, totais, cupom e `aviso_cupom`                                                                                                                                         |
+| `POST /api/cart/items`              | `{ "jogo_id": ... }` → **201** com o carrinho                                                                                                                                             |
+| `DELETE /api/cart/items/{jogo_id}`  | Remove o item → **200** com o carrinho                                                                                                                                                    |
+| `POST /api/cart/coupon`             | `{ "codigo": "..." }` → **200** com o carrinho                                                                                                                                            |
+| `DELETE /api/cart/coupon`           | Remove o cupom → **200** com o carrinho                                                                                                                                                   |
+| `POST /api/checkout`                | Cabeçalho `Idempotency-Key` obrigatório (sem ele, **422**). Corpo: comprador, pagamento e `total_esperado` → **201** com o pedido. A mesma chave de novo → **200** com o **mesmo pedido** |
+| `GET /api/orders`                   | Histórico de pedidos                                                                                                                                                                      |
+| `GET /api/orders/{id}`              | Detalhe do pedido                                                                                                                                                                         |
+| `POST /api/orders/{id}/pix/confirm` | "Simular pagamento" → **200** com o pedido                                                                                                                                                |
+| `GET /api/library`                  | Jogos comprados                                                                                                                                                                           |
+
+Sem login, todas respondem **401**. Dinheiro sai em reais, com 2 casas decimais.
+
+### Mensagens e status de erro
+
+| Situação                              | Status                           | Mensagem                                              |
+| ------------------------------------- | -------------------------------- | ----------------------------------------------------- |
+| Jogo já no carrinho                   | 409                              | "Este jogo já está no carrinho."                      |
+| Jogo já na biblioteca                 | 409                              | "Você já tem este jogo."                              |
+| Carrinho cheio                        | 409                              | "O carrinho aceita no máximo 10 jogos."               |
+| Jogo num Pix aguardando               | 409                              | "Este jogo está num pedido aguardando pagamento."     |
+| Jogo inexistente                      | 404                              | "Jogo não encontrado."                                |
+| Item fora do carrinho                 | 404                              | "Este jogo não está no carrinho."                     |
+| Cupom inexistente                     | 422                              | "Cupom inválido."                                     |
+| Cupom expirado                        | 422                              | "Este cupom expirou."                                 |
+| Só itens em promoção                  | 422                              | "Este cupom não vale para jogos em promoção."         |
+| `MENOS20` abaixo do mínimo            | 422                              | "Este cupom vale para compras a partir de R$ 100,00." |
+| `UMAVEZ` já usado                     | 409                              | "Você já usou este cupom."                            |
+| Carrinho vazio no checkout            | 409                              | "Seu carrinho está vazio."                            |
+| Total mudou                           | 409                              | "Os preços mudaram. Confira o novo total."            |
+| Cartão recusado                       | 402                              | "Pagamento recusado pelo emissor."                    |
+| Saldo insuficiente                    | 402                              | "Saldo insuficiente."                                 |
+| Pix expirado                          | 409                              | "Este Pix expirou."                                   |
+| Confirmar Pix de pedido por cartão    | 409                              | "Este pedido não é Pix."                              |
+| Validade vencida                      | 422 (campo `pagamento.validade`) | "Cartão vencido."                                     |
+| Pedido inexistente ou de outra sessão | 404                              | "Pedido não encontrado."                              |
+
+Dados inválidos do formulário (nome, CPF, e-mail, número, nome no cartão, validade, CVV, parcelas) → **422**, com o campo errado.
+
+## Critérios de aceite
+
+- **Dado** o login com o `qa_user`, **quando** abro `/biblioteca`, **então** vejo Estrela de Ferro e Vale dos Ecos.
+- **Dado** uma conta nova do cadastro, **quando** abro `/biblioteca`, **então** vejo "Você ainda não tem jogos".
+- **Dado** um jogo que já está no carrinho, **quando** tento adicioná-lo de novo, **então** recebo 409 "Este jogo já está no carrinho.".
+- **Dado** um jogo da biblioteca, **quando** tento adicioná-lo ao carrinho, **então** recebo 409 "Você já tem este jogo." e o detalhe mostra "Na sua biblioteca".
+- **Dado** um carrinho com 10 jogos, **quando** adiciono o 11º, **então** recebo 409 "O carrinho aceita no máximo 10 jogos.".
+- **Dado** o carrinho com um jogo de R$ 100,00 sem promoção, **quando** aplico `bemvindo10`, **então** o desconto é R$ 10,00 e o total é R$ 90,00.
+- **Dado** um carrinho com um jogo de R$ 100,00 sem promoção e um jogo em promoção, **quando** aplico `BEMVINDO10`, **então** o desconto é calculado só sobre os R$ 100,00.
+- **Dado** um carrinho só com jogos em promoção, **quando** aplico um cupom válido, **então** recebo 422 "Este cupom não vale para jogos em promoção.".
+- **Dado** `MENOS20` aplicado e uma remoção que deixa a base abaixo de R$ 100,00, **quando** leio o carrinho, **então** o cupom sai e `aviso_cupom` traz o motivo uma vez.
+- **Dado** um pedido pago com `UMAVEZ`, **quando** aplico `UMAVEZ` de novo, **então** recebo 409 "Você já usou este cupom.".
+- **Dado** um pedido recusado com `UMAVEZ`, **quando** aplico `UMAVEZ` de novo, **então** o cupom é aceito.
+- **Dado** o total R$ 100,00 em 3x, **quando** vejo as parcelas, **então** são R$ 33,34, R$ 33,33 e R$ 33,33.
+- **Dado** um total de R$ 25,00, **quando** abro as parcelas, **então** só aparecem 1x e 2x.
+- **Dado** o cartão `4111 1111 1111 1111` válido, **quando** pago, **então** o pedido fica `pago`, o carrinho esvazia e os jogos entram na biblioteca.
+- **Dado** o cartão `4000 0000 0000 0002`, **quando** pago, **então** recebo 402 "Pagamento recusado pelo emissor.", o pedido fica `recusado` e o carrinho continua igual.
+- **Dado** o cartão `4000 0000 0000 9995`, **quando** pago, **então** recebo 402 "Saldo insuficiente.".
+- **Dado** um cartão com validade no mês atual do relógio da sessão, **quando** pago, **então** o cartão vale; com validade do mês anterior, recebo 422 "Cartão vencido." no campo `pagamento.validade`.
+- **Dado** que uma promoção venceu no relógio depois de eu abrir o checkout, **quando** pago, **então** recebo 409 "Os preços mudaram. Confira o novo total." e nenhum pedido é criado.
+- **Dado** a mesma `Idempotency-Key` enviada duas vezes, **quando** a segunda chega, **então** recebo 200 com o mesmo pedido, sem segunda cobrança.
+- **Dado** um checkout sem `Idempotency-Key`, **quando** envio, **então** recebo 422.
+- **Dado** o pagamento por Pix, **quando** o pedido é criado, **então** ele fica `aguardando_pagamento`, o carrinho esvazia e chega o e-mail "Pague seu Pix: pedido GB-XXXX".
+- **Dado** um Pix aguardando, **quando** adiciono um dos seus jogos ao carrinho, **então** recebo 409 "Este jogo está num pedido aguardando pagamento.".
+- **Dado** um Pix aguardando, **quando** clico em "Simular pagamento", **então** o pedido fica `pago`, os jogos entram na biblioteca e chega o e-mail "Pedido GB-XXXX confirmado".
+- **Dado** um Pix aguardando e o relógio avançado 31 minutos, **quando** abro o pedido, **então** o status é `expirado`, e "Simular pagamento" responde 409 "Este Pix expirou.".
+- **Dado** um pedido pago com cartão, **quando** tento confirmar o Pix dele, **então** recebo 409 "Este pedido não é Pix.".
+- **Dado** o id de um pedido de outra sessão, **quando** o consulto, **então** recebo 404 "Pedido não encontrado.".
+- **Dado** o login feito, **quando** adiciono ou removo um jogo, **então** o número no ícone do carrinho muda na hora.
