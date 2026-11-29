@@ -5,7 +5,7 @@ import { useAuth } from "./AuthProvider";
 
 /** Páginas que exigem login: sem sessão, leva ao login e volta depois. */
 export function RequireAuth({ children }: { children: ReactNode }) {
-  const { status } = useAuth();
+  const { status, motivo } = useAuth();
   const location = useLocation();
   if (status === "carregando") {
     return (
@@ -14,9 +14,11 @@ export function RequireAuth({ children }: { children: ReactNode }) {
       </p>
     );
   }
+  if (status === "anonimo" && motivo === "saiu") return <Navigate to="/login" replace />;
   if (status === "anonimo") {
     const volta = encodeURIComponent(`${location.pathname}${location.search}`);
-    return <Navigate to={`/login?volta=${volta}`} replace />;
+    const aviso = motivo === "expirou" ? "expirou=1&" : "";
+    return <Navigate to={`/login?${aviso}volta=${volta}`} replace />;
   }
   return <>{children}</>;
 }

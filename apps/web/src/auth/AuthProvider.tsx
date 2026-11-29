@@ -14,10 +14,16 @@ import { apiFetch, apiPost, SESSION_EXPIRED_EVENT } from "@/api/client";
 import { clearFlags, type PresentationFlags, saveFlags } from "@/presentation/flags";
 
 export type AuthStatus = "carregando" | "logado" | "anonimo";
+export type SessionEndReason = "saiu" | "expirou";
 
 export interface AuthValue {
   readonly status: AuthStatus;
   readonly me: MeResponse | null;
+  /**
+   * Por que a sessão acabou: "saiu" (botão Sair: login sem guardar a volta) ou "expirou"
+   * (login com o aviso de sessão expirada). As páginas protegidas respeitam o motivo.
+   */
+  readonly motivo?: SessionEndReason | null;
   readonly login: (usuario: string, senha: string, seed?: string) => Promise<void>;
   readonly logout: () => Promise<void>;
 }
@@ -35,6 +41,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const navigate = useNavigate();
   const [me, setMe] = useState<MeResponse | null>(null);
   const [status, setStatus] = useState<AuthStatus>("carregando");
+  const [motivo, setMotivo] = useState<SessionEndReason | null>(null);
   const statusRef = useRef(status);
   statusRef.current = status;
 
@@ -57,6 +64,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const expirou = () => {
       // Visitante sem login não "expira": só quem estava logado vai para o aviso.
       if (statusRef.current !== "logado") return;
+      setMotivo("expirou");
       setMe(null);
       setStatus("anonimo");
       navigate("/login?expirou=1");
@@ -70,6 +78,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       await apiPost("/auth/login", { usuario, senha, ...(seed ? { seed } : {}) });
       clearFlags();
       saveFlags(await apiFetch<PresentationFlags>("/session/flags"));
+      setMotivo(null);
       await carregar();
     },
     [carregar],
@@ -78,11 +87,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const logout = useCallback(async () => {
     await apiPost("/auth/logout").catch(() => undefined);
     clearFlags();
+    setMotivo("saiu");
     setMe(null);
     setStatus("anonimo");
     navigate("/login");
   }, [navigate]);
 
-  const value = useMemo<AuthValue>(() => ({ status, me, login, logout }), [status, me, login, logout]);
+  const value = useMemo<AuthValue>(
+    () => ({ status, me, motivo, login, logout }),
+    [status, me, motivo, login, logout],
+  );
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
