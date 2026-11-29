@@ -27,6 +27,23 @@ export const PROBLEM_TITLES: Readonly<Record<number, string>> = {
   503: "Serviço indisponível",
 };
 
+/** `detail` em pt-BR para os erros 4xx que o express/body-parser lança fora do Nest. */
+const CLIENT_ERROR_DETAILS: Readonly<Record<number, string>> = {
+  400: "O corpo da requisição não é um JSON válido.",
+  413: "O corpo da requisição é grande demais.",
+  415: "Tipo de conteúdo ou charset não suportado.",
+};
+
+/** Erro do pacote `http-errors` (body-parser) com status 4xx seguro de expor. */
+function exposedClientStatus(exception: unknown): number | undefined {
+  if (typeof exception !== "object" || exception === null) return undefined;
+  const e = exception as { status?: unknown; statusCode?: unknown; expose?: unknown };
+  const status = typeof e.status === "number" ? e.status : e.statusCode;
+  return e.expose === true && typeof status === "number" && status >= 400 && status < 500
+    ? status
+    : undefined;
+}
+
 const titleFor = (status: number) => PROBLEM_TITLES[status] ?? (status >= 500 ? "Erro interno" : "Erro");
 
 /** Exceção com `detail` em pt-BR (e opcionalmente a lista de erros de validação). */
@@ -93,6 +110,14 @@ export class ProblemDetailsFilter implements ExceptionFilter {
         status,
         detail: detailOf(exception, req),
         ...(errors ? { errors } : {}),
+      };
+    } else if (exposedClientStatus(exception) !== undefined) {
+      const status = exposedClientStatus(exception)!;
+      problem = {
+        type: "about:blank",
+        title: titleFor(status),
+        status,
+        detail: CLIENT_ERROR_DETAILS[status] ?? `${titleFor(status)}.`,
       };
     } else {
       this.logger.error(exception instanceof Error ? exception.stack : String(exception));

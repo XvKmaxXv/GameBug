@@ -75,6 +75,11 @@ describe("SessionsService", () => {
   it("perfil desconhecido", async () =>
     await expect(svc.create("fulano")).rejects.toBeInstanceOf(UnknownProfileError));
 
+  it.each(["constructor", "__proto__", "toString", "hasOwnProperty"])(
+    "nome de propriedade do Object (%s) não é perfil",
+    async (nome) => await expect(svc.create(nome)).rejects.toBeInstanceOf(UnknownProfileError),
+  );
+
   it("nonce único por sessão, com 16 hexadecimais", async () => {
     const a = await svc.create("qa_user");
     const b = await svc.create("qa_user");

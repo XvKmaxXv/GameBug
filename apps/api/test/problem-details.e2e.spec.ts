@@ -4,6 +4,7 @@ import { createZodDto } from "nestjs-zod";
 import request from "supertest";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { z } from "zod";
+import { InvalidSeedError } from "../src/sessions/errors";
 import { createTestApp } from "./helpers/create-test-app";
 
 class EcoDto extends createZodDto(z.object({ nome: z.string().min(2), idade: z.number().int() })) {}
@@ -19,6 +20,11 @@ class ErrosController {
   @Get("explode")
   explode(): never {
     throw new Error("segredo interno que não pode vazar");
+  }
+
+  @Get("seed-invalida")
+  seedInvalida(): never {
+    throw new InvalidSeedError("A seed só pode ter letras, números, _ e -.");
   }
 }
 
@@ -70,5 +76,44 @@ describe("erros em Problem Details", () => {
     expect(r.status).toBe(500);
     expect(r.body).toMatchObject({ status: 500, title: "Erro interno" });
     expect(JSON.stringify(r.body)).not.toContain("segredo");
+  });
+
+  it("corpo grande demais responde 413 em problem+json, não 500", async () => {
+    const r = await request(app.getHttpServer())
+      .post("/api/teste-erros/eco")
+      .set("content-type", "application/json")
+      .send(JSON.stringify({ nome: "x".repeat(200_000), idade: 1 }));
+    expect(r.status).toBe(413);
+    expect(r.headers["content-type"]).toMatch(/application\/problem\+json/);
+    expect(r.body).toMatchObject({
+      status: 413,
+      title: "Conteúdo grande demais",
+      detail: "O corpo da requisição é grande demais.",
+    });
+  });
+
+  it("charset não suportado responde 415 em problem+json, não 500", async () => {
+    const r = await request(app.getHttpServer())
+      .post("/api/teste-erros/eco")
+      .set("content-type", "application/json; charset=foo")
+      .send('{"nome":"ab","idade":1}');
+    expect(r.status).toBe(415);
+    expect(r.headers["content-type"]).toMatch(/application\/problem\+json/);
+    expect(r.body).toMatchObject({
+      status: 415,
+      title: "Tipo de conteúdo não suportado",
+      detail: "Tipo de conteúdo ou charset não suportado.",
+    });
+  });
+
+  it("seed inválida responde 422 com o campo seed", async () => {
+    const r = await request(app.getHttpServer()).get("/api/teste-erros/seed-invalida");
+    expect(r.status).toBe(422);
+    expect(r.body).toMatchObject({
+      status: 422,
+      title: "Dados inválidos",
+      detail: "A seed só pode ter letras, números, _ e -.",
+      errors: [{ campo: "seed", mensagem: "A seed só pode ter letras, números, _ e -." }],
+    });
   });
 });

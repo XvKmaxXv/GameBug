@@ -99,20 +99,26 @@ export class TestToolsController {
         parsed.error.issues.map((i) => ({ campo: i.path.join(".") || "(corpo)", mensagem: i.message })),
       );
     }
-    let offset: number;
+    // Valida só o avanço em si (a partir de zero); o limite acumulado é checado no UPDATE atômico.
+    let seconds: number;
     try {
-      offset = advance(session, {
-        days: parsed.data.dias,
-        hours: parsed.data.horas,
-        minutes: parsed.data.minutos,
-      });
+      seconds = advance(
+        { clockOffsetSeconds: 0 },
+        {
+          days: parsed.data.dias,
+          hours: parsed.data.horas,
+          minutes: parsed.data.minutos,
+        },
+      );
     } catch (e) {
       if (e instanceof InvalidClockAdvanceError) {
         throw new ProblemException(HttpStatus.UNPROCESSABLE_ENTITY, AVANCO_INVALIDO);
       }
       throw e;
     }
-    return clockState(await this.sessions.setClockOffset(session.id, offset));
+    const updated = await this.sessions.advanceClock(session.id, seconds);
+    if (!updated) throw new ProblemException(HttpStatus.UNPROCESSABLE_ENTITY, AVANCO_INVALIDO);
+    return clockState(updated);
   }
 
   @Post("clock/reset")

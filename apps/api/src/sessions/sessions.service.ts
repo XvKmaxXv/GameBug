@@ -5,7 +5,7 @@ import type { Prisma, SessionEvent, TestSession } from "@prisma/client";
 import { BUG_CATALOG, BUG_PACKS, type BugPacks } from "../bugs/bugs.module";
 import { BugCatalog } from "../bugs/catalog";
 import { draw, newSeed } from "../bugs/engine";
-import { now } from "../clock/clock";
+import { MAX_OFFSET_SECONDS, now } from "../clock/clock";
 import { ENV } from "../config/env.module";
 import type { Env } from "../config/env";
 import { PrismaService } from "../prisma/prisma.service";
@@ -27,8 +27,9 @@ export class SessionsService {
    * A seed só vale para o chaos; nos outros perfis é ignorada.
    */
   async create(username: string, seed?: string): Promise<TestSession> {
-    const profile = PROFILES[username];
-    if (!profile) throw new UnknownProfileError(username);
+    // Object.hasOwn: "constructor", "__proto__" etc. não podem passar por perfil.
+    if (!Object.hasOwn(PROFILES, username)) throw new UnknownProfileError(username);
+    const profile = PROFILES[username]!;
 
     let sessionSeed: string | null = null;
     let activeBugs: string[] = [];
@@ -78,6 +79,18 @@ export class SessionsService {
   /** Marca o último acesso (hora real, não a do relógio de teste). */
   async touch(sessionId: string): Promise<void> {
     await this.prisma.testSession.update({ where: { id: sessionId }, data: { lastSeenAt: new Date() } });
+  }
+
+  /**
+   * Soma `seconds` ao relógio numa única instrução UPDATE, só se o total não passar do limite.
+   * Atômico: avanços concorrentes na mesma sessão se acumulam todos. Devolve null se estouraria o limite.
+   */
+  async advanceClock(sessionId: string, seconds: number): Promise<TestSession | null> {
+    const { count } = await this.prisma.testSession.updateMany({
+      where: { id: sessionId, clockOffsetSeconds: { lte: MAX_OFFSET_SECONDS - seconds } },
+      data: { clockOffsetSeconds: { increment: seconds } },
+    });
+    return count === 0 ? null : this.prisma.testSession.findUniqueOrThrow({ where: { id: sessionId } });
   }
 
   setClockOffset(sessionId: string, seconds: number): Promise<TestSession> {

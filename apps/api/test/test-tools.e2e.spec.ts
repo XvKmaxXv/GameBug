@@ -90,6 +90,22 @@ describe("Ferramentas de teste com sessão", () => {
     expect((await request(server).get("/api/test/clock")).body.deslocamento_segundos).toBe(3000 * 86400);
   });
 
+  it("avanços concorrentes na mesma sessão se acumulam todos", async () => {
+    const rs = await Promise.all(
+      Array.from({ length: 5 }, () => request(server).post("/api/test/clock/advance").send({ dias: 1 })),
+    );
+    expect(rs.map((r) => r.status)).toEqual([200, 200, 200, 200, 200]);
+    expect((await request(server).get("/api/test/clock")).body.deslocamento_segundos).toBe(5 * 86400);
+  });
+
+  it("avanços concorrentes não furam o limite de 3650 dias", async () => {
+    const rs = await Promise.all(
+      Array.from({ length: 3 }, () => request(server).post("/api/test/clock/advance").send({ dias: 2000 })),
+    );
+    expect(rs.map((r) => r.status).sort()).toEqual([200, 422, 422]);
+    expect((await request(server).get("/api/test/clock")).body.deslocamento_segundos).toBe(2000 * 86400);
+  });
+
   it("reset do relógio volta a 0", async () => {
     await request(server).post("/api/test/clock/advance").send({ dias: 3 });
     const r = await request(server).post("/api/test/clock/reset");
