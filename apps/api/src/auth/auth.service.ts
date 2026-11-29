@@ -1,7 +1,8 @@
 import { timingSafeEqual } from "node:crypto";
 import { HttpStatus, Inject, Injectable } from "@nestjs/common";
 import type { LoginResponse, MeResponse } from "@gamebug/shared";
-import type { Account, TestSession } from "@prisma/client";
+import type { TestSession } from "@prisma/client";
+import { AccountsService } from "../accounts/accounts.service";
 import { isActive } from "../bugs/active";
 import { now } from "../clock/clock";
 import { ProblemException } from "../common/problem-details.filter";
@@ -38,20 +39,14 @@ export class AuthService {
     private readonly sessions: SessionsService,
     private readonly accessTokens: AccessTokenService,
     private readonly refreshTokens: RefreshTokenService,
+    private readonly accounts: AccountsService,
   ) {}
-
-  /** Conta pelo e-mail: primeiro exatamente como digitado, depois normalizado (minúsculas, sem espaços). */
-  findAccountByEmail(email: string): Promise<Account | null> {
-    return this.prisma.account
-      .findUnique({ where: { email } })
-      .then((a) => a ?? this.prisma.account.findUnique({ where: { email: email.trim().toLowerCase() } }));
-  }
 
   async login(usuario: string, senha: string, seed?: string): Promise<IssuedTokens> {
     const invalido = () => new ProblemException(HttpStatus.UNAUTHORIZED, CREDENCIAL_INVALIDA);
     let session: TestSession;
     if (usuario.includes("@")) {
-      const account = await this.findAccountByEmail(usuario);
+      const account = await this.accounts.findByEmail(usuario);
       if (!account || !(await verifyPassword(senha, account.passwordHash))) throw invalido();
       if (account.status !== "ativa") throw new ProblemException(HttpStatus.FORBIDDEN, CONTA_PENDENTE);
       session = await this.sessions.createForAccount(account);

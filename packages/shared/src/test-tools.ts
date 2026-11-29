@@ -33,3 +33,36 @@ export const clockStateSchema = z.object({
 });
 
 export type ClockState = z.infer<typeof clockStateSchema>;
+
+/** Query de `GET /api/test/account-clock`. */
+export const accountClockQuerySchema = z.object({
+  email: z
+    .string({ required_error: "email é obrigatório" })
+    .min(3, "email é obrigatório")
+    .max(254, "email pode ter no máximo 254 caracteres"),
+});
+
+/** Corpo de `POST /api/test/account-clock/advance`. */
+export const accountClockAdvanceSchema = z
+  .object({
+    email: accountClockQuerySchema.shape.email,
+    dias: parte("dias"),
+    horas: parte("horas"),
+    minutos: parte("minutos"),
+  })
+  .strict()
+  .refine((v) => v.dias + v.horas + v.minutos > 0, {
+    message: "Informe um avanço maior que zero.",
+    path: [],
+  });
+
+/** Corpo de `POST /api/test/account-clock/reset`. */
+export const accountClockResetSchema = accountClockQuerySchema;
+
+/** Hora atual do relógio de uma conta do cadastro (prazos dos e-mails). */
+export const accountClockStateSchema = z.object({
+  email: z.string(),
+  agora: z.string().datetime({ offset: true }),
+  deslocamento_segundos: z.number().int(),
+});
+export type AccountClockState = z.infer<typeof accountClockStateSchema>;

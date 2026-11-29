@@ -3,6 +3,7 @@ import { LoggerModule } from "nestjs-pino";
 import { EnvModule, ENV } from "./config/env.module";
 import type { Env } from "./config/env";
 import { HealthController } from "./health/health.controller";
+import { AccountsModule } from "./accounts/accounts.module";
 import { AuthModule } from "./auth/auth.module";
 import { BugsModule } from "./bugs/bugs.module";
 import { PrismaModule } from "./prisma/prisma.module";
@@ -41,6 +42,7 @@ function canResolve(id: string): boolean {
     BugsModule,
     SessionsModule,
     AuthModule,
+    AccountsModule,
     SandboxModule,
     TestToolsModule,
     SessionFlagsModule,

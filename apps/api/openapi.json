@@ -1,6 +1,89 @@
 {
   "components": {
     "schemas": {
+      "AccountClockAdvanceDto": {
+        "properties": {
+          "dias": {
+            "default": 0,
+            "exclusiveMinimum": false,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "email": {
+            "maxLength": 254,
+            "minLength": 3,
+            "type": "string"
+          },
+          "horas": {
+            "default": 0,
+            "exclusiveMinimum": false,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "minutos": {
+            "default": 0,
+            "exclusiveMinimum": false,
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "email"
+        ],
+        "type": "object"
+      },
+      "AccountClockResetDto": {
+        "properties": {
+          "email": {
+            "maxLength": 254,
+            "minLength": 3,
+            "type": "string"
+          }
+        },
+        "required": [
+          "email"
+        ],
+        "type": "object"
+      },
+      "AccountClockStateDto": {
+        "properties": {
+          "agora": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "deslocamento_segundos": {
+            "type": "integer"
+          },
+          "email": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "email",
+          "agora",
+          "deslocamento_segundos"
+        ],
+        "type": "object"
+      },
+      "AccountStatusDto": {
+        "properties": {
+          "email": {
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "pendente",
+              "ativa"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "email",
+          "status"
+        ],
+        "type": "object"
+      },
       "ClockAdvanceDto": {
         "properties": {
           "afeta_login": {
@@ -47,6 +130,36 @@
         ],
         "type": "object"
       },
+      "ConfirmRequestDto": {
+        "properties": {
+          "codigo": {
+            "pattern": "^\\d{6}$",
+            "type": "string"
+          },
+          "email": {
+            "maxLength": 254,
+            "type": "string"
+          },
+          "token": {
+            "maxLength": 200,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "EmailRequestDto": {
+        "properties": {
+          "email": {
+            "maxLength": 254,
+            "type": "string"
+          }
+        },
+        "required": [
+          "email"
+        ],
+        "type": "object"
+      },
       "HealthDegradedDto": {
         "properties": {
           "database": {
@@ -86,6 +199,107 @@
         "required": [
           "status",
           "database"
+        ],
+        "type": "object"
+      },
+      "InboxListDto": {
+        "items": {
+          "properties": {
+            "assunto": {
+              "type": "string"
+            },
+            "codigo": {
+              "nullable": true,
+              "type": "string"
+            },
+            "corpo_html": {
+              "type": "string"
+            },
+            "corpo_texto": {
+              "type": "string"
+            },
+            "enviado_em": {
+              "format": "date-time",
+              "type": "string"
+            },
+            "id": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "lido": {
+              "type": "boolean"
+            },
+            "links": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "para": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "id",
+            "para",
+            "assunto",
+            "corpo_texto",
+            "corpo_html",
+            "links",
+            "codigo",
+            "enviado_em",
+            "lido"
+          ],
+          "type": "object"
+        },
+        "type": "array"
+      },
+      "InboxMessageDto": {
+        "properties": {
+          "assunto": {
+            "type": "string"
+          },
+          "codigo": {
+            "nullable": true,
+            "type": "string"
+          },
+          "corpo_html": {
+            "type": "string"
+          },
+          "corpo_texto": {
+            "type": "string"
+          },
+          "enviado_em": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "lido": {
+            "type": "boolean"
+          },
+          "links": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "para": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "para",
+          "assunto",
+          "corpo_texto",
+          "corpo_html",
+          "links",
+          "codigo",
+          "enviado_em",
+          "lido"
         ],
         "type": "object"
       },
@@ -245,6 +459,29 @@
         ],
         "type": "object"
       },
+      "RegisterRequestDto": {
+        "properties": {
+          "email": {
+            "maxLength": 254,
+            "type": "string"
+          },
+          "nome": {
+            "type": "string"
+          },
+          "senha": {
+            "maxLength": 64,
+            "minLength": 8,
+            "pattern": "\\d",
+            "type": "string"
+          }
+        },
+        "required": [
+          "nome",
+          "email",
+          "senha"
+        ],
+        "type": "object"
+      },
       "SandboxResetDto": {
         "properties": {
           "resetado": {
@@ -293,6 +530,117 @@
   },
   "openapi": "3.0.0",
   "paths": {
+    "/api/auth/confirm": {
+      "post": {
+        "description": "Ativa a conta com `{ email, codigo }` ou com o `{ token }` do link. Não faz login.",
+        "operationId": "AccountsController_confirm",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "examples": {
+                "codigo": {
+                  "summary": "Por código",
+                  "value": {
+                    "codigo": "482913",
+                    "email": "qa+ana@exemplo.test"
+                  }
+                },
+                "link": {
+                  "summary": "Pelo token do link",
+                  "value": {
+                    "token": "Zx8…"
+                  }
+                }
+              },
+              "schema": {
+                "$ref": "#/components/schemas/ConfirmRequestDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "email": "qa+ana@exemplo.test",
+                  "status": "ativa"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/AccountStatusDto"
+                }
+              }
+            },
+            "description": "Conta ativa."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "Código inválido ou expirado.",
+                  "status": 422,
+                  "title": "Dados inválidos",
+                  "type": "about:blank"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "Código errado, expirado, já usado ou substituído (ou corpo inválido)."
+          }
+        },
+        "summary": "Confirmar cadastro",
+        "tags": [
+          "Autenticação"
+        ]
+      }
+    },
+    "/api/auth/confirm/resend": {
+      "post": {
+        "description": "Para uma conta pendente, envia \"Seu novo código de confirmação\" e invalida o código anterior. Responde 202 sempre, exista a conta ou não.",
+        "operationId": "AccountsController_resend",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "examples": {
+                "reenvio": {
+                  "value": {
+                    "email": "qa+ana@exemplo.test"
+                  }
+                }
+              },
+              "schema": {
+                "$ref": "#/components/schemas/EmailRequestDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "description": "Pedido recebido."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "E-mail inválido."
+          }
+        },
+        "summary": "Reenviar código de confirmação",
+        "tags": [
+          "Autenticação"
+        ]
+      }
+    },
     "/api/auth/login": {
       "post": {
         "description": "Usuários de teste entram pelo nome de usuário (exato) e a senha comum; contas do cadastro entram pelo e-mail. Cria uma sessão nova e devolve o token de acesso (15 min) no corpo e em dois cookies HttpOnly: `gb_access` (token de acesso) e `gb_refresh` (token de renovação, só enviado para /api/auth). Use o `access_token` no botão **Authorize** ou no cabeçalho `Authorization: Bearer`. `seed` (opcional) só vale para o `chaos_user`.",
@@ -527,6 +875,79 @@
         ]
       }
     },
+    "/api/auth/register": {
+      "post": {
+        "description": "Cria uma conta **pendente** e envia para a caixa de e-mail simulada o e-mail \"Confirme seu cadastro no GameBug\", com código de 6 dígitos e link, válidos por 24 horas no relógio da conta. O e-mail é guardado em minúsculas. Senha: de 8 a 64 caracteres, com pelo menos uma letra e um número.",
+        "operationId": "AccountsController_register",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "examples": {
+                "conta": {
+                  "summary": "Conta nova",
+                  "value": {
+                    "email": "qa+ana@exemplo.test",
+                    "nome": "Ana Teste",
+                    "senha": "segredo123"
+                  }
+                }
+              },
+              "schema": {
+                "$ref": "#/components/schemas/RegisterRequestDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "email": "qa+ana@exemplo.test",
+                  "status": "pendente"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/AccountStatusDto"
+                }
+              }
+            },
+            "description": "Conta criada, aguardando confirmação."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "Este e-mail já está cadastrado.",
+                  "status": 409,
+                  "title": "Conflito",
+                  "type": "about:blank"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "E-mail já cadastrado."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "Campos inválidos."
+          }
+        },
+        "summary": "Criar conta",
+        "tags": [
+          "Autenticação"
+        ]
+      }
+    },
     "/api/health": {
       "get": {
         "description": "Informa se a API está no ar e se consegue falar com o banco de dados. Não exige autenticação.",
@@ -565,6 +986,204 @@
         "summary": "Saúde da aplicação",
         "tags": [
           "Sistema"
+        ]
+      }
+    },
+    "/api/inbox": {
+      "delete": {
+        "description": "Apaga todos os e-mails de `to`.",
+        "operationId": "InboxController_clear",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "to",
+            "required": true,
+            "schema": {
+              "example": "qa+cadastro@exemplo.test",
+              "maxLength": 254,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Caixa limpa."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "`to` ausente ou com formato inválido."
+          }
+        },
+        "summary": "Limpar a caixa de um destinatário",
+        "tags": [
+          "Caixa de e-mail"
+        ]
+      },
+      "get": {
+        "description": "Lista os e-mails recebidos por `to`, do mais novo para o mais antigo. Não exige login. Remetente: GameBug <nao-responda@gamebug.test>. O destinatário é comparado sem diferenciar maiúsculas de minúsculas. Use um e-mail único por teste.",
+        "operationId": "InboxController_list",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "to",
+            "required": true,
+            "schema": {
+              "example": "qa+cadastro@exemplo.test",
+              "maxLength": 254,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "example": [
+                  {
+                    "assunto": "Confirme seu cadastro no GameBug",
+                    "codigo": "482913",
+                    "corpo_html": "<p>Olá, Ana! Seu código de confirmação é <strong>482913</strong>.</p>",
+                    "corpo_texto": "Olá, Ana! Seu código de confirmação é 482913. Válido por 24 horas.",
+                    "enviado_em": "2026-01-10T12:00:00.000Z",
+                    "id": "0b7c2f4e-2d1a-4c3b-9e8f-1a2b3c4d5e6f",
+                    "lido": false,
+                    "links": [
+                      "http://localhost:8080/confirmar?token=Zx8…"
+                    ],
+                    "para": "qa+cadastro@exemplo.test"
+                  }
+                ],
+                "schema": {
+                  "$ref": "#/components/schemas/InboxListDto"
+                }
+              }
+            },
+            "description": "Mensagens (lista vazia se não houver)."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "`to` ausente ou com formato inválido."
+          }
+        },
+        "summary": "Listar e-mails de um destinatário",
+        "tags": [
+          "Caixa de e-mail"
+        ]
+      }
+    },
+    "/api/inbox/{id}": {
+      "get": {
+        "description": "Assunto, corpo em texto e HTML, links e código.",
+        "operationId": "InboxController_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "example": "0b7c2f4e-2d1a-4c3b-9e8f-1a2b3c4d5e6f",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "assunto": "Confirme seu cadastro no GameBug",
+                  "codigo": "482913",
+                  "corpo_html": "<p>Olá, Ana! Seu código de confirmação é <strong>482913</strong>.</p>",
+                  "corpo_texto": "Olá, Ana! Seu código de confirmação é 482913. Válido por 24 horas.",
+                  "enviado_em": "2026-01-10T12:00:00.000Z",
+                  "id": "0b7c2f4e-2d1a-4c3b-9e8f-1a2b3c4d5e6f",
+                  "lido": false,
+                  "links": [
+                    "http://localhost:8080/confirmar?token=Zx8…"
+                  ],
+                  "para": "qa+cadastro@exemplo.test"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/InboxMessageDto"
+                }
+              }
+            },
+            "description": "A mensagem."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "E-mail não encontrado.",
+                  "status": 404,
+                  "title": "Não encontrado",
+                  "type": "about:blank"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "Mensagem inexistente."
+          }
+        },
+        "summary": "Ler um e-mail",
+        "tags": [
+          "Caixa de e-mail"
+        ]
+      }
+    },
+    "/api/inbox/{id}/read": {
+      "post": {
+        "description": "Marca a mensagem como lida (abrir pela tela faz o mesmo).",
+        "operationId": "InboxController_markRead",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "example": "0b7c2f4e-2d1a-4c3b-9e8f-1a2b3c4d5e6f",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Marcado como lido."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "E-mail não encontrado.",
+                  "status": 404,
+                  "title": "Não encontrado",
+                  "type": "about:blank"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "Mensagem inexistente."
+          }
+        },
+        "summary": "Marcar como lido",
+        "tags": [
+          "Caixa de e-mail"
         ]
       }
     },
@@ -616,6 +1235,203 @@
         "summary": "Configuração de apresentação da sessão",
         "tags": [
           "Sistema"
+        ]
+      }
+    },
+    "/api/test/account-clock": {
+      "get": {
+        "description": "Hora do relógio da conta, que conta os prazos dos códigos de e-mail. Não exige login.",
+        "operationId": "AccountClockController_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "email",
+            "required": true,
+            "schema": {
+              "example": "qa+ana@exemplo.test"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "agora": "2026-01-10T12:16:00.000Z",
+                  "deslocamento_segundos": 960,
+                  "email": "qa+ana@exemplo.test"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/AccountClockStateDto"
+                }
+              }
+            },
+            "description": "Hora da conta."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "Conta não encontrada.",
+                  "status": 404,
+                  "title": "Não encontrado",
+                  "type": "about:blank"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "Nenhuma conta com esse e-mail."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "`email` ausente."
+          }
+        },
+        "summary": "Hora atual do relógio de uma conta",
+        "tags": [
+          "Ferramentas de teste"
+        ]
+      }
+    },
+    "/api/test/account-clock/advance": {
+      "post": {
+        "description": "Avança o relógio da conta em dias, horas e minutos (inteiros, não negativos, total maior que zero), até 3650 dias no total. Serve para testar a expiração dos códigos de confirmação (24 h) e de recuperação (15 min).",
+        "operationId": "AccountClockController_advance",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "examples": {
+                "recuperacao": {
+                  "summary": "16 minutos",
+                  "value": {
+                    "email": "qa+ana@exemplo.test",
+                    "minutos": 16
+                  }
+                }
+              },
+              "schema": {
+                "$ref": "#/components/schemas/AccountClockAdvanceDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "agora": "2026-01-10T12:16:00.000Z",
+                  "deslocamento_segundos": 960,
+                  "email": "qa+ana@exemplo.test"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/AccountClockStateDto"
+                }
+              }
+            },
+            "description": "Relógio avançado."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "Conta não encontrada.",
+                  "status": 404,
+                  "title": "Não encontrado",
+                  "type": "about:blank"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "Nenhuma conta com esse e-mail."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "Avanço inválido (negativo, zero, não inteiro, campo desconhecido, sem e-mail ou acima de 3650 dias)."
+          }
+        },
+        "summary": "Avança o relógio de uma conta",
+        "tags": [
+          "Ferramentas de teste"
+        ]
+      }
+    },
+    "/api/test/account-clock/reset": {
+      "post": {
+        "description": "Zera o deslocamento do relógio da conta: os prazos dos e-mails voltam a seguir a hora real.",
+        "operationId": "AccountClockController_reset",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "examples": {
+                "reset": {
+                  "value": {
+                    "email": "qa+ana@exemplo.test"
+                  }
+                }
+              },
+              "schema": {
+                "$ref": "#/components/schemas/AccountClockResetDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "agora": "2026-01-10T12:16:00.000Z",
+                  "deslocamento_segundos": 0,
+                  "email": "qa+ana@exemplo.test"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/AccountClockStateDto"
+                }
+              }
+            },
+            "description": "Relógio de volta à hora real."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "Conta não encontrada.",
+                  "status": 404,
+                  "title": "Não encontrado",
+                  "type": "about:blank"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "Nenhuma conta com esse e-mail."
+          }
+        },
+        "summary": "Volta o relógio de uma conta à hora real",
+        "tags": [
+          "Ferramentas de teste"
         ]
       }
     },

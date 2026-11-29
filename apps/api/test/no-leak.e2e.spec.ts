@@ -47,9 +47,11 @@ describe("nenhuma rota pública vaza código de bug", () => {
       paths: Record<string, Record<string, unknown>>;
     };
 
+    // Parâmetros de rota ganham valores de exemplo (um UUID qualquer basta: a resposta 404 também é conferida).
+    const VALORES: Record<string, string> = { "{id}": "6f1f8c55-6a0e-4f5e-9d6b-1c2d3e4f5a6b" };
     const rotasGet = Object.entries(schema.paths)
       .filter(([path, ops]) => "get" in ops && !path.startsWith("/api/admin"))
-      .map(([path]) => path);
+      .map(([path]) => path.replace(/\{[^}]+\}/g, (p) => VALORES[p] ?? p));
     expect(rotasGet.length).toBeGreaterThan(0);
     expect(
       rotasGet.some((p) => p.includes("{")),
