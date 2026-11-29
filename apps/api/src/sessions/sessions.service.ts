@@ -111,6 +111,16 @@ export class SessionsService {
     return true;
   }
 
+  /** Conta uma tentativa de renovação (atômico) e devolve o novo total com os bugs da sessão. */
+  async countRefreshAttempt(sessionId: string): Promise<{ attempts: number; activeBugs: string[] } | null> {
+    const rows = await this.prisma.$queryRaw<{ refresh_attempts: number; active_bugs: string[] }[]>`
+      UPDATE test_sessions SET refresh_attempts = refresh_attempts + 1
+      WHERE id = ${sessionId}::uuid
+      RETURNING refresh_attempts, active_bugs`;
+    const row = rows[0];
+    return row ? { attempts: row.refresh_attempts, activeBugs: row.active_bugs } : null;
+  }
+
   /** Marca a atividade: `lastActivityAt` no relógio do login e `lastSeenAt` na hora real. */
   async markActivity(session: TestSession): Promise<TestSession> {
     const lastActivityAt = authNow(session);

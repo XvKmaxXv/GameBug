@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { Inject, Injectable } from "@nestjs/common";
 import type { TestSession } from "@prisma/client";
 import { jwtVerify, SignJWT } from "jose";
@@ -26,6 +27,7 @@ export class AccessTokenService {
     const token = await new SignJWT({ sid: session.id })
       .setProtectedHeader({ alg: "HS256", typ: "JWT" })
       .setSubject(session.username)
+      .setJti(randomUUID())
       .setIssuedAt(iat)
       .setExpirationTime(exp)
       .sign(this.key);

@@ -68,6 +68,17 @@ export class AuthService {
   async refresh(raw: string | undefined): Promise<IssuedTokens> {
     const recusa = () => new ProblemException(HttpStatus.UNAUTHORIZED, SESSAO_INVALIDA);
     if (!raw) throw recusa();
+    const dona = await this.refreshTokens.sessionIdOf(raw);
+    if (!dona) throw recusa();
+    const tentativa = await this.sessions.countRefreshAttempt(dona);
+    // ⚠️ Bug proposital (AUTH_RENOVACAO_INSTAVEL): a 3ª, 6ª, 9ª... tentativa falha sem trocar o token.
+    if (
+      tentativa &&
+      tentativa.attempts % 3 === 0 &&
+      isActive(tentativa, "AUTH_RENOVACAO_INSTAVEL", this.env)
+    ) {
+      throw recusa();
+    }
     const result = await this.refreshTokens.rotate(raw);
     if (result.kind === "invalid") throw recusa();
     if (result.kind === "reuse") {
