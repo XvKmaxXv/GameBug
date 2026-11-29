@@ -18,25 +18,45 @@ const intFromString = (min: number, fallback: number) =>
       return n;
     });
 
+const EXEMPLO = /TROQUE/i;
+const MENSAGEM_EXEMPLO = "valor de exemplo; troque antes de publicar";
+
 /** Variáveis de ambiente da API. A API não sobe se alguma for inválida. */
-export const envSchema = z.object({
-  APP_ENV: z.enum(["development", "test", "production"]).default("development"),
-  DATABASE_URL: z.string().url("URL inválida"),
-  SECRET_KEY: z.string({ required_error: "obrigatória" }).min(32, "mínimo de 32 caracteres"),
-  ADMIN_PASSWORD: z.string({ required_error: "obrigatória" }).min(8, "mínimo de 8 caracteres"),
-  BUGS_ENABLED: booleanFromString,
-  CHAOS_BUG_COUNT: intFromString(0, 5),
-  CORS_ORIGINS: z
-    .string()
-    .default("")
-    .transform((v) =>
-      v
-        .split(",")
-        .map((s) => s.trim())
-        .filter((s) => s.length > 0),
-    ),
-  PORT: intFromString(1, 3000),
-});
+export const envSchema = z
+  .object({
+    APP_ENV: z.enum(["development", "test", "production"]).default("development"),
+    DATABASE_URL: z.string().url("URL inválida"),
+    SECRET_KEY: z.string({ required_error: "obrigatória" }).min(32, "mínimo de 32 caracteres"),
+    ADMIN_PASSWORD: z.string({ required_error: "obrigatória" }).min(8, "mínimo de 8 caracteres"),
+    BUGS_ENABLED: booleanFromString,
+    CHAOS_BUG_COUNT: intFromString(0, 5),
+    CORS_ORIGINS: z
+      .string()
+      .default("")
+      .transform((v) =>
+        v
+          .split(",")
+          .map((s) => s.trim())
+          .filter((s) => s.length > 0),
+      ),
+    PORT: intFromString(1, 3000),
+    /** Validade do token de acesso, no relógio do login. */
+    ACCESS_TOKEN_MINUTES: intFromString(1, 15),
+    /** Inatividade que encerra a sessão, no relógio do login. */
+    SESSION_IDLE_MINUTES: intFromString(1, 30),
+    /** Duração máxima da sessão, no relógio do login. */
+    SESSION_MAX_HOURS: intFromString(1, 2),
+    /** Senha comum dos usuários de teste pré-cadastrados (aparece na tela de login). */
+    TEST_USERS_PASSWORD: z.string().min(8, "mínimo de 8 caracteres").default("gamebug123"),
+  })
+  .superRefine((env, ctx) => {
+    if (env.APP_ENV !== "production") return;
+    for (const key of ["SECRET_KEY", "ADMIN_PASSWORD"] as const) {
+      if (EXEMPLO.test(env[key])) {
+        ctx.addIssue({ code: z.ZodIssueCode.custom, path: [key], message: MENSAGEM_EXEMPLO });
+      }
+    }
+  });
 
 export type Env = z.infer<typeof envSchema>;
 

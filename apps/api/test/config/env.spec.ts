@@ -54,4 +54,40 @@ describe("loadEnv", () => {
       "http://a.com",
       "http://b.com",
     ]));
+
+  it("prazos padrão", () => {
+    const env = loadEnv(base);
+    expect(env.ACCESS_TOKEN_MINUTES).toBe(15);
+    expect(env.SESSION_IDLE_MINUTES).toBe(30);
+    expect(env.SESSION_MAX_HOURS).toBe(2);
+    expect(env.TEST_USERS_PASSWORD).toBe("gamebug123");
+  });
+
+  it("prazos inválidos são recusados", () => {
+    expect(() => loadEnv({ ...base, ACCESS_TOKEN_MINUTES: "0" })).toThrow(/ACCESS_TOKEN_MINUTES/);
+    expect(() => loadEnv({ ...base, SESSION_IDLE_MINUTES: "x" })).toThrow(/SESSION_IDLE_MINUTES/);
+    expect(() => loadEnv({ ...base, SESSION_MAX_HOURS: "0" })).toThrow(/SESSION_MAX_HOURS/);
+    expect(() => loadEnv({ ...base, TEST_USERS_PASSWORD: "curta" })).toThrow(/TEST_USERS_PASSWORD/);
+  });
+
+  it("production recusa segredos de exemplo", () => {
+    const prod = { ...base, APP_ENV: "production" };
+    expect(() =>
+      loadEnv({ ...prod, SECRET_KEY: "TROQUE-esta-chave-por-uma-aleatoria-de-32-ou-mais" }),
+    ).toThrow(/SECRET_KEY: valor de exemplo; troque antes de publicar/);
+    expect(() => loadEnv({ ...prod, ADMIN_PASSWORD: "TROQUE-admin" })).toThrow(
+      /ADMIN_PASSWORD: valor de exemplo; troque antes de publicar/,
+    );
+  });
+
+  it("development aceita os de exemplo", () => {
+    expect(() =>
+      loadEnv({
+        ...base,
+        APP_ENV: "development",
+        SECRET_KEY: "TROQUE-esta-chave-por-uma-aleatoria-de-32-ou-mais",
+        ADMIN_PASSWORD: "TROQUE-admin",
+      }),
+    ).not.toThrow();
+  });
 });
