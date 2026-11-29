@@ -126,8 +126,12 @@ function useListaDeJogos(params: GamesParams) {
   return { lista, carregarMais, tentarNovamente };
 }
 
-/** Avisa quando o elemento entra na tela (rolagem infinita). */
-function useSentinela(onVisivel: () => void) {
+/**
+ * Avisa quando o elemento está na tela (rolagem infinita). O IntersectionObserver só avisa quando a
+ * visibilidade muda; numa tela alta a sentinela continua visível depois de cada página. Por isso o
+ * observador é refeito a cada mudança de `estado`: ao observar de novo, ele avisa se ela ainda aparece.
+ */
+function useSentinela(onVisivel: () => void, estado: string) {
   const ref = useRef<HTMLDivElement>(null);
   const cb = useRef(onVisivel);
   cb.current = onVisivel;
@@ -142,7 +146,7 @@ function useSentinela(onVisivel: () => void) {
     );
     io.observe(el);
     return () => io.disconnect();
-  }, []);
+  }, [estado]);
   return ref;
 }
 
@@ -281,7 +285,10 @@ export function GamesPage() {
   const filtros = useMemo(() => lerFiltros(searchParams), [searchParams]);
   const params = useMemo(() => paraParams(filtros), [filtros]);
   const { lista, carregarMais, tentarNovamente } = useListaDeJogos(params);
-  const sentinela = useSentinela(carregarMais);
+  const sentinela = useSentinela(
+    carregarMais,
+    `${lista.pagina}|${lista.carregando}|${lista.erroNaPagina}|${lista.fim}`,
+  );
   const generos = useOpcoes(fetchGenres);
   const plataformas = useOpcoes(fetchPlatforms);
   const isMobile = useMediaQuery(MOBILE_QUERY);

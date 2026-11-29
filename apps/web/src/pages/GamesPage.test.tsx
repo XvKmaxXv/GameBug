@@ -115,6 +115,25 @@ describe("GamesPage", () => {
     expect(chamadasGames(f)).toHaveLength(3);
   });
 
+  test("tela alta: a sentinela continua visível depois de carregar, e a lista segue até o fim", async () => {
+    // Como o IntersectionObserver de verdade: avisa ao observar e só de novo quando a visibilidade muda.
+    // Numa tela alta a sentinela nunca sai da tela, então não há "mudança" depois do primeiro aviso.
+    class SempreVisivel {
+      constructor(private cb: (e: { isIntersecting: boolean }[]) => void) {}
+      observe() {
+        queueMicrotask(() => this.cb([{ isIntersecting: true }]));
+      }
+      disconnect() {}
+      unobserve() {}
+    }
+    vi.stubGlobal("IntersectionObserver", SempreVisivel);
+    const f = api(30);
+    renderComAuth(<GamesPage />, {}, "/jogos");
+    await waitFor(() => expect(cards()).toHaveLength(30));
+    expect(screen.getByTestId("jogos-fim")).toHaveTextContent("Fim da lista");
+    expect(chamadasGames(f)).toHaveLength(3);
+  });
+
   test("busca espera 300 ms e vai para a API", async () => {
     const f = api(30);
     renderComAuth(<GamesPage />, {}, "/jogos");
