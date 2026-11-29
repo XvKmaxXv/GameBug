@@ -6,21 +6,22 @@ Este guia explica as **ferramentas de teste** do GameBug: os usuários disponív
 
 Todos usam a mesma senha: **`gamebug123`**.
 
-| Usuário                 | Para que serve                                                       |
-| ----------------------- | -------------------------------------------------------------------- |
-| `qa_user`               | **Referência, sem bugs.** Sempre se comporta conforme a documentação |
-| `auth_bug_user`         | Bugs de login e sessão                                               |
-| `checkout_bug_user`     | Bugs de carrinho, cupom e pagamento (a partir da Etapa 3)            |
-| `rental_bug_user`       | Bugs de aluguel (a partir da Etapa 4)                                |
-| `subscription_bug_user` | Bugs de assinatura (a partir da Etapa 5)                             |
-| `visual_bug_user`       | Bugs visuais                                                         |
-| `slow_user`             | Lentidão e carregamentos demorados                                   |
-| `flaky_user`            | Falhas intermitentes                                                 |
-| `unstable_user`         | Incidentes de surpresa (a partir da Etapa 7)                         |
-| `chaos_user`            | Bugs sorteados a cada login, a partir de uma seed                    |
+| Usuário                 | Para que serve                                                        |
+| ----------------------- | --------------------------------------------------------------------- |
+| `qa_user`               | **Referência, sem bugs.** Sempre se comporta conforme a documentação  |
+| `auth_bug_user`         | Bugs de login e sessão                                                |
+| `checkout_bug_user`     | Bugs de carrinho, cupom e pagamento (a partir da Etapa 3)             |
+| `rental_bug_user`       | Bugs de aluguel (a partir da Etapa 4)                                 |
+| `subscription_bug_user` | Bugs de assinatura (a partir da Etapa 5)                              |
+| `visual_bug_user`       | Bugs visuais (no catálogo, a partir da Etapa 2)                       |
+| `slow_user`             | Lentidão e carregamentos demorados (no catálogo, a partir da Etapa 2) |
+| `flaky_user`            | Falhas intermitentes (no catálogo, a partir da Etapa 2)               |
+| `unstable_user`         | Incidentes de surpresa (a partir da Etapa 7)                          |
+| `chaos_user`            | Bugs sorteados a cada login, a partir de uma seed                     |
 
 - Usuários de teste entram pelo nome de usuário e não têm e-mail.
 - Vários testes podem usar o mesmo usuário ao mesmo tempo: cada login tem a sua própria sessão.
+- **Sem login não há bugs:** um visitante navegando no catálogo sem entrar sempre vê o comportamento correto. Os bugs só aparecem para quem entrou com um usuário que os tem.
 
 ## Contas do cadastro
 
@@ -32,6 +33,8 @@ Todos usam a mesma senha: **`gamebug123`**.
 
 - A cada login, o `chaos_user` recebe um conjunto de bugs sorteado a partir de uma **seed**.
 - Informe a seed no login (campo **"Seed (só chaos_user)"** em "Opções de teste", ou `seed` na API) para repetir exatamente o mesmo conjunto. Sem seed, o site gera uma, que aparece em `GET /api/auth/me`.
+
+> A seed vale para uma **versão do catálogo de bugs**. Quando uma etapa nova acrescenta bugs, a mesma seed passa a sortear outro conjunto. Para repetir um cenário antigo, anote também a versão (etapa) em que ele foi gravado.
 
 ## Caixa de areia e reset
 

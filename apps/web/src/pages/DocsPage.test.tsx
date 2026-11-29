@@ -43,4 +43,20 @@ describe("DocsPage", () => {
     expect(md).toMatch(/10 segundos/);
     expect(md).not.toMatch(/depois de alguns segundos/);
   });
+
+  test("o índice lista Catálogo", () => {
+    renderDocs();
+    expect(
+      within(screen.getByRole("navigation")).getByRole("link", { name: "Catálogo" }),
+    ).toBeInTheDocument();
+  });
+
+  test("o guia diz o que cada usuário de tipo cobre e avisa das seeds", () => {
+    const md = DOC_PAGES.find((p) => p.slug === "90-guia-de-teste")!.markdown;
+    for (const u of ["visual_bug_user", "slow_user", "flaky_user"]) {
+      expect(md).toMatch(new RegExp(`\`${u}\`[^\n]*catálogo`));
+    }
+    expect(md).toContain("Sem login não há bugs");
+    expect(md).toContain("versão do catálogo");
+  });
 });
