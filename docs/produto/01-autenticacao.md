@@ -11,7 +11,7 @@ Esta página define como se entra e se sai do GameBug e como a sessão se compor
 
 - O campo da tela se chama **"Usuário ou e-mail"**. Se o valor tiver `@`, ele é tratado como e-mail. Senão, como nome de usuário.
 - O e-mail é comparado sem diferenciar maiúsculas de minúsculas e sem espaços nas pontas.
-- O nome de usuário é comparado **exatamente**: `QA_USER` ou `qa_user` não entram.
+- O nome de usuário é comparado **exatamente**: `QA_USER`, ou `qa_user` com espaços antes ou depois, não entram.
 - A lista de usuários de teste e a senha comum estão no [Guia de teste](/docs/90-guia-de-teste).
 
 ### Seed (só para o `chaos_user`)
@@ -52,8 +52,8 @@ Esta página define como se entra e se sai do GameBug e como a sessão se compor
 `POST /api/auth/refresh`, com o cookie `gb_refresh`.
 
 - Devolve **200** com um novo token de acesso (no corpo e no cookie) e um **novo** token de renovação no cookie. O token de renovação usado deixa de valer (**rotação**).
-- Duas renovações quase simultâneas com o mesmo token (por exemplo, duas abas abertas) funcionam as duas.
-- Se um token de renovação **já trocado** for reaproveitado depois disso, a sessão inteira é encerrada por segurança e a resposta é **401**.
+- Um token de renovação recém-trocado ainda vale por **10 segundos** (tolerância para duas abas renovando ao mesmo tempo): nesse intervalo, reaproveitá-lo devolve um par novo e a sessão continua.
+- Se um token de renovação **já trocado** for reaproveitado **mais de 10 segundos** depois da troca, a sessão inteira é encerrada por segurança e a resposta é **401**.
 - Sem cookie, cookie inválido ou sessão encerrada → **401**.
 - A renovação **não** conta como atividade do usuário (veja "Inatividade").
 
@@ -114,7 +114,7 @@ Esta página define como se entra e se sai do GameBug e como a sessão se compor
 - **Dado** o `qa_user` com a senha comum, **quando** ele entra, **então** recebe 200, um `access_token` e os cookies `gb_access` e `gb_refresh`.
 - **Dado** um usuário com a senha errada, **quando** ele tenta entrar, **então** recebe 401 "Usuário ou senha inválidos.".
 - **Dado** um token de acesso emitido há mais de 15 minutos, **quando** ele é usado, **então** a API responde 401, e a renovação devolve um token novo que funciona.
-- **Dado** um token de renovação já trocado, **quando** ele é usado de novo depois de alguns segundos, **então** a sessão é encerrada.
+- **Dado** um token de renovação já trocado, **quando** ele é usado de novo em até 10 segundos, **então** a renovação funciona; **quando** é usado mais de 10 segundos depois, **então** a sessão é encerrada.
 - **Dado** uma sessão sem uso por 30 minutos, **quando** ela é usada, **então** a API responde 401.
 - **Dado** uma sessão com 2 horas, **quando** ela é usada, **então** a API responde 401, mesmo que tenha sido usada o tempo todo.
 - **Dado** um logout, **quando** o token de acesso ou o de renovação antigos são usados, **então** a API responde 401.

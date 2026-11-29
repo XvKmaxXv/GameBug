@@ -9,9 +9,9 @@ import {
   useRef,
   useState,
 } from "react";
-import { useNavigate } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 import { apiFetch, apiPost, SESSION_EXPIRED_EVENT } from "@/api/client";
-import { clearFlags, type PresentationFlags, saveFlags } from "@/presentation/flags";
+import { clearFlags, loadFlags, type PresentationFlags, saveFlags } from "@/presentation/flags";
 
 export type AuthStatus = "carregando" | "logado" | "anonimo";
 export type SessionEndReason = "saiu" | "expirou";
@@ -44,10 +44,19 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [motivo, setMotivo] = useState<SessionEndReason | null>(null);
   const statusRef = useRef(status);
   statusRef.current = status;
+  const location = useLocation();
+  const rotaRef = useRef(`${location.pathname}${location.search}`);
+  rotaRef.current = `${location.pathname}${location.search}`;
 
   const carregar = useCallback(async () => {
     try {
       const dados = await apiFetch<MeResponse>("/auth/me");
+      // Sessão aberta pela API (só os cookies, sem login pela tela): busca as flags de apresentação.
+      if (!loadFlags()) {
+        await apiFetch<PresentationFlags>("/session/flags")
+          .then(saveFlags)
+          .catch(() => undefined);
+      }
       setMe(dados);
       setStatus("logado");
     } catch {
@@ -62,12 +71,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     const expirou = () => {
-      // Visitante sem login não "expira": só quem estava logado vai para o aviso.
-      if (statusRef.current !== "logado") return;
+      // Visitante sem login não "expira": só vai para o aviso quem estava logado — inclusive ao recarregar
+      // a página (ou abrir com um storage_state) com a sessão vencida: as flags só existem depois de um login.
+      const estavaLogado =
+        statusRef.current === "logado" || (statusRef.current === "carregando" && loadFlags() !== null);
+      if (!estavaLogado) return;
       setMotivo("expirou");
       setMe(null);
       setStatus("anonimo");
-      navigate("/login?expirou=1");
+      const rota = rotaRef.current;
+      navigate(
+        rota.startsWith("/login") ? "/login?expirou=1" : `/login?expirou=1&volta=${encodeURIComponent(rota)}`,
+      );
     };
     window.addEventListener(SESSION_EXPIRED_EVENT, expirou);
     return () => window.removeEventListener(SESSION_EXPIRED_EVENT, expirou);

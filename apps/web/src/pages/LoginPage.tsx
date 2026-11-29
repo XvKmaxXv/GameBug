@@ -24,7 +24,8 @@ const USUARIOS_TESTE = [
 const SENHA_COMUM = "gamebug123";
 
 const formSchema = z.object({
-  usuario: z.string().trim().min(1, t.login.informeUsuario),
+  // Sem aparar: o nome de usuário é comparado exatamente, na tela e na API.
+  usuario: z.string().refine((v) => v.trim().length > 0, t.login.informeUsuario),
   senha: z.string().min(1, t.login.informeSenha),
   seed: z.string().trim(),
 });

@@ -118,8 +118,8 @@ export class AuthController {
     summary: "Renovar o token de acesso",
     description:
       "Usa o cookie `gb_refresh` para emitir um novo token de acesso e um novo token de renovação (rotação). " +
-      "Duas renovações quase simultâneas com o mesmo token funcionam; reaproveitar um token já trocado depois " +
-      "disso encerra a sessão. A renovação não conta como atividade do usuário.",
+      "Um token recém-trocado ainda vale por 10 segundos (duas abas renovando ao mesmo tempo); reaproveitar um " +
+      "token trocado há mais de 10 segundos encerra a sessão. A renovação não conta como atividade do usuário.",
   })
   @ApiOkResponse({ description: "Tokens renovados.", type: LoginResponseDto, example: TOKEN_EXAMPLE })
   @ApiUnauthorizedResponse({

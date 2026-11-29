@@ -1,6 +1,7 @@
 import { render, screen, within } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { describe, expect, test } from "vitest";
+import { DOC_PAGES } from "@/docs/content";
 import { DocsPage } from "./DocsPage";
 
 function renderDocs(path = "/docs") {
@@ -34,5 +35,12 @@ describe("DocsPage", () => {
     expect(artigo).toHaveTextContent("auth_bug_user");
     expect(artigo).toHaveTextContent("@auth-bug.test");
     expect(artigo).toHaveTextContent("gamebug123");
+  });
+
+  test("autenticação: o qa_user entra e a tolerância de 10 s da renovação está escrita", () => {
+    const md = DOC_PAGES.find((p) => p.slug === "01-autenticacao")!.markdown;
+    expect(md).not.toMatch(/`qa_user` não entram/);
+    expect(md).toMatch(/10 segundos/);
+    expect(md).not.toMatch(/depois de alguns segundos/);
   });
 });

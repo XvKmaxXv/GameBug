@@ -3,6 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
 import { afterEach, describe, expect, test, vi } from "vitest";
 import { SESSION_EXPIRED_EVENT } from "@/api/client";
+import { loadFlags, saveFlags } from "@/presentation/flags";
 import { mockApi } from "@/test/api";
 import { AuthProvider, useAuth } from "./AuthProvider";
 import { RequireAuth } from "./RequireAuth";
@@ -90,5 +91,71 @@ describe("AuthProvider", () => {
     expect(url.pathname).toBe("/login");
     expect(url.searchParams.get("expirou")).toBe("1");
     expect(url.searchParams.get("volta")).toBe("/minha-sessao");
+  });
+
+  function renderProtegida() {
+    render(
+      <MemoryRouter
+        initialEntries={["/minha-sessao"]}
+        future={{ v7_startTransition: true, v7_relativeSplatPath: true }}
+      >
+        <AuthProvider>
+          <Routes>
+            <Route
+              path="/minha-sessao"
+              element={
+                <RequireAuth>
+                  <Protegida />
+                </RequireAuth>
+              }
+            />
+            <Route path="/login" element={<Onde />} />
+          </Routes>
+        </AuthProvider>
+      </MemoryRouter>,
+    );
+  }
+  const PROBLEMA = {
+    type: "about:blank",
+    title: "Não autenticado",
+    status: 401,
+    detail: "Sessão expirada ou inválida.",
+  };
+
+  test("recarregar com a sessão vencida (havia login) mostra o aviso e guarda a volta", async () => {
+    saveFlags({ nonce: "n1", tokens: ["aaaaaaaaaaaaaaaa"] });
+    mockApi({
+      "GET /auth/me": { status: 401, body: PROBLEMA },
+      "POST /auth/refresh": { status: 401, body: PROBLEMA },
+    });
+    renderProtegida();
+    const url = new URL((await screen.findByTestId("onde")).textContent ?? "", "http://x");
+    expect(url.searchParams.get("expirou")).toBe("1");
+    expect(url.searchParams.get("volta")).toBe("/minha-sessao");
+    localStorage.clear();
+  });
+
+  test("visitante sem login anterior vai ao login sem o aviso", async () => {
+    localStorage.clear();
+    mockApi({
+      "GET /auth/me": { status: 401, body: PROBLEMA },
+      "POST /auth/refresh": { status: 401, body: PROBLEMA },
+    });
+    renderProtegida();
+    const url = new URL((await screen.findByTestId("onde")).textContent ?? "", "http://x");
+    expect(url.searchParams.get("expirou")).toBeNull();
+    expect(url.searchParams.get("volta")).toBe("/minha-sessao");
+  });
+
+  test("sessão aberta pela API (só cookies, sem flags) busca as flags", async () => {
+    localStorage.clear();
+    mockApi({
+      "GET /auth/me": { status: 200, body: ME },
+      "GET /session/flags": { status: 200, body: { nonce: "n9", tokens: ["bbbbbbbbbbbbbbbb"] } },
+    });
+    renderProtegida();
+    await screen.findByRole("button", { name: "Sair" });
+    await vi.waitFor(() => expect(loadFlags()).toEqual({ nonce: "n9", tokens: ["bbbbbbbbbbbbbbbb"] }));
+    localStorage.clear();
   });
 });

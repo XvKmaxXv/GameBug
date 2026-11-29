@@ -105,4 +105,12 @@ describe("LoginPage", () => {
     renderLogin("/login?confirmado=1");
     expect(screen.getByRole("status")).toHaveTextContent("Conta confirmada. Entre com seu e-mail e senha.");
   });
+
+  test("o usuário vai para a API exatamente como digitado (sem aparar espaços)", async () => {
+    const auth = renderLogin();
+    await userEvent.type(screen.getByTestId("login-usuario"), " qa_user ");
+    await userEvent.type(screen.getByTestId("login-senha"), "gamebug123");
+    await userEvent.click(screen.getByTestId("login-entrar"));
+    expect(auth.login).toHaveBeenCalledWith(" qa_user ", "gamebug123", undefined);
+  });
 });
