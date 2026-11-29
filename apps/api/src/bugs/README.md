@@ -33,11 +33,31 @@ Este módulo guarda o **catálogo de bugs plantados** do GameBug, os **pacotes**
 
 ## Gabarito
 
-| Código                             | Área         | Tipo           | Escopo | Sintoma                                            | Quem tem                                                          |
-| ---------------------------------- | ------------ | -------------- | ------ | -------------------------------------------------- | ----------------------------------------------------------------- |
-| `AUTH_LOGOUT_NAO_REVOGA`           | autenticacao | api            | sessao | Logout: sessão continua válida                     | `auth_bug_user`, contas `@auth-bug.test`, sorteio do `chaos_user` |
-| `AUTH_INATIVIDADE_IGNORADA`        | autenticacao | funcional      | sessao | Sessão: inatividade não desloga                    | idem                                                              |
-| `AUTH_RENOVACAO_INSTAVEL`          | autenticacao | intermitente   | sessao | Sessão: renovação falha de vez em quando           | idem                                                              |
-| `AUTH_AVISO_EXPIRACAO_SEM_ANUNCIO` | autenticacao | acessibilidade | sessao | Login: aviso de sessão expirada não é anunciado    | idem (frontend, `presentationId` `5c1e9a07d3b24f68`)              |
-| `AUTH_CODIGO_RESET_EXPIRA_CEDO`    | autenticacao | funcional      | conta  | Senha: código de recuperação expira antes do prazo | contas `@auth-bug.test`                                           |
-| `AUTH_EMAIL_DUPLICADO`             | autenticacao | validacao      | conta  | Cadastro: e-mail duplicado aceito                  | contas `@auth-bug.test`                                           |
+| Código                             | Área         | Tipo           | Escopo | Sintoma                                            | Quem tem                                                                                   |
+| ---------------------------------- | ------------ | -------------- | ------ | -------------------------------------------------- | ------------------------------------------------------------------------------------------ |
+| `AUTH_LOGOUT_NAO_REVOGA`           | autenticacao | api            | sessao | Logout: sessão continua válida                     | `auth_bug_user`, contas `@auth-bug.test`, sorteio do `chaos_user`                          |
+| `AUTH_INATIVIDADE_IGNORADA`        | autenticacao | funcional      | sessao | Sessão: inatividade não desloga                    | idem                                                                                       |
+| `AUTH_RENOVACAO_INSTAVEL`          | autenticacao | intermitente   | sessao | Sessão: renovação falha de vez em quando           | idem                                                                                       |
+| `AUTH_AVISO_EXPIRACAO_SEM_ANUNCIO` | autenticacao | acessibilidade | sessao | Login: aviso de sessão expirada não é anunciado    | idem (frontend, `presentationId` `5c1e9a07d3b24f68`)                                       |
+| `AUTH_CODIGO_RESET_EXPIRA_CEDO`    | autenticacao | funcional      | conta  | Senha: código de recuperação expira antes do prazo | contas `@auth-bug.test`                                                                    |
+| `AUTH_EMAIL_DUPLICADO`             | autenticacao | validacao      | conta  | Cadastro: e-mail duplicado aceito                  | contas `@auth-bug.test`                                                                    |
+| `CAT_CAPA_TROCADA`                 | catalogo     | visual         | sessao | Catálogo: capa de jogo trocada                     | `visual_bug_user`, sorteio do `chaos_user` (frontend, `presentationId` `a83f20c6d1b94e57`) |
+| `CAT_PRECO_CORTADO`                | catalogo     | visual         | sessao | Catálogo: preço cortado no card                    | `visual_bug_user`, sorteio (frontend, `3d9e71b0c5a2f846`)                                  |
+| `CAT_ESTRELAS_ARREDONDADAS`        | catalogo     | visual         | sessao | Catálogo: estrelas não batem com a nota            | `visual_bug_user`, sorteio (frontend, `e6047bd29c13a5f8`)                                  |
+| `CAT_BUSCA_LENTA`                  | catalogo     | desempenho     | sessao | Catálogo: busca demora para responder              | `slow_user`, sorteio                                                                       |
+| `CAT_AVALIACOES_LENTAS`            | catalogo     | desempenho     | sessao | Catálogo: avaliações demoram para carregar         | `slow_user`, sorteio                                                                       |
+| `CAT_LISTA_FALHA_INTERMITENTE`     | catalogo     | intermitente   | sessao | Catálogo: lista de jogos falha de vez em quando    | `flaky_user`, sorteio                                                                      |
+| `CAT_AVALIACAO_DUPLICADA`          | catalogo     | intermitente   | sessao | Catálogo: avaliação aparece duplicada              | `flaky_user`, sorteio                                                                      |
+| `CAT_FILTRO_PRECO_EXCLUSIVO`       | catalogo     | calculo        | sessao | Catálogo: filtro de preço exclui o valor limite    | só sorteio do `chaos_user` (seed `cat-0004`)                                               |
+| `CAT_ORDEM_NOTA_DESEMPATE`         | catalogo     | funcional      | sessao | Catálogo: desempate da ordem por nota invertido    | só sorteio do `chaos_user` (seed `cat-0001`)                                               |
+| `CAT_TOTAL_ERRADO`                 | catalogo     | api            | sessao | Catálogo: total de jogos da listagem incorreto     | só sorteio do `chaos_user` (seed `cat-0002`)                                               |
+
+### Seeds do `chaos_user` para os bugs fora de pacote (Etapa 2, `CHAOS_BUG_COUNT=5`)
+
+As seeds de `CHAOS_SEEDS` (em `definitions/catalog.ts`) sorteiam cada bug abaixo, junto com outros 4. Valem para o catálogo de bugs da Etapa 2: uma etapa nova que acrescente bugs muda o sorteio, e as seeds precisam ser recalculadas (o teste `catalog-definitions.spec.ts` acusa).
+
+| Bug                          | Seed       |
+| ---------------------------- | ---------- |
+| `CAT_ORDEM_NOTA_DESEMPATE`   | `cat-0001` |
+| `CAT_TOTAL_ERRADO`           | `cat-0002` |
+| `CAT_FILTRO_PRECO_EXCLUSIVO` | `cat-0004` |

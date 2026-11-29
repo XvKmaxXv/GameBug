@@ -14,9 +14,9 @@ export const PACKS: Readonly<Record<PackName, readonly string[]>> = {
   checkout: [],
   rental: [],
   subscription: [],
-  visual: [],
-  slow: [],
-  flaky: [],
+  visual: ["CAT_CAPA_TROCADA", "CAT_PRECO_CORTADO", "CAT_ESTRELAS_ARREDONDADAS"],
+  slow: ["CAT_BUSCA_LENTA", "CAT_AVALIACOES_LENTAS"],
+  flaky: ["CAT_LISTA_FALHA_INTERMITENTE", "CAT_AVALIACAO_DUPLICADA"],
 };
 
 /** Lança Error se algum pacote citar um código que não existe no catálogo. */

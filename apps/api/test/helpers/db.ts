@@ -5,6 +5,17 @@ export function testDatabaseUrl(): string {
   return process.env.TEST_DATABASE_URL ?? "postgresql://gamebug:gamebug@localhost:5433/gamebug_test";
 }
 
+/** Todos os pacotes vazios: para testes que trocam o catálogo de bugs por um catálogo de teste. */
+export const EMPTY_PACKS = {
+  auth: [],
+  checkout: [],
+  rental: [],
+  subscription: [],
+  visual: [],
+  slow: [],
+  flaky: [],
+};
+
 /** Tabelas de dados fixos (catálogo), carregadas na subida da API: o truncate as preserva. */
 export const FIXED_TABLES = [
   "genres",

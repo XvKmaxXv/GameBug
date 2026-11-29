@@ -1,15 +1,14 @@
 import type { INestApplication } from "@nestjs/common";
 import { SEED_REGEX } from "@gamebug/shared";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
-import { BugCatalog } from "../../src/bugs/catalog";
+import { BugCatalog, CATALOG } from "../../src/bugs/catalog";
 import { BUG_CATALOG, BUG_PACKS } from "../../src/bugs/bugs.module";
-import { PACKS } from "../../src/bugs/packs";
 import { draw } from "../../src/bugs/engine";
 import { PrismaService } from "../../src/prisma/prisma.service";
 import { InvalidSeedError, UnknownProfileError } from "../../src/sessions/errors";
 import { SessionsService } from "../../src/sessions/sessions.service";
 import { createTestApp } from "../helpers/create-test-app";
-import { truncateAll } from "../helpers/db";
+import { EMPTY_PACKS, truncateAll } from "../helpers/db";
 
 const catalogo = new BugCatalog();
 for (const code of ["BUG_A", "BUG_B", "BUG_C", "BUG_D", "BUG_E", "BUG_F", "BUG_G"]) {
@@ -24,7 +23,7 @@ for (const code of ["BUG_A", "BUG_B", "BUG_C", "BUG_D", "BUG_E", "BUG_F", "BUG_G
     scope: "sessao",
   });
 }
-const packsDeTeste = { ...PACKS, auth: [], checkout: ["BUG_B", "BUG_A"] };
+const packsDeTeste = { ...EMPTY_PACKS, checkout: ["BUG_B", "BUG_A"] };
 
 describe("SessionsService", () => {
   let app: INestApplication;
@@ -153,14 +152,10 @@ describe("SessionsService com o catálogo real", () => {
   afterAll(async () => app.close());
   beforeEach(async () => truncateAll(app.get(PrismaService)));
 
-  it("chaos_user com catálogo real recebe os 4 bugs de sessão", async () => {
+  it("chaos_user com catálogo real sorteia 5 dos 14 bugs de sessão", async () => {
     const s = await app.get(SessionsService).create("chaos_user", "qualquer");
-    expect(s.activeBugs).toEqual([
-      "AUTH_AVISO_EXPIRACAO_SEM_ANUNCIO",
-      "AUTH_INATIVIDADE_IGNORADA",
-      "AUTH_LOGOUT_NAO_REVOGA",
-      "AUTH_RENOVACAO_INSTAVEL",
-    ]);
+    expect(s.activeBugs).toHaveLength(5);
+    expect(s.activeBugs).toEqual(draw("qualquer", CATALOG.drawableCodes(), 5));
   });
 
   it("auth_bug_user recebe o pacote auth ordenado", async () => {
