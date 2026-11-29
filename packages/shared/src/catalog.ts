@@ -96,3 +96,59 @@ export type Home = z.infer<typeof homeSchema>;
 
 export const optionSchema = idNome;
 export type Option = z.infer<typeof optionSchema>;
+
+/** Uma avaliação (fixa ou da sessão). */
+export const reviewSchema = z.object({
+  id: z.string(),
+  autor: z.string(),
+  nota: z.number().int(),
+  comentario: z.string(),
+  data: z.string().datetime({ offset: true }),
+  /** true para as avaliações feitas na sessão atual. */
+  da_sessao: z.boolean(),
+});
+export type Review = z.infer<typeof reviewSchema>;
+
+export const reviewsPageSchema = z.object({
+  itens: z.array(reviewSchema),
+  pagina: z.number().int(),
+  tamanho: z.number().int(),
+  total: z.number().int(),
+  total_paginas: z.number().int(),
+});
+export type ReviewsPage = z.infer<typeof reviewsPageSchema>;
+
+export const reviewsQuerySchema = z.object({
+  pagina: z.coerce
+    .number()
+    .int("pagina precisa ser um número inteiro")
+    .min(1, "pagina começa em 1")
+    .default(1),
+  tamanho: z.coerce
+    .number()
+    .int("tamanho precisa ser um número inteiro")
+    .min(1, "tamanho vai de 1 a 48")
+    .max(48, "tamanho vai de 1 a 48")
+    .default(5),
+});
+
+/** Corpo de `POST /api/games/{id}/reviews`. */
+export const createReviewSchema = z.object({
+  nota: z
+    .number({
+      required_error: "nota é obrigatória",
+      invalid_type_error: "nota precisa ser um número inteiro de 1 a 5",
+    })
+    .int("nota precisa ser um número inteiro de 1 a 5")
+    .min(1, "nota precisa ser um número inteiro de 1 a 5")
+    .max(5, "nota precisa ser um número inteiro de 1 a 5"),
+  comentario: z
+    .string({
+      required_error: "comentario é obrigatório",
+      invalid_type_error: "comentario precisa ser um texto",
+    })
+    .trim()
+    .min(1, "O comentário não pode ficar vazio.")
+    .max(500, "O comentário pode ter no máximo 500 caracteres."),
+});
+export type CreateReview = z.infer<typeof createReviewSchema>;

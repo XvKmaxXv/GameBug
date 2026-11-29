@@ -148,6 +148,27 @@
         },
         "type": "object"
       },
+      "CreateReviewDto": {
+        "properties": {
+          "comentario": {
+            "maxLength": 500,
+            "minLength": 1,
+            "type": "string"
+          },
+          "nota": {
+            "exclusiveMaximum": false,
+            "exclusiveMinimum": false,
+            "maximum": 5,
+            "minimum": 1,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "nota",
+          "comentario"
+        ],
+        "type": "object"
+      },
       "EmailRequestDto": {
         "properties": {
           "email": {
@@ -1089,6 +1110,97 @@
         ],
         "type": "object"
       },
+      "ReviewDto": {
+        "properties": {
+          "autor": {
+            "type": "string"
+          },
+          "comentario": {
+            "type": "string"
+          },
+          "da_sessao": {
+            "type": "boolean"
+          },
+          "data": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "nota": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "autor",
+          "nota",
+          "comentario",
+          "data",
+          "da_sessao"
+        ],
+        "type": "object"
+      },
+      "ReviewsPageDto": {
+        "properties": {
+          "itens": {
+            "items": {
+              "properties": {
+                "autor": {
+                  "type": "string"
+                },
+                "comentario": {
+                  "type": "string"
+                },
+                "da_sessao": {
+                  "type": "boolean"
+                },
+                "data": {
+                  "format": "date-time",
+                  "type": "string"
+                },
+                "id": {
+                  "type": "string"
+                },
+                "nota": {
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "id",
+                "autor",
+                "nota",
+                "comentario",
+                "data",
+                "da_sessao"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "pagina": {
+            "type": "integer"
+          },
+          "tamanho": {
+            "type": "integer"
+          },
+          "total": {
+            "type": "integer"
+          },
+          "total_paginas": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "itens",
+          "pagina",
+          "tamanho",
+          "total",
+          "total_paginas"
+        ],
+        "type": "object"
+      },
       "SandboxResetDto": {
         "properties": {
           "resetado": {
@@ -1973,6 +2085,236 @@
           }
         ],
         "summary": "Detalhe de um jogo",
+        "tags": [
+          "Catálogo"
+        ]
+      }
+    },
+    "/api/games/{id}/reviews": {
+      "get": {
+        "description": "Avaliações fixas e, com login, as da sessão atual, da mais recente para a mais antiga (padrão: 5 por página). Rota aberta; token vencido ou inválido responde 401.",
+        "operationId": "ReviewsController_list",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "example": "estrela-de-ferro",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "pagina",
+            "required": false,
+            "schema": {
+              "default": 1,
+              "exclusiveMinimum": false,
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "tamanho",
+            "required": false,
+            "schema": {
+              "default": 5,
+              "exclusiveMaximum": false,
+              "exclusiveMinimum": false,
+              "maximum": 48,
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "itens": [
+                    {
+                      "autor": "Bia Rocha",
+                      "comentario": "Simplesmente incrível, joguei até de madrugada.",
+                      "da_sessao": false,
+                      "data": "2025-04-12T12:00:00.000Z",
+                      "id": "fixa-7",
+                      "nota": 5
+                    }
+                  ],
+                  "pagina": 1,
+                  "tamanho": 5,
+                  "total": 6,
+                  "total_paginas": 2
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ReviewsPageDto"
+                }
+              }
+            },
+            "description": "Uma página de avaliações."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "Sessão expirada ou inválida.",
+                  "status": 401,
+                  "title": "Não autenticado",
+                  "type": "about:blank"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "Sem sessão válida."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "Jogo não encontrado.",
+                  "status": 404,
+                  "title": "Não encontrado",
+                  "type": "about:blank"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "Jogo inexistente."
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Avaliações de um jogo",
+        "tags": [
+          "Catálogo"
+        ]
+      },
+      "post": {
+        "description": "Exige login. Uma avaliação por sessão por jogo: nota inteira de 1 a 5 e comentário de 1 a 500 caracteres. A avaliação fica na caixa de areia da sessão (só ela vê; o reset apaga) e entra na nota média dela.",
+        "operationId": "ReviewsController_create",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "example": "estrela-de-ferro",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "examples": {
+                "avaliacao": {
+                  "value": {
+                    "comentario": "Muito divertido!",
+                    "nota": 4
+                  }
+                }
+              },
+              "schema": {
+                "$ref": "#/components/schemas/CreateReviewDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "autor": "qa_user",
+                  "comentario": "Simplesmente incrível, joguei até de madrugada.",
+                  "da_sessao": true,
+                  "data": "2025-04-12T12:00:00.000Z",
+                  "id": "6f1f8c55-6a0e-4f5e-9d6b-1c2d3e4f5a6b",
+                  "nota": 5
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ReviewDto"
+                }
+              }
+            },
+            "description": "Avaliação criada."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "Sessão expirada ou inválida.",
+                  "status": 401,
+                  "title": "Não autenticado",
+                  "type": "about:blank"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "Sem sessão válida."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "Jogo não encontrado.",
+                  "status": 404,
+                  "title": "Não encontrado",
+                  "type": "about:blank"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "Jogo inexistente."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "Você já avaliou este jogo.",
+                  "status": 409,
+                  "title": "Conflito",
+                  "type": "about:blank"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "Já avaliou este jogo nesta sessão."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "Nota ou comentário inválidos."
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Avaliar um jogo",
         "tags": [
           "Catálogo"
         ]

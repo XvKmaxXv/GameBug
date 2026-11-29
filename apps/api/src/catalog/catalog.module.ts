@@ -1,15 +1,18 @@
 import { Module } from "@nestjs/common";
 import { realSleep, SLEEP } from "../common/sleep";
+import { SandboxModule } from "../sandbox/sandbox.module";
 import { SessionsModule } from "../sessions/sessions.module";
 import { CatalogSeedService } from "./catalog-seed.service";
 import { CatalogController } from "./catalog.controller";
 import { CatalogService } from "./catalog.service";
+import { ReviewsController } from "./reviews.controller";
+import { ReviewsService } from "./reviews.service";
 
 /** Catálogo de jogos fictícios: dados fixos, listagem, detalhe, home e avaliações. */
 @Module({
-  imports: [SessionsModule],
-  controllers: [CatalogController],
-  providers: [CatalogSeedService, CatalogService, { provide: SLEEP, useValue: realSleep }],
+  imports: [SessionsModule, SandboxModule],
+  controllers: [CatalogController, ReviewsController],
+  providers: [CatalogSeedService, CatalogService, ReviewsService, { provide: SLEEP, useValue: realSleep }],
   exports: [CatalogSeedService, CatalogService, SLEEP],
 })
 export class CatalogModule {}
