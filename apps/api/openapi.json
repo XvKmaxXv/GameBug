@@ -1,0 +1,562 @@
+{
+  "components": {
+    "schemas": {
+      "ClockAdvanceDto": {
+        "properties": {
+          "dias": {
+            "default": 0,
+            "exclusiveMinimum": false,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "horas": {
+            "default": 0,
+            "exclusiveMinimum": false,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "minutos": {
+            "default": 0,
+            "exclusiveMinimum": false,
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "ClockStateDto": {
+        "properties": {
+          "agora": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "deslocamento_segundos": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "agora",
+          "deslocamento_segundos"
+        ],
+        "type": "object"
+      },
+      "HealthDegradedDto": {
+        "properties": {
+          "database": {
+            "enum": [
+              "error"
+            ],
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "degraded"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "status",
+          "database"
+        ],
+        "type": "object"
+      },
+      "HealthOkDto": {
+        "properties": {
+          "database": {
+            "enum": [
+              "ok"
+            ],
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "ok"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "status",
+          "database"
+        ],
+        "type": "object"
+      },
+      "ProblemDetailsDto": {
+        "properties": {
+          "detail": {
+            "description": "Explicação em pt-BR",
+            "type": "string"
+          },
+          "errors": {
+            "description": "Erros de validação, campo a campo",
+            "items": {
+              "properties": {
+                "campo": {
+                  "type": "string"
+                },
+                "mensagem": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "campo",
+                "mensagem"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "status": {
+            "description": "Status HTTP",
+            "type": "integer"
+          },
+          "title": {
+            "description": "Título curto em pt-BR",
+            "type": "string"
+          },
+          "type": {
+            "description": "URI do tipo de problema (about:blank quando genérico)",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "title",
+          "status",
+          "detail"
+        ],
+        "type": "object"
+      },
+      "SandboxResetDto": {
+        "properties": {
+          "resetado": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "resetado"
+        ],
+        "type": "object"
+      },
+      "SessionFlagsDto": {
+        "properties": {
+          "nonce": {
+            "description": "Identificador de apresentação da sessão",
+            "type": "string"
+          },
+          "tokens": {
+            "description": "Chaves de apresentação",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "nonce",
+          "tokens"
+        ],
+        "type": "object"
+      }
+    },
+    "securitySchemes": {
+      "bearer": {
+        "bearerFormat": "JWT",
+        "scheme": "bearer",
+        "type": "http"
+      }
+    }
+  },
+  "info": {
+    "contact": {},
+    "description": "API do GameBug, um **ambiente de treino de QA**: site de jogos fictícios para praticar testes manuais, de interface e de API. Este documento descreve o **comportamento correto** (o contrato). Jogos, pagamentos e dados são fictícios: não use dados reais.\n\nErros seguem o padrão Problem Details (RFC 9457), em `application/problem+json`. Dados inválidos respondem **422**.",
+    "title": "GameBug API",
+    "version": "0.1.0"
+  },
+  "openapi": "3.0.0",
+  "paths": {
+    "/api/health": {
+      "get": {
+        "description": "Informa se a API está no ar e se consegue falar com o banco de dados. Não exige autenticação.",
+        "operationId": "HealthController_check",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "database": "ok",
+                  "status": "ok"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/HealthOkDto"
+                }
+              }
+            },
+            "description": "API e banco funcionando."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "database": "error",
+                  "status": "degraded"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/HealthDegradedDto"
+                }
+              }
+            },
+            "description": "A API está no ar, mas o banco de dados não responde."
+          }
+        },
+        "summary": "Saúde da aplicação",
+        "tags": [
+          "Sistema"
+        ]
+      }
+    },
+    "/api/session/flags": {
+      "get": {
+        "description": "Configuração de apresentação da sessão, usada pelo site para montar a interface.",
+        "operationId": "SessionFlagsController_flags",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "nonce": "9f2c4e1a7b3d5f60",
+                  "tokens": [
+                    "3fa2b1c0d9e8f7a6",
+                    "…"
+                  ]
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/SessionFlagsDto"
+                }
+              }
+            },
+            "description": "Configuração da sessão."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "Não autenticado.",
+                  "status": 401,
+                  "title": "Não autenticado",
+                  "type": "about:blank"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "Sem sessão válida."
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Configuração de apresentação da sessão",
+        "tags": [
+          "Sistema"
+        ]
+      }
+    },
+    "/api/test/clock": {
+      "get": {
+        "description": "Devolve a hora atual segundo o relógio de teste da sessão e o deslocamento em relação à hora real. Toda regra de negócio com data (aluguel, assinatura, expiração) usa esta hora.",
+        "operationId": "TestToolsController_getClock",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "agora": "2026-01-18T14:00:00.000Z",
+                  "deslocamento_segundos": 691200
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ClockStateDto"
+                }
+              }
+            },
+            "description": "Hora da sessão."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "Não autenticado.",
+                  "status": 401,
+                  "title": "Não autenticado",
+                  "type": "about:blank"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "Sem sessão válida."
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Hora atual da sessão",
+        "tags": [
+          "Ferramentas de teste"
+        ]
+      }
+    },
+    "/api/test/clock/advance": {
+      "post": {
+        "description": "Avança o relógio de teste só desta sessão, em dias, horas e minutos (inteiros, não negativos e com total maior que zero). Os avanços se acumulam, até 3650 dias no total. O relógio só anda para frente: para voltar, use o reset.",
+        "operationId": "TestToolsController_advanceClock",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "examples": {
+                "combinado": {
+                  "summary": "1 dia, 2 horas e 30 minutos",
+                  "value": {
+                    "dias": 1,
+                    "horas": 2,
+                    "minutos": 30
+                  }
+                },
+                "oitoDias": {
+                  "summary": "8 dias",
+                  "value": {
+                    "dias": 8
+                  }
+                }
+              },
+              "schema": {
+                "$ref": "#/components/schemas/ClockAdvanceDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "agora": "2026-01-18T14:00:00.000Z",
+                  "deslocamento_segundos": 691200
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ClockStateDto"
+                }
+              }
+            },
+            "description": "Relógio avançado."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "Não autenticado.",
+                  "status": 401,
+                  "title": "Não autenticado",
+                  "type": "about:blank"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "Sem sessão válida."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "Avanço inválido: informe um valor positivo de até 3650 dias no total.",
+                  "errors": [
+                    {
+                      "campo": "dias",
+                      "mensagem": "dias não pode ser negativo"
+                    }
+                  ],
+                  "status": 422,
+                  "title": "Dados inválidos",
+                  "type": "about:blank"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "Avanço inválido (negativo, zero, não inteiro, campo desconhecido ou acima de 3650 dias no total)."
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Avança o relógio da sessão",
+        "tags": [
+          "Ferramentas de teste"
+        ]
+      }
+    },
+    "/api/test/clock/reset": {
+      "post": {
+        "description": "Zera o deslocamento do relógio de teste desta sessão: a hora volta a ser a hora real.",
+        "operationId": "TestToolsController_resetClock",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "agora": "2026-01-10T12:00:00.000Z",
+                  "deslocamento_segundos": 0
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ClockStateDto"
+                }
+              }
+            },
+            "description": "Relógio de volta à hora real."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "Não autenticado.",
+                  "status": 401,
+                  "title": "Não autenticado",
+                  "type": "about:blank"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "Sem sessão válida."
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Volta o relógio da sessão ao normal",
+        "tags": [
+          "Ferramentas de teste"
+        ]
+      }
+    },
+    "/api/test/reset": {
+      "post": {
+        "description": "Restaura os dados de teste desta sessão (carrinho, biblioteca, aluguéis, assinatura...) ao estado inicial documentado para o usuário. Não afeta outras sessões nem o relógio.",
+        "operationId": "TestToolsController_resetSandbox",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "resetado": true
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/SandboxResetDto"
+                }
+              }
+            },
+            "description": "Caixa de areia restaurada."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "Não autenticado.",
+                  "status": 401,
+                  "title": "Não autenticado",
+                  "type": "about:blank"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "Sem sessão válida."
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Volta a caixa de areia da sessão ao estado inicial",
+        "tags": [
+          "Ferramentas de teste"
+        ]
+      }
+    }
+  },
+  "servers": [],
+  "tags": [
+    {
+      "description": "Login, logout, renovação de token, cadastro e recuperação de senha.",
+      "name": "Autenticação"
+    },
+    {
+      "description": "Jogos, busca, filtros, detalhes e avaliações.",
+      "name": "Catálogo"
+    },
+    {
+      "description": "Carrinho, cupons, finalização da compra e pedidos.",
+      "name": "Carrinho e Checkout"
+    },
+    {
+      "description": "Aluguéis ativos e expirados, e renovação.",
+      "name": "Aluguel"
+    },
+    {
+      "description": "Planos, assinatura atual, upgrade, downgrade e cancelamento.",
+      "name": "Assinatura"
+    },
+    {
+      "description": "Jogos acessíveis ao usuário e o \"Jogar\" simulado.",
+      "name": "Biblioteca"
+    },
+    {
+      "description": "Dados do usuário, preferências e avatar.",
+      "name": "Perfil"
+    },
+    {
+      "description": "Jogos desejados e a ordem da lista.",
+      "name": "Lista de desejos"
+    },
+    {
+      "description": "Caixa de e-mail simulada: o site nunca envia e-mail de verdade.",
+      "name": "Caixa de e-mail"
+    },
+    {
+      "description": "Notificações da sessão, inclusive as enviadas em tempo real.",
+      "name": "Notificações"
+    },
+    {
+      "description": "Ferramentas para preparar cenários de teste: reset da caixa de areia da sessão, relógio de teste e incidentes. Não fazem parte do produto.",
+      "name": "Ferramentas de teste"
+    },
+    {
+      "description": "Saúde e configuração da aplicação.",
+      "name": "Sistema"
+    }
+  ]
+}
