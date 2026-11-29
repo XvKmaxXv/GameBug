@@ -81,6 +81,24 @@ function suite(nome: string, env: Record<string, string>, ligado: boolean) {
       expect(r.body.detail).toBe("Você já avaliou este jogo.");
     });
 
+    it("12 avaliações ao mesmo tempo no mesmo jogo: uma 201 e as outras 409", async () => {
+      const qa = await login(server, "qa_user");
+      const http = app.getHttpServer() as import("node:http").Server;
+      if (!http.listening) await new Promise<void>((r) => http.listen(0, "127.0.0.1", r));
+      const { port } = http.address() as import("node:net").AddressInfo;
+      const respostas = await Promise.all(
+        Array.from({ length: 12 }, (_, n) =>
+          fetch(`http://127.0.0.1:${port}/api/games/vale-dos-ecos/reviews`, {
+            method: "POST",
+            headers: { "content-type": "application/json", authorization: `Bearer ${qa.accessToken}` },
+            body: JSON.stringify({ nota: 5, comentario: `Ao mesmo tempo ${n}.` }),
+          }),
+        ),
+      );
+      expect(respostas.filter((r) => r.status === 201)).toHaveLength(1);
+      expect(respostas.filter((r) => r.status === 409)).toHaveLength(11);
+    });
+
     it.each([
       [{ nota: 0, comentario: "x" }],
       [{ nota: 6, comentario: "x" }],
