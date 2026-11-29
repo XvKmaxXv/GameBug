@@ -1,0 +1,8 @@
+/** Formato de erro da API (Problem Details, RFC 9457). */
+export interface ProblemDetails {
+  type: string;
+  title: string;
+  status: number;
+  detail: string;
+  errors?: { campo: string; mensagem: string }[];
+}

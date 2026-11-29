@@ -1,0 +1,9 @@
+pre-commit:
+  parallel: true
+  commands:
+    eslint:
+      glob: "*.{ts,tsx,js,mjs}"
+      run: ./node_modules/.bin/eslint --no-warn-ignored {staged_files}
+    prettier:
+      glob: "*.{ts,tsx,js,mjs,json,md,yml,yaml,css,html}"
+      run: ./node_modules/.bin/prettier --check --ignore-unknown {staged_files}
