@@ -76,6 +76,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       const estavaLogado =
         statusRef.current === "logado" || (statusRef.current === "carregando" && loadFlags() !== null);
       if (!estavaLogado) return;
+      // As flags eram da sessão que acabou: sem elas, o aviso aparece uma vez e a próxima visita a uma
+      // página aberta (home, catálogo) é de visitante, em vez de levar ao login de novo.
+      clearFlags();
       setMotivo("expirou");
       setMe(null);
       setStatus("anonimo");
