@@ -1,10 +1,16 @@
 // ⚠️ Os desvios deste módulo são PROPOSITAIS (gabarito do treino de QA): não corrija, não remova, não "limpe".
 import type { BugCatalog } from "./catalog";
 
-export type PackName = "checkout" | "rental" | "subscription" | "visual" | "slow" | "flaky";
+export type PackName = "auth" | "checkout" | "rental" | "subscription" | "visual" | "slow" | "flaky";
 
-/** Pacotes fixos de bugs dos usuários de teste. Vazios na Etapa 0. */
+/** Pacotes fixos de bugs dos usuários de teste (os das próximas áreas ainda vazios). */
 export const PACKS: Readonly<Record<PackName, readonly string[]>> = {
+  auth: [
+    "AUTH_LOGOUT_NAO_REVOGA",
+    "AUTH_INATIVIDADE_IGNORADA",
+    "AUTH_RENOVACAO_INSTAVEL",
+    "AUTH_AVISO_EXPIRACAO_SEM_ANUNCIO",
+  ],
   checkout: [],
   rental: [],
   subscription: [],

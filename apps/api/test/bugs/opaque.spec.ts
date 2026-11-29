@@ -11,6 +11,8 @@ catalogoComBugFrontend.register({
   description: "Imagem trocada",
   symptom: "Layout: imagem errada",
   frontend: true,
+  scope: "sessao",
+  presentationId: "0123456789abcdef",
 });
 catalogoComBugFrontend.register({
   code: "BUG_BACKEND",
@@ -20,6 +22,7 @@ catalogoComBugFrontend.register({
   description: "Soma errada",
   symptom: "Carrinho: total errado",
   frontend: false,
+  scope: "sessao",
 });
 
 describe("tokens opacos", () => {
@@ -34,8 +37,13 @@ describe("tokens opacos", () => {
     const toks = frontendTokens({ nonce: "n1", activeBugs: ["BUG_VISUAL"] }, catalogoComBugFrontend);
     expect(TOKEN_SLOTS).toBe(32);
     expect(toks).toHaveLength(32);
-    expect(toks).toContain(tokenFor("n1", "BUG_VISUAL"));
+    expect(toks).toContain(tokenFor("n1", "0123456789abcdef"));
     expect(toks.join()).not.toMatch(/BUG/);
+  });
+  it("token deriva do presentationId, não do código", () => {
+    const toks = frontendTokens({ nonce: "n1", activeBugs: ["BUG_VISUAL"] }, catalogoComBugFrontend);
+    expect(toks).toContain(tokenFor("n1", "0123456789abcdef"));
+    expect(toks).not.toContain(tokenFor("n1", "BUG_VISUAL"));
   });
   it("bug ativo sem frontend não gera token", () => {
     const toks = frontendTokens({ nonce: "n1", activeBugs: ["BUG_BACKEND"] }, catalogoComBugFrontend);

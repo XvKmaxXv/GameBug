@@ -1,7 +1,8 @@
 import type { INestApplication } from "@nestjs/common";
 import request from "supertest";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
-import { BUG_CATALOG } from "../src/bugs/bugs.module";
+import { BUG_CATALOG, BUG_PACKS } from "../src/bugs/bugs.module";
+import { PACKS } from "../src/bugs/packs";
 import { BugCatalog } from "../src/bugs/catalog";
 import { tokenFor } from "../src/bugs/opaque";
 import { PrismaService } from "../src/prisma/prisma.service";
@@ -19,6 +20,8 @@ catalogo.register({
   description: "Variação de tela",
   symptom: "Layout: variação de tela",
   frontend: true,
+  scope: "sessao",
+  presentationId: "fedcba9876543210",
 });
 
 describe("GET /api/session/flags", () => {
@@ -32,7 +35,9 @@ describe("GET /api/session/flags", () => {
           .overrideGuard(CurrentSessionGuard)
           .useValue(auth.guard)
           .overrideProvider(BUG_CATALOG)
-          .useValue(catalogo),
+          .useValue(catalogo)
+          .overrideProvider(BUG_PACKS)
+          .useValue({ ...PACKS, auth: [] }),
     });
   });
   afterAll(async () => app.close());
@@ -58,7 +63,7 @@ describe("GET /api/session/flags", () => {
   it("contém o token do bug de frontend ativo, sem o código", async () => {
     await sessaoCom(["BUG_TELA"]);
     const r = await request(app.getHttpServer()).get("/api/session/flags");
-    expect(r.body.tokens).toContain(tokenFor("0123456789abcdef", "BUG_TELA"));
+    expect(r.body.tokens).toContain(tokenFor("0123456789abcdef", "fedcba9876543210"));
     expect(r.text).not.toMatch(/BUG/);
   });
 

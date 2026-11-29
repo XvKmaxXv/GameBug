@@ -21,9 +21,10 @@ for (const code of ["BUG_A", "BUG_B", "BUG_C", "BUG_D", "BUG_E", "BUG_F", "BUG_G
     description: `Bug de teste ${code}`,
     symptom: `Teste: sintoma ${code}`,
     frontend: false,
+    scope: "sessao",
   });
 }
-const packsDeTeste = { ...PACKS, checkout: ["BUG_B", "BUG_A"] };
+const packsDeTeste = { ...PACKS, auth: [], checkout: ["BUG_B", "BUG_A"] };
 
 describe("SessionsService", () => {
   let app: INestApplication;
@@ -141,5 +142,34 @@ describe("SessionsService com BUGS_ENABLED=false", () => {
   it("BUGS_ENABLED=false zera bugs", async () => {
     expect((await svc.create("checkout_bug_user")).activeBugs).toEqual([]);
     expect((await svc.create("chaos_user", "abc123")).activeBugs).toEqual([]);
+  });
+});
+
+describe("SessionsService com o catálogo real", () => {
+  let app: INestApplication;
+  beforeAll(async () => {
+    app = await createTestApp({ env: { CHAOS_BUG_COUNT: "5" } });
+  });
+  afterAll(async () => app.close());
+  beforeEach(async () => truncateAll(app.get(PrismaService)));
+
+  it("chaos_user com catálogo real recebe os 4 bugs de sessão", async () => {
+    const s = await app.get(SessionsService).create("chaos_user", "qualquer");
+    expect(s.activeBugs).toEqual([
+      "AUTH_AVISO_EXPIRACAO_SEM_ANUNCIO",
+      "AUTH_INATIVIDADE_IGNORADA",
+      "AUTH_LOGOUT_NAO_REVOGA",
+      "AUTH_RENOVACAO_INSTAVEL",
+    ]);
+  });
+
+  it("auth_bug_user recebe o pacote auth ordenado", async () => {
+    const s = await app.get(SessionsService).create("auth_bug_user");
+    expect(s.activeBugs).toEqual([
+      "AUTH_AVISO_EXPIRACAO_SEM_ANUNCIO",
+      "AUTH_INATIVIDADE_IGNORADA",
+      "AUTH_LOGOUT_NAO_REVOGA",
+      "AUTH_RENOVACAO_INSTAVEL",
+    ]);
   });
 });

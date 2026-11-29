@@ -40,7 +40,7 @@ export class SessionsService {
         if (!parsed.success) throw new InvalidSeedError(parsed.error.issues[0]?.message ?? "Seed inválida.");
       }
       sessionSeed = seed ?? newSeed();
-      activeBugs = draw(sessionSeed, this.catalog.codes(), this.env.CHAOS_BUG_COUNT);
+      activeBugs = draw(sessionSeed, this.catalog.drawableCodes(), this.env.CHAOS_BUG_COUNT);
     } else if (profile.kind === "fixed" && profile.pack) {
       activeBugs = [...this.packs[profile.pack]].sort();
     }

@@ -1,0 +1,36 @@
+// ⚠️ Os desvios deste módulo são PROPOSITAIS (gabarito do treino de QA): não corrija, não remova, não "limpe".
+import type { Env } from "../config/env";
+import { isActive as engineIsActive } from "./engine";
+
+/** Códigos de bug que o código de produto consulta. */
+export type BugCode =
+  | "AUTH_LOGOUT_NAO_REVOGA"
+  | "AUTH_INATIVIDADE_IGNORADA"
+  | "AUTH_RENOVACAO_INSTAVEL"
+  | "AUTH_AVISO_EXPIRACAO_SEM_ANUNCIO"
+  | "AUTH_CODIGO_RESET_EXPIRA_CEDO"
+  | "AUTH_EMAIL_DUPLICADO";
+
+/** Contas do cadastro com este domínio recebem os bugs de autenticação (documentado no guia de teste). */
+export const AUTH_BUG_DOMAIN = "@auth-bug.test";
+
+/** Bugs de escopo "conta" das contas do domínio de bugs, em ordem. */
+const ACCOUNT_BUGS: readonly BugCode[] = ["AUTH_CODIGO_RESET_EXPIRA_CEDO", "AUTH_EMAIL_DUPLICADO"];
+
+/**
+ * Única forma de o código de produto perguntar se um bug está ligado (numa sessão ou numa conta).
+ * Versão tipada do `isActive` do motor: só aceita códigos conhecidos e respeita o BUGS_ENABLED.
+ */
+export function isActive(
+  target: { readonly activeBugs: readonly string[] },
+  code: BugCode,
+  env: Pick<Env, "BUGS_ENABLED">,
+): boolean {
+  return engineIsActive(target, code, env);
+}
+
+/** Gabarito de uma conta nova, decidido pelo e-mail digitado no cadastro. */
+export function accountBugCodes(email: string, env: Pick<Env, "BUGS_ENABLED">): string[] {
+  if (!env.BUGS_ENABLED) return [];
+  return email.trim().toLowerCase().endsWith(AUTH_BUG_DOMAIN) ? [...ACCOUNT_BUGS] : [];
+}

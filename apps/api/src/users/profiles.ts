@@ -21,6 +21,7 @@ const profile = (username: string, kind: ProfileKind, pack: PackName | null = nu
 /** Usuários de teste pré-cadastrados. Os usuários do cadastro (Etapa 1) usam o perfil `qa`. */
 export const PROFILES: Readonly<Record<string, TestUserProfile>> = {
   qa_user: profile("qa_user", "qa"),
+  auth_bug_user: profile("auth_bug_user", "fixed", "auth"),
   checkout_bug_user: profile("checkout_bug_user", "fixed", "checkout"),
   rental_bug_user: profile("rental_bug_user", "fixed", "rental"),
   subscription_bug_user: profile("subscription_bug_user", "fixed", "subscription"),

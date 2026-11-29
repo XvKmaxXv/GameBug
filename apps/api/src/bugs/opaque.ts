@@ -5,9 +5,12 @@ import type { BugCatalog } from "./catalog";
 /** Quantidade fixa de tokens entregues ao navegador, para o tamanho da lista não revelar nada. */
 export const TOKEN_SLOTS = 32;
 
-/** Token opaco de um bug numa sessão: 16 hexadecimais do sha256 de `nonce:código`. */
-export function tokenFor(nonce: string, code: string): string {
-  return createHash("sha256").update(`${nonce}:${code}`).digest("hex").slice(0, 16);
+/**
+ * Token opaco de um bug numa sessão: 16 hexadecimais do sha256 de `nonce:presentationId`.
+ * O `presentationId` não deriva do código, então conhecer o código não revela o token.
+ */
+export function tokenFor(nonce: string, presentationId: string): string {
+  return createHash("sha256").update(`${nonce}:${presentationId}`).digest("hex").slice(0, 16);
 }
 
 /**
@@ -19,8 +22,9 @@ export function frontendTokens(
   catalog: BugCatalog,
 ): string[] {
   const reais = session.activeBugs
-    .filter((code) => catalog.get(code)?.frontend === true)
-    .map((code) => tokenFor(session.nonce, code));
+    .map((code) => catalog.get(code)?.presentationId)
+    .filter((id): id is string => id !== undefined)
+    .map((id) => tokenFor(session.nonce, id));
   if (reais.length > TOKEN_SLOTS) {
     throw new Error(`Mais de ${TOKEN_SLOTS} bugs de frontend ativos numa sessão`);
   }
