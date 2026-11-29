@@ -1,0 +1,19 @@
+import { describe, expect, it } from "vitest";
+import { hashPassword, verifyPassword } from "../../src/auth/passwords";
+
+describe("senhas", () => {
+  it("hash e verificação", async () => {
+    const h = await hashPassword("segredo123");
+    expect(h).toMatch(/^scrypt\$16384\$8\$1\$[A-Za-z0-9+/=]+\$[A-Za-z0-9+/=]+$/);
+    expect(await verifyPassword("segredo123", h)).toBe(true);
+  });
+  it("senha errada → false", async () =>
+    expect(await verifyPassword("errada123", await hashPassword("segredo123"))).toBe(false));
+  it("formato inválido → false", async () => {
+    expect(await verifyPassword("x", "")).toBe(false);
+    expect(await verifyPassword("x", "scrypt$abc")).toBe(false);
+    expect(await verifyPassword("x", "bcrypt$1$2$3$aaaa$bbbb")).toBe(false);
+  });
+  it("hashes diferentes para a mesma senha", async () =>
+    expect(await hashPassword("segredo123")).not.toBe(await hashPassword("segredo123")));
+});
