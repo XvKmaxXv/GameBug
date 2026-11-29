@@ -1,4 +1,5 @@
 export * from "./auth";
+export * from "./catalog";
 export * from "./inbox";
 export * from "./seed";
 export * from "./test-tools";

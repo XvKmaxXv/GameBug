@@ -94,7 +94,7 @@ describe("AuthProvider", () => {
   });
 
   function renderProtegida() {
-    render(
+    return render(
       <MemoryRouter
         initialEntries={["/minha-sessao"]}
         future={{ v7_startTransition: true, v7_relativeSplatPath: true }}
@@ -132,6 +132,50 @@ describe("AuthProvider", () => {
     const url = new URL((await screen.findByTestId("onde")).textContent ?? "", "http://x");
     expect(url.searchParams.get("expirou")).toBe("1");
     expect(url.searchParams.get("volta")).toBe("/minha-sessao");
+    localStorage.clear();
+  });
+
+  test("o aviso aparece uma vez por sessão morta: a próxima visita a uma página aberta é de visitante, e as flags ficam para o aviso", async () => {
+    saveFlags({ nonce: "n1", tokens: ["aaaaaaaaaaaaaaaa"] });
+    mockApi({
+      "GET /auth/me": { status: 401, body: PROBLEMA },
+      "POST /auth/refresh": { status: 401, body: PROBLEMA },
+    });
+    const { unmount } = renderProtegida();
+    await screen.findByText(/expirou=1/);
+    // As flags continuam: o aviso de sessão expirada (e as variações dele) ainda precisam delas.
+    expect(loadFlags()).not.toBeNull();
+    unmount();
+
+    render(
+      <MemoryRouter initialEntries={["/jogos"]}>
+        <AuthProvider>
+          <Routes>
+            <Route path="*" element={<Onde />} />
+          </Routes>
+        </AuthProvider>
+      </MemoryRouter>,
+    );
+    await new Promise((r) => setTimeout(r, 50));
+    expect(screen.getByTestId("onde")).toHaveTextContent("/jogos");
+    expect(loadFlags()).not.toBeNull();
+    localStorage.clear();
+  });
+
+  test("login novo depois do aviso: uma nova expiração volta a avisar", async () => {
+    localStorage.clear();
+    saveFlags({ nonce: "n1", tokens: ["aaaaaaaaaaaaaaaa"] });
+    mockApi({
+      "GET /auth/me": { status: 401, body: PROBLEMA },
+      "POST /auth/refresh": { status: 401, body: PROBLEMA },
+    });
+    const primeira = renderProtegida();
+    await screen.findByText(/expirou=1/);
+    primeira.unmount();
+    saveFlags({ nonce: "n2", tokens: ["bbbbbbbbbbbbbbbb"] }); // como faz o login
+    renderProtegida();
+    const url = new URL((await screen.findByTestId("onde")).textContent ?? "", "http://x");
+    expect(url.searchParams.get("expirou")).toBe("1");
     localStorage.clear();
   });
 

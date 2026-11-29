@@ -11,7 +11,14 @@ import {
 } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { apiFetch, apiPost, SESSION_EXPIRED_EVENT } from "@/api/client";
-import { clearFlags, loadFlags, type PresentationFlags, saveFlags } from "@/presentation/flags";
+import {
+  clearFlags,
+  expiryNotified,
+  loadFlags,
+  markExpiryNotified,
+  type PresentationFlags,
+  saveFlags,
+} from "@/presentation/flags";
 
 export type AuthStatus = "carregando" | "logado" | "anonimo";
 export type SessionEndReason = "saiu" | "expirou";
@@ -73,9 +80,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const expirou = () => {
       // Visitante sem login não "expira": só vai para o aviso quem estava logado — inclusive ao recarregar
       // a página (ou abrir com um storage_state) com a sessão vencida: as flags só existem depois de um login.
+      // O aviso aparece uma vez por sessão morta; depois disso, a pessoa navega como visitante nas páginas
+      // abertas. As flags ficam guardadas, porque o aviso (e as variações dele) ainda dependem delas.
       const estavaLogado =
-        statusRef.current === "logado" || (statusRef.current === "carregando" && loadFlags() !== null);
+        statusRef.current === "logado" ||
+        (statusRef.current === "carregando" && loadFlags() !== null && !expiryNotified());
       if (!estavaLogado) return;
+      markExpiryNotified();
       setMotivo("expirou");
       setMe(null);
       setStatus("anonimo");

@@ -2,12 +2,12 @@ import type { INestApplication } from "@nestjs/common";
 import request from "supertest";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { BUG_CATALOG, BUG_PACKS } from "../src/bugs/bugs.module";
-import { PACKS } from "../src/bugs/packs";
 import { BugCatalog } from "../src/bugs/catalog";
 import { tokenFor } from "../src/bugs/opaque";
 import { PrismaService } from "../src/prisma/prisma.service";
 import { CurrentSessionGuard } from "../src/sessions/current-session.guard";
 import { createTestApp } from "./helpers/create-test-app";
+import { EMPTY_PACKS } from "./helpers/db";
 import { truncateAll } from "./helpers/db";
 import { fakeSessionGuard } from "./helpers/session-auth";
 
@@ -37,7 +37,7 @@ describe("GET /api/session/flags", () => {
           .overrideProvider(BUG_CATALOG)
           .useValue(catalogo)
           .overrideProvider(BUG_PACKS)
-          .useValue({ ...PACKS, auth: [] }),
+          .useValue(EMPTY_PACKS),
     });
   });
   afterAll(async () => app.close());

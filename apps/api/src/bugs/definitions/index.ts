@@ -1,6 +1,7 @@
 // ⚠️ Os desvios deste módulo são PROPOSITAIS (gabarito do treino de QA): não corrija, não remova, não "limpe".
 import type { BugDefinition } from "../catalog";
 import { AUTH_BUGS } from "./auth";
+import { CATALOG_BUGS } from "./catalog";
 
 /** Todas as definições de bugs, uma lista por área (`definitions/<area>.ts`). */
-export const DEFINITIONS: readonly BugDefinition[] = [...AUTH_BUGS];
+export const DEFINITIONS: readonly BugDefinition[] = [...AUTH_BUGS, ...CATALOG_BUGS];

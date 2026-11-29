@@ -9,7 +9,17 @@ export type BugCode =
   | "AUTH_RENOVACAO_INSTAVEL"
   | "AUTH_AVISO_EXPIRACAO_SEM_ANUNCIO"
   | "AUTH_CODIGO_RESET_EXPIRA_CEDO"
-  | "AUTH_EMAIL_DUPLICADO";
+  | "AUTH_EMAIL_DUPLICADO"
+  | "CAT_CAPA_TROCADA"
+  | "CAT_PRECO_CORTADO"
+  | "CAT_ESTRELAS_ARREDONDADAS"
+  | "CAT_BUSCA_LENTA"
+  | "CAT_AVALIACOES_LENTAS"
+  | "CAT_LISTA_FALHA_INTERMITENTE"
+  | "CAT_AVALIACAO_DUPLICADA"
+  | "CAT_FILTRO_PRECO_EXCLUSIVO"
+  | "CAT_ORDEM_NOTA_DESEMPATE"
+  | "CAT_TOTAL_ERRADO";
 
 /** Contas do cadastro com este domínio recebem os bugs de autenticação (documentado no guia de teste). */
 export const AUTH_BUG_DOMAIN = "@auth-bug.test";

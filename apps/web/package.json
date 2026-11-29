@@ -16,6 +16,7 @@
   "dependencies": {
     "@gamebug/shared": "workspace:*",
     "@hookform/resolvers": "^7.0.9",
+    "@radix-ui/react-slider": "^1.6.1",
     "@radix-ui/react-slot": "^1.2.3",
     "@tanstack/react-query": "^5.90.0",
     "class-variance-authority": "^0.7.1",

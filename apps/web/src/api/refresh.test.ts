@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, test, vi } from "vitest";
-import { ApiError, apiFetch, SESSION_EXPIRED_EVENT } from "./client";
+import { ApiError, apiFetch, apiPost, SESSION_EXPIRED_EVENT } from "./client";
 
 const json = (status: number, body: unknown) =>
   new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
@@ -48,7 +48,8 @@ describe("renovação silenciosa", () => {
   });
 
   test("refresh falha → evento gb:sessao-expirada e ApiError 401", async () => {
-    vi.stubGlobal("fetch", vi.fn().mockResolvedValueOnce(problem401()).mockResolvedValueOnce(problem401()));
+    // Rota protegida: continua 401 também na nova tentativa sem cookies.
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(problem401()));
     const ouvinte = vi.fn();
     window.addEventListener(SESSION_EXPIRED_EVENT, ouvinte);
     const erro = await apiFetch("/cart").catch((e: unknown) => e);
@@ -57,6 +58,34 @@ describe("renovação silenciosa", () => {
     expect(erro).toBeInstanceOf(ApiError);
     expect((erro as ApiError).status).toBe(401);
     expect(ouvinte).toHaveBeenCalledTimes(1);
+  });
+
+  test("GET de rota aberta com a sessão morta: refaz uma vez sem cookies, como visitante, e avisa a expiração", async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(problem401())
+      .mockResolvedValueOnce(problem401())
+      .mockResolvedValueOnce(json(200, { itens: [] }));
+    vi.stubGlobal("fetch", fetchMock);
+    const ouvinte = vi.fn();
+    window.addEventListener(SESSION_EXPIRED_EVENT, ouvinte);
+    const dados = await apiFetch("/games");
+    window.removeEventListener(SESSION_EXPIRED_EVENT, ouvinte);
+    expect(dados).toEqual({ itens: [] });
+    expect(fetchMock.mock.calls.map((c) => c[0] as string)).toEqual([
+      "/api/games",
+      "/api/auth/refresh",
+      "/api/games",
+    ]);
+    expect((fetchMock.mock.calls[2]![1] as RequestInit).credentials).toBe("omit");
+    expect(ouvinte).toHaveBeenCalledTimes(1);
+  });
+
+  test("POST com a sessão morta não é refeito sem cookies", async () => {
+    const fetchMock = vi.fn().mockResolvedValue(problem401());
+    vi.stubGlobal("fetch", fetchMock);
+    await expect(apiPost("/games/1/reviews", { nota: 5 })).rejects.toBeInstanceOf(ApiError);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
   });
 
   test.each(["/auth/login", "/auth/refresh", "/auth/logout", "/auth/register"])(

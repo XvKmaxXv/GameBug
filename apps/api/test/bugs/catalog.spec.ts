@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { BugCatalog, CATALOG, type BugDefinition } from "../../src/bugs/catalog";
 import { PACKS, validatePacks } from "../../src/bugs/packs";
+import { EMPTY_PACKS } from "../helpers/db";
 
 const bug = (over: Partial<BugDefinition> = {}): BugDefinition => ({
   code: "BUG_A",
@@ -57,7 +58,7 @@ describe("packs", () => {
   it("pacotes com códigos existentes passam", () => {
     const c = new BugCatalog();
     c.register(bug());
-    expect(() => validatePacks(c, { ...PACKS, auth: [], checkout: ["BUG_A"] })).not.toThrow();
+    expect(() => validatePacks(c, { ...EMPTY_PACKS, checkout: ["BUG_A"] })).not.toThrow();
   });
   it("PACKS atuais são válidos contra o CATALOG", () => expect(() => validatePacks(CATALOG)).not.toThrow());
   it("PACKS tem os sete pacotes", () =>

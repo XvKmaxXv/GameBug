@@ -1,0 +1,261 @@
+import type { GameDetail, Review } from "@gamebug/shared";
+import { cleanup, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { afterEach, describe, expect, test, vi } from "vitest";
+import { Route, Routes } from "react-router-dom";
+import { jogo, logado, ME_QA, renderComAuth } from "@/catalog/test-utils";
+import { GameDetailPage } from "./GameDetailPage";
+
+function detalhe(over: Partial<GameDetail> = {}): GameDetail {
+  return {
+    ...jogo({ id: 7, slug: "farol-de-cobre", nome: "Farol de Cobre", preco: 89.9, nota: 4.2 }),
+    descricao: "Um farol, um mistério e uma tempestade que não passa.",
+    lancamento: "2024-03-15T00:00:00.000Z",
+    aluguel: { dias_3: 13.9, dias_7: 22.9, dias_14: 35.9 },
+    planos: ["basico", "premium"],
+    promocao_termina_em: null,
+    destaque: false,
+    ...over,
+  };
+}
+
+function avaliacao(n: number, over: Partial<Review> = {}): Review {
+  return {
+    id: `fixa-${n}`,
+    autor: `Autor ${n}`,
+    nota: 4,
+    comentario: `Comentário ${n}`,
+    data: "2026-01-01T12:00:00.000Z",
+    da_sessao: false,
+    ...over,
+  };
+}
+
+const json = (status: number, body: unknown) =>
+  Promise.resolve(
+    new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } }),
+  );
+
+interface Opcoes {
+  jogo?: GameDetail | null;
+  /** Total de avaliações fixas (5 por página). */
+  avaliacoes?: number;
+  /** Resposta do POST: 201 (padrão), 409 ou 422. */
+  post?: 201 | 409 | 422;
+  /** Segura a resposta das avaliações até `soltar()`. */
+  segurarAvaliacoes?: boolean;
+  agora?: string;
+}
+
+function api(o: Opcoes = {}) {
+  const lista: Review[] = Array.from({ length: o.avaliacoes ?? 7 }, (_, i) => avaliacao(i + 1));
+  let soltar = () => {};
+  const segura = o.segurarAvaliacoes ? new Promise<void>((r) => (soltar = r)) : Promise.resolve();
+  const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
+    const u = new URL(url, "http://x");
+    if (u.pathname === "/api/auth/me")
+      return json(200, { ...ME_QA, sessao: { ...ME_QA.sessao, agora: o.agora ?? ME_QA.sessao.agora } });
+    if (u.pathname === "/api/games/farol-de-cobre/reviews" && init?.method === "POST") {
+      const status = o.post ?? 201;
+      if (status === 409)
+        return json(409, {
+          type: "about:blank",
+          title: "Conflito",
+          status,
+          detail: "Você já avaliou este jogo.",
+        });
+      if (status === 422)
+        return json(422, {
+          type: "about:blank",
+          title: "Dados inválidos",
+          status,
+          detail: "O comentário não pode ficar vazio.",
+        });
+      const body = JSON.parse(init.body as string) as { nota: number; comentario: string };
+      const nova = avaliacao(0, {
+        id: "nova",
+        autor: "qa_user",
+        ...body,
+        data: "2026-01-10T12:00:00.000Z",
+        da_sessao: true,
+      });
+      lista.unshift(nova);
+      return json(201, nova);
+    }
+    if (u.pathname === "/api/games/farol-de-cobre/reviews") {
+      await segura;
+      const pagina = Number(u.searchParams.get("pagina") ?? 1);
+      const itens = lista.slice((pagina - 1) * 5, pagina * 5);
+      return json(200, {
+        itens,
+        pagina,
+        tamanho: 5,
+        total: lista.length,
+        total_paginas: Math.ceil(lista.length / 5),
+      });
+    }
+    if (u.pathname === "/api/games/farol-de-cobre") {
+      return o.jogo === null
+        ? json(404, {
+            type: "about:blank",
+            title: "Não encontrado",
+            status: 404,
+            detail: "Jogo não encontrado.",
+          })
+        : json(200, o.jogo ?? detalhe());
+    }
+    return json(404, { type: "about:blank", title: "Não encontrado", status: 404, detail: "" });
+  });
+  vi.stubGlobal("fetch", fetchMock);
+  return { fetchMock, soltar: () => soltar() };
+}
+
+function abrir(auth = {}) {
+  return renderComAuth(
+    <Routes>
+      <Route path="/jogos/:slug" element={<GameDetailPage />} />
+    </Routes>,
+    auth,
+    "/jogos/farol-de-cobre",
+  );
+}
+
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
+
+describe("GameDetailPage", () => {
+  test("mostra dados, aluguel, planos e botões desativados", async () => {
+    api();
+    abrir();
+    expect(await screen.findByRole("heading", { level: 1, name: "Farol de Cobre" })).toBeInTheDocument();
+    expect(screen.getByText("Um farol, um mistério e uma tempestade que não passa.")).toBeInTheDocument();
+    expect(screen.getByLabelText("Classificação indicativa: 14 anos")).toHaveTextContent("14");
+    expect(screen.getByText("Ação")).toBeInTheDocument();
+    expect(screen.getByText("PC")).toBeInTheDocument();
+    expect(screen.getByText("15/03/2024")).toBeInTheDocument();
+    expect(screen.getByText(/R\$\s89,90/)).toBeInTheDocument();
+    expect(screen.getByText(/R\$\s13,90/)).toBeInTheDocument();
+    expect(screen.getByText(/R\$\s22,90/)).toBeInTheDocument();
+    expect(screen.getByText(/R\$\s35,90/)).toBeInTheDocument();
+    expect(screen.getByText("Incluso nos planos Básico e Premium")).toBeInTheDocument();
+    for (const nome of ["Comprar", "Alugar"]) {
+      const botao = screen.getByRole("button", { name: new RegExp(nome) });
+      expect(botao).toBeDisabled();
+      expect(botao).toHaveAttribute("title", "Em breve");
+      expect(botao).toHaveTextContent("Em breve");
+    }
+  });
+
+  test("galeria troca a imagem por miniatura e setas", async () => {
+    api();
+    abrir();
+    const galeria = await screen.findByRole("region", { name: "Galeria de Farol de Cobre" });
+    const principal = () => within(galeria).getAllByRole("img")[0]!;
+    expect(principal()).toHaveAccessibleName("Capa de Farol de Cobre");
+    const miniaturas = within(galeria).getAllByRole("button", { name: /^Ver imagem/ });
+    expect(miniaturas).toHaveLength(4);
+    expect(miniaturas[0]).toHaveAttribute("aria-pressed", "true");
+    await userEvent.click(miniaturas[2]!);
+    expect(principal()).toHaveAccessibleName("Imagem 2 de Farol de Cobre");
+    expect(miniaturas[2]).toHaveAttribute("aria-pressed", "true");
+    expect(miniaturas[0]).toHaveAttribute("aria-pressed", "false");
+    await userEvent.click(within(galeria).getByRole("button", { name: "Próxima imagem" }));
+    expect(principal()).toHaveAccessibleName("Imagem 3 de Farol de Cobre");
+    await userEvent.click(within(galeria).getByRole("button", { name: "Próxima imagem" }));
+    expect(principal()).toHaveAccessibleName("Capa de Farol de Cobre");
+    await userEvent.click(within(galeria).getByRole("button", { name: "Imagem anterior" }));
+    expect(principal()).toHaveAccessibleName("Imagem 3 de Farol de Cobre");
+  });
+
+  test("avaliações: esqueleto e depois lista; Ver mais carrega a próxima", async () => {
+    const { soltar } = api({ avaliacoes: 7, segurarAvaliacoes: true });
+    abrir();
+    const secao = await screen.findByRole("region", { name: "Avaliações" });
+    expect(secao.querySelector('[aria-busy="true"]')).not.toBeNull();
+    soltar();
+    await waitFor(() => expect(within(secao).getAllByRole("article")).toHaveLength(5));
+    expect(secao.querySelector('[aria-busy="true"]')).toBeNull();
+    await userEvent.click(within(secao).getByRole("button", { name: "Ver mais avaliações" }));
+    await waitFor(() => expect(within(secao).getAllByRole("article")).toHaveLength(7));
+    expect(within(secao).queryByRole("button", { name: "Ver mais avaliações" })).toBeNull();
+  });
+
+  test("logado: envia avaliação e ela aparece no topo", async () => {
+    const { fetchMock } = api();
+    abrir(logado);
+    const form = await screen.findByRole("form", { name: "Avaliar este jogo" });
+    await userEvent.click(within(form).getByRole("radio", { name: "5 estrelas" }));
+    await userEvent.type(within(form).getByLabelText("Comentário"), "Muito bom");
+    expect(within(form).getByText("9/500")).toBeInTheDocument();
+    await userEvent.click(within(form).getByRole("button", { name: "Enviar avaliação" }));
+    const secao = screen.getByRole("region", { name: "Avaliações" });
+    await waitFor(() => expect(within(secao).getAllByRole("article")[0]).toHaveTextContent("Muito bom"));
+    const post = fetchMock.mock.calls.find((c) => c[1]?.method === "POST")!;
+    expect(JSON.parse(post[1]!.body as string)).toEqual({ nota: 5, comentario: "Muito bom" });
+    expect(within(form).getByLabelText("Comentário")).toHaveValue("");
+  });
+
+  test("sem nota ou comentário: erros no formulário e nada enviado", async () => {
+    const { fetchMock } = api();
+    abrir(logado);
+    const form = await screen.findByRole("form", { name: "Avaliar este jogo" });
+    await userEvent.type(within(form).getByLabelText("Comentário"), "   ");
+    await userEvent.click(within(form).getByRole("button", { name: "Enviar avaliação" }));
+    expect(await within(form).findByText("Escolha uma nota de 1 a 5.")).toBeInTheDocument();
+    expect(within(form).getByText("O comentário não pode ficar vazio.")).toBeInTheDocument();
+    expect(fetchMock.mock.calls.some((c) => c[1]?.method === "POST")).toBe(false);
+  });
+
+  test("409 em role=alert", async () => {
+    api({ post: 409 });
+    abrir(logado);
+    const form = await screen.findByRole("form", { name: "Avaliar este jogo" });
+    await userEvent.click(within(form).getByRole("radio", { name: "3 estrelas" }));
+    await userEvent.type(within(form).getByLabelText("Comentário"), "De novo");
+    await userEvent.click(within(form).getByRole("button", { name: "Enviar avaliação" }));
+    expect(await within(form).findByRole("alert")).toHaveTextContent("Você já avaliou este jogo.");
+  });
+
+  test("anônimo: Entre para avaliar com volta", async () => {
+    api();
+    abrir();
+    const link = await screen.findByRole("link", { name: "Entre para avaliar" });
+    expect(link).toHaveAttribute("href", "/login?volta=%2Fjogos%2Ffarol-de-cobre");
+    expect(screen.queryByRole("form", { name: "Avaliar este jogo" })).toBeNull();
+  });
+
+  test("404", async () => {
+    api({ jogo: null });
+    abrir();
+    expect(await screen.findByText("Jogo não encontrado.")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Ver todos os jogos" })).toHaveAttribute("href", "/jogos");
+  });
+
+  test("promoção termina em N dias só logado", async () => {
+    const promo = detalhe({
+      em_promocao: true,
+      preco_promocional: 59.9,
+      promocao_termina_em: "2026-01-12T13:00:00.000Z",
+    });
+    api({ jogo: promo, agora: "2026-01-10T12:00:00.000Z" });
+    abrir(logado);
+    expect(await screen.findByText("Promoção termina em 3 dias")).toBeInTheDocument();
+    expect(screen.getByText(/R\$\s59,90/)).toBeInTheDocument();
+    cleanup();
+
+    api({ jogo: { ...promo, promocao_termina_em: null } });
+    abrir();
+    expect(await screen.findByText("Em promoção")).toBeInTheDocument();
+    expect(screen.queryByText(/Promoção termina em/)).toBeNull();
+  });
+
+  test("tela sem data-testid", async () => {
+    api();
+    const { container } = abrir(logado);
+    await screen.findByRole("form", { name: "Avaliar este jogo" });
+    await waitFor(() => expect(screen.getAllByRole("article").length).toBeGreaterThan(0));
+    expect(container.querySelector("[data-testid]")).toBeNull();
+  });
+});

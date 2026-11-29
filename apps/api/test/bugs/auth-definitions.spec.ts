@@ -38,7 +38,8 @@ describe("bugs de autenticação", () => {
 
   it("estão no catálogo global, e só os de sessão são sorteáveis", () => {
     for (const c of [...SESSAO, ...CONTA]) expect(CATALOG.get(c)).toBeDefined();
-    expect(CATALOG.drawableCodes()).toEqual(SESSAO);
+    for (const c of SESSAO) expect(CATALOG.drawableCodes()).toContain(c);
+    for (const c of CONTA) expect(CATALOG.drawableCodes()).not.toContain(c);
   });
 
   it("PACKS.auth tem os 4 de sessão", () => expect([...PACKS.auth].sort()).toEqual(SESSAO));

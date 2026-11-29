@@ -39,7 +39,7 @@ const SEM_NADA: [string, () => JSX.Element][] = [
 afterEach(() => vi.unstubAllGlobals());
 
 describe("política de localizadores", () => {
-  test("classificação das telas da Etapa 1", () => {
+  test("classificação das telas", () => {
     expect(LOCATOR_POLICY).toEqual({
       "/login": "com_testid",
       "/cadastro": "com_testid",
@@ -50,6 +50,9 @@ describe("política de localizadores", () => {
       "/inbox": "sem_nada",
       "/inbox/:id": "sem_nada",
       "/minha-sessao": "sem_nada",
+      "/jogos": "com_testid",
+      "/jogos/:slug": "sem_nada",
+      "/": "sem_nada",
     });
   });
 

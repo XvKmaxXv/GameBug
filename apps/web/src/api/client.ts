@@ -37,7 +37,7 @@ function isProblem(value: unknown): value is ProblemDetails {
 function request(path: string, init?: RequestInit): Promise<Response> {
   return fetch(`${BASE}${path}`, {
     ...init,
-    credentials: "include",
+    credentials: init?.credentials ?? "include",
     headers: { Accept: "application/json", ...init?.headers },
   });
 }
@@ -58,14 +58,20 @@ function renovar(): Promise<boolean> {
 /**
  * Chama a API na mesma origem (`/api`), enviando cookies. Respostas de erro viram `ApiError`.
  * Num 401, renova o token uma vez, sem o usuário perceber, e repete a chamada. Se não der,
- * dispara `gb:sessao-expirada`.
+ * dispara `gb:sessao-expirada`. Uma leitura (GET) é então refeita uma vez sem os cookies da sessão
+ * morta: as rotas abertas (home, catálogo) respondem como para um visitante, e as protegidas seguem 401.
  */
 export async function apiFetch<T>(path: string, init?: RequestInit): Promise<T> {
   let response = await request(path, init);
 
   if (response.status === 401 && !SEM_RENOVACAO.some((p) => path.startsWith(p))) {
     if (await renovar()) response = await request(path, init);
-    if (response.status === 401) window.dispatchEvent(new Event(SESSION_EXPIRED_EVENT));
+    if (response.status === 401) {
+      window.dispatchEvent(new Event(SESSION_EXPIRED_EVENT));
+      if ((init?.method ?? "GET").toUpperCase() === "GET") {
+        response = await request(path, { ...init, credentials: "omit" });
+      }
+    }
   }
 
   if (response.status === 204) return undefined as T;
