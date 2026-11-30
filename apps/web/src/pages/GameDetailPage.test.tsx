@@ -2,7 +2,7 @@ import type { GameDetail, Review } from "@gamebug/shared";
 import { cleanup, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, test, vi } from "vitest";
-import { Route, Routes } from "react-router-dom";
+import { Route, Routes, useLocation } from "react-router-dom";
 import { jogo, logado, ME_QA, renderComAuth } from "@/catalog/test-utils";
 import { GameDetailPage } from "./GameDetailPage";
 
@@ -46,14 +46,43 @@ interface Opcoes {
   /** Segura a resposta das avaliações até `soltar()`. */
   segurarAvaliacoes?: boolean;
   agora?: string;
+  /** Jogo 7 já no carrinho. */
+  noCarrinho?: boolean;
+}
+
+function carrinho(itens: number[]) {
+  return {
+    itens: itens.map((id) => ({
+      jogo_id: id,
+      slug: "farol-de-cobre",
+      nome: "Farol de Cobre",
+      preco: 89.9,
+      preco_promocional: null,
+      em_promocao: false,
+      preco_vigente: 89.9,
+    })),
+    quantidade: itens.length,
+    subtotal: 89.9 * itens.length,
+    cupom: null,
+    desconto_cupom: 0,
+    total: 89.9 * itens.length,
+    aviso_cupom: null,
+    agora: "2026-01-10T12:00:00.000Z",
+  };
 }
 
 function api(o: Opcoes = {}) {
   const lista: Review[] = Array.from({ length: o.avaliacoes ?? 7 }, (_, i) => avaliacao(i + 1));
   let soltar = () => {};
   const segura = o.segurarAvaliacoes ? new Promise<void>((r) => (soltar = r)) : Promise.resolve();
+  let itensCarrinho = o.noCarrinho ? [7] : [];
   const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
     const u = new URL(url, "http://x");
+    if (u.pathname === "/api/cart") return json(200, carrinho(itensCarrinho));
+    if (u.pathname === "/api/cart/items" && init?.method === "POST") {
+      itensCarrinho = [7];
+      return json(201, carrinho(itensCarrinho));
+    }
     if (u.pathname === "/api/auth/me")
       return json(200, { ...ME_QA, sessao: { ...ME_QA.sessao, agora: o.agora ?? ME_QA.sessao.agora } });
     if (u.pathname === "/api/games/farol-de-cobre/reviews" && init?.method === "POST") {
@@ -111,6 +140,11 @@ function api(o: Opcoes = {}) {
   return { fetchMock, soltar: () => soltar() };
 }
 
+function LocalizacaoAtual() {
+  const l = useLocation();
+  return <p data-testid="local">{`${l.pathname}${l.search}`}</p>;
+}
+
 function abrir(auth = {}) {
   return renderComAuth(
     <Routes>
@@ -141,12 +175,48 @@ describe("GameDetailPage", () => {
     expect(screen.getByText(/R\$\s22,90/)).toBeInTheDocument();
     expect(screen.getByText(/R\$\s35,90/)).toBeInTheDocument();
     expect(screen.getByText("Incluso nos planos Básico e Premium")).toBeInTheDocument();
-    for (const nome of ["Comprar", "Alugar"]) {
-      const botao = screen.getByRole("button", { name: new RegExp(nome) });
-      expect(botao).toBeDisabled();
-      expect(botao).toHaveAttribute("title", "Em breve");
-      expect(botao).toHaveTextContent("Em breve");
-    }
+    const alugar = screen.getByRole("button", { name: /Alugar/ });
+    expect(alugar).toBeDisabled();
+    expect(alugar).toHaveAttribute("title", "Em breve");
+    expect(alugar).toHaveTextContent("Em breve");
+    expect(screen.getByRole("button", { name: "Comprar" })).toBeEnabled();
+  });
+
+  test("Comprar adiciona e vira No carrinho", async () => {
+    const { fetchMock } = api();
+    abrir(logado);
+    await userEvent.click(await screen.findByRole("button", { name: "Comprar" }));
+    expect(await screen.findByRole("status")).toHaveTextContent("Adicionado ao carrinho");
+    expect(screen.getByRole("link", { name: "Ver carrinho" })).toHaveAttribute("href", "/carrinho");
+    expect(await screen.findByRole("button", { name: "No carrinho" })).toBeDisabled();
+    const post = fetchMock.mock.calls.find(([u]) => u === "/api/cart/items");
+    expect(JSON.parse((post?.[1] as RequestInit).body as string)).toEqual({ jogo_id: 7 });
+  });
+
+  test("jogo já no carrinho abre como No carrinho", async () => {
+    api({ noCarrinho: true });
+    abrir(logado);
+    expect(await screen.findByRole("button", { name: "No carrinho" })).toBeDisabled();
+  });
+
+  test("na_biblioteca mostra Na sua biblioteca", async () => {
+    api({ jogo: detalhe({ na_biblioteca: true }) });
+    abrir(logado);
+    expect(await screen.findByRole("button", { name: "Na sua biblioteca" })).toBeDisabled();
+  });
+
+  test("anônimo vai para o login com volta", async () => {
+    api();
+    renderComAuth(
+      <Routes>
+        <Route path="/jogos/:slug" element={<GameDetailPage />} />
+        <Route path="/login" element={<LocalizacaoAtual />} />
+      </Routes>,
+      {},
+      "/jogos/farol-de-cobre",
+    );
+    await userEvent.click(await screen.findByRole("button", { name: "Comprar" }));
+    expect(await screen.findByTestId("local")).toHaveTextContent("/login?volta=%2Fjogos%2Ffarol-de-cobre");
   });
 
   test("galeria troca a imagem por miniatura e setas", async () => {

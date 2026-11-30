@@ -2,6 +2,7 @@ import { Route, Routes } from "react-router-dom";
 import { AuthProvider } from "./auth/AuthProvider";
 import { RequireAuth } from "./auth/RequireAuth";
 import { AppLayout } from "./layout/AppLayout";
+import { CartPage } from "./pages/CartPage";
 import { ConfirmPage } from "./pages/ConfirmPage";
 import { DocsPage } from "./pages/DocsPage";
 import { ForgotPasswordPage } from "./pages/ForgotPasswordPage";
@@ -33,6 +34,14 @@ export function App() {
           <Route path="redefinir-senha" element={<ResetPasswordPage />} />
           <Route path="inbox" element={<InboxPage />} />
           <Route path="inbox/:id" element={<InboxMessagePage />} />
+          <Route
+            path="carrinho"
+            element={
+              <RequireAuth>
+                <CartPage />
+              </RequireAuth>
+            }
+          />
           <Route
             path="minha-sessao"
             element={

@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link, NavLink, useLocation } from "react-router-dom";
 import { useAuth } from "@/auth/AuthProvider";
+import { CartBadge } from "@/commerce/CartBadge";
 import { Button } from "@/components/ui/button";
 import { MOBILE_QUERY, useMediaQuery } from "@/hooks/useMediaQuery";
 import { t } from "@/i18n/pt-BR";
@@ -65,6 +66,21 @@ function UserArea({ vertical }: { vertical: boolean }) {
       >
         {t.auth.minhaSessao}
       </Link>
+      <Link
+        to="/pedidos"
+        data-testid="header-pedidos"
+        className="block rounded-md px-3 py-2 text-slate-300 hover:bg-slate-800 hover:text-white"
+      >
+        {t.nav.pedidos}
+      </Link>
+      <Link
+        to="/biblioteca"
+        data-testid="header-biblioteca"
+        className="block rounded-md px-3 py-2 text-slate-300 hover:bg-slate-800 hover:text-white"
+      >
+        {t.nav.biblioteca}
+      </Link>
+      <CartBadge />
       <Button type="button" variant="ghost" data-testid="header-sair" onClick={() => void logout()}>
         {t.auth.sair}
       </Button>

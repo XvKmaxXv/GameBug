@@ -1,0 +1,160 @@
+import type { Cart } from "@gamebug/shared";
+import { cleanup, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { Route, Routes } from "react-router-dom";
+import { afterEach, describe, expect, test, vi } from "vitest";
+import { ligarVariacoes, logado, renderComAuth } from "@/catalog/test-utils";
+import { cart } from "@/commerce/test-cart";
+import { APPLY_QUIET } from "@/presentation/ids";
+import { mockApi, problem, sentBody } from "@/test/api";
+import { CartPage } from "./CartPage";
+
+const A = { id: 1, slug: "estrela", preco: 100 };
+const B = { id: 2, slug: "farol", preco: 80, promo: 60 };
+
+function abrir() {
+  return renderComAuth(
+    <Routes>
+      <Route path="/carrinho" element={<CartPage />} />
+    </Routes>,
+    logado,
+    "/carrinho",
+  );
+}
+
+/** Valor em reais como o toLocaleString o escreve (com espaço não separável). */
+const brl = (v: string) => new RegExp(v.replace("$", "\\$").replace(/ /g, "\\s"));
+const esperar = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+  localStorage.clear();
+});
+
+/** Carrinho com um item, em que o POST do cupom só responde depois de `soltar()`. */
+function cupomLento() {
+  let soltar = () => {};
+  const segura = new Promise<void>((r) => (soltar = r));
+  const fetchMock = mockApi({
+    "GET /cart": { status: 200, body: cart([A]) },
+    "POST /cart/coupon": { status: 200, body: cart([A]) },
+  });
+  const base = fetchMock.getMockImplementation()!;
+  fetchMock.mockImplementation(async (url, init) => {
+    if (url === "/api/cart/coupon") await segura;
+    return base(url, init);
+  });
+  return () => soltar();
+}
+
+describe("CartPage", () => {
+  test("itens com promoção riscada e totais", async () => {
+    mockApi({ "GET /cart": { status: 200, body: cart([A, B]) } });
+    abrir();
+    const item = await screen.findByTestId("carrinho-item-farol");
+    expect(item.querySelector("s")).toHaveTextContent(brl("R$ 80,00"));
+    expect(within(item).getByText(brl("R$ 60,00"))).toBeInTheDocument();
+    expect(within(screen.getByTestId("carrinho-item-estrela")).queryByText(/80/)).toBeNull();
+    expect(screen.getByTestId("carrinho-subtotal")).toHaveTextContent(brl("R$ 160,00"));
+    expect(screen.getByTestId("carrinho-total")).toHaveTextContent(brl("R$ 160,00"));
+    expect(screen.queryByTestId("carrinho-desconto")).toBeNull();
+    expect(screen.getByTestId("carrinho-finalizar")).toHaveAttribute("href", "/checkout");
+  });
+
+  test("remover atualiza o total", async () => {
+    mockApi({
+      "GET /cart": { status: 200, body: cart([A, B]) },
+      "DELETE /cart/items/1": { status: 200, body: cart([B]) },
+    });
+    abrir();
+    await userEvent.click(await screen.findByTestId("carrinho-remover-estrela"));
+    await waitFor(() => expect(screen.queryByTestId("carrinho-item-estrela")).toBeNull());
+    expect(screen.getByTestId("carrinho-total")).toHaveTextContent(brl("R$ 60,00"));
+  });
+
+  test("cupom aplicado, erro em alert e Remover", async () => {
+    const com: Cart = cart([A], {
+      cupom: { codigo: "BEMVINDO10", desconto: 10 },
+      desconto_cupom: 10,
+      total: 90,
+    });
+    const fetchMock = mockApi({
+      "GET /cart": { status: 200, body: cart([A]) },
+      "POST /cart/coupon": (init) =>
+        (JSON.parse(init.body as string) as { codigo: string }).codigo === "ruim"
+          ? problem(422, "Cupom inválido.")
+          : { status: 200, body: com },
+      "DELETE /cart/coupon": { status: 200, body: cart([A]) },
+    });
+    abrir();
+    const campo = await screen.findByTestId("carrinho-cupom");
+    await userEvent.type(campo, "ruim");
+    await userEvent.click(screen.getByTestId("carrinho-cupom-aplicar"));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Cupom inválido.");
+    await userEvent.clear(campo);
+    await userEvent.type(campo, "bemvindo10");
+    await userEvent.click(screen.getByTestId("carrinho-cupom-aplicar"));
+    expect(await screen.findByTestId("carrinho-desconto")).toHaveTextContent(brl("R$ 10,00"));
+    expect(screen.getByTestId("carrinho-total")).toHaveTextContent(brl("R$ 90,00"));
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(sentBody(fetchMock, 2)).toEqual({ codigo: "bemvindo10" });
+    await userEvent.click(screen.getByTestId("carrinho-cupom-remover"));
+    await waitFor(() => expect(screen.queryByTestId("carrinho-desconto")).toBeNull());
+    expect(screen.getByTestId("carrinho-total")).toHaveTextContent(brl("R$ 100,00"));
+  });
+
+  test("Aplicando... e botão desativado; com a variação, nada disso", async () => {
+    const soltar = cupomLento();
+    abrir();
+    await userEvent.type(await screen.findByTestId("carrinho-cupom"), "x");
+    await userEvent.click(screen.getByTestId("carrinho-cupom-aplicar"));
+    expect(await screen.findByRole("button", { name: "Aplicando..." })).toBeDisabled();
+    soltar();
+    await screen.findByRole("button", { name: "Aplicar" });
+    cleanup();
+
+    ligarVariacoes(APPLY_QUIET);
+    const soltar2 = cupomLento();
+    abrir();
+    await userEvent.type(await screen.findByTestId("carrinho-cupom"), "x");
+    await esperar(50); // as flags são lidas de forma assíncrona
+    await userEvent.click(screen.getByTestId("carrinho-cupom-aplicar"));
+    const aplicar = screen.getByTestId("carrinho-cupom-aplicar");
+    expect(aplicar).toHaveTextContent("Aplicar");
+    expect(aplicar).toBeEnabled();
+    soltar2();
+  });
+
+  test("aviso_cupom aparece", async () => {
+    mockApi({
+      "GET /cart": {
+        status: 200,
+        body: cart([A], { aviso_cupom: "O cupom MENOS20 saiu: a base ficou abaixo de R$ 100,00." }),
+      },
+    });
+    abrir();
+    expect(await screen.findByTestId("carrinho-aviso")).toHaveTextContent("O cupom MENOS20 saiu");
+  });
+
+  test("aviso da resposta de remover fica na tela, sem nova leitura", async () => {
+    const fetchMock = mockApi({
+      "GET /cart": { status: 200, body: cart([A, B]) },
+      "DELETE /cart/items/2": { status: 200, body: cart([A], { aviso_cupom: "Cupom removido." }) },
+    });
+    abrir();
+    await userEvent.click(await screen.findByTestId("carrinho-remover-farol"));
+    expect(await screen.findByTestId("carrinho-aviso")).toHaveTextContent("Cupom removido.");
+    await esperar(50);
+    expect(fetchMock.mock.calls.filter(([u]) => u === "/api/cart")).toHaveLength(1);
+  });
+
+  test("vazio mostra o link para jogos", async () => {
+    mockApi({ "GET /cart": { status: 200, body: cart([]) } });
+    abrir();
+    const vazio = await screen.findByTestId("carrinho-vazio");
+    expect(vazio).toHaveTextContent("Seu carrinho está vazio");
+    expect(within(vazio).getByRole("link", { name: "Ver os jogos" })).toHaveAttribute("href", "/jogos");
+    expect(screen.queryByTestId("carrinho-finalizar")).toBeNull();
+  });
+});
