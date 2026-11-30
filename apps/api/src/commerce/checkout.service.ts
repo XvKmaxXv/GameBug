@@ -1,6 +1,6 @@
 // ⚠️ Os ramos CHK_VALIDADE_PASSADA e CHK_PAGAMENTO_DUPLICADO são bugs PROPOSITAIS (gabarito do treino de QA): não remova.
 import { randomUUID } from "node:crypto";
-import { HttpStatus, Inject, Injectable } from "@nestjs/common";
+import { HttpStatus, Inject, Injectable, Logger } from "@nestjs/common";
 import {
   type Cart,
   type CheckoutRequest,
@@ -11,7 +11,7 @@ import {
 } from "@gamebug/shared";
 import type { Prisma, TestSession } from "@prisma/client";
 import { isActive } from "../bugs/active";
-import { CatalogService } from "../catalog/catalog.service";
+import { CatalogService, type Vigente } from "../catalog/catalog.service";
 import { now } from "../clock/clock";
 import { ProblemException } from "../common/problem-details.filter";
 import { REAL_NOW, type RealNow } from "../common/real-now";
@@ -125,6 +125,8 @@ type Resultado =
 /** Finalização da compra: pagamento simulado (cartões mágicos e Pix), pedido, biblioteca e e-mails. */
 @Injectable()
 export class CheckoutService {
+  private readonly logger = new Logger(CheckoutService.name);
+
   constructor(
     private readonly prisma: PrismaService,
     @Inject(ENV) private readonly env: Env,
@@ -148,7 +150,9 @@ export class CheckoutService {
     origin: string,
   ): Promise<{ order: Order; criado: boolean }> {
     await this.state.ensureInitialized(session);
-    const r = await this.prisma.$transaction((tx) => this.inTransaction(tx, session, key, body));
+    // Os preços vêm antes da transação: dentro dela, tudo passa pelo `tx` (uma conexão só do pool).
+    const vigentes = await this.catalog.vigentes(session);
+    const r = await this.prisma.$transaction((tx) => this.inTransaction(tx, session, key, body, vigentes));
 
     if (r.tipo === "preco") {
       throw new ProblemException(HttpStatus.CONFLICT, PRECO_MUDOU, undefined, { carrinho: r.carrinho });
@@ -156,12 +160,21 @@ export class CheckoutService {
     if (r.tipo === "recusado") throw new ProblemException(HttpStatus.PAYMENT_REQUIRED, r.motivo);
 
     const order = toOrder(r.order, session);
-    if (r.criado) {
-      const ctx = { origin, sentAt: now(session) };
+    if (r.criado) await this.sendEmail(order, { origin, sentAt: now(session) });
+    return { order, criado: r.criado };
+  }
+
+  /** O pedido já está gravado: uma falha da caixa de e-mail vai para o log, sem derrubar a resposta. */
+  private async sendEmail(order: Order, ctx: { origin: string; sentAt: Date }): Promise<void> {
+    try {
       if (order.status === "pago") await this.inbox.send(orderConfirmedEmail(order, ctx));
       else if (order.status === "aguardando_pagamento") await this.inbox.send(pixPendingEmail(order, ctx));
+    } catch (e) {
+      this.logger.error(
+        `E-mail do pedido ${order.numero} (${order.id}) não enviado: ${e instanceof Error ? e.message : String(e)}`,
+        e instanceof Error ? e.stack : undefined,
+      );
     }
-    return { order, criado: r.criado };
   }
 
   private async inTransaction(
@@ -169,6 +182,7 @@ export class CheckoutService {
     session: TestSession,
     key: string,
     body: CheckoutRequest,
+    vigentes: ReadonlyMap<number, Vigente>,
   ): Promise<Resultado> {
     const sessionId = session.id;
     // Lido do banco, com a sessão travada: o `session` da requisição pode estar desatualizado.
@@ -211,10 +225,10 @@ export class CheckoutService {
     // do último pedido pago (mesmos itens e cupom).
     const duplicata = retido && duplicaBug && cartao !== null && recusa === null;
     const snap: CartSnapshot | null = duplicata
-      ? await this.retainedSnapshot(tx, session)
+      ? await this.retainedSnapshot(tx, session, vigentes)
       : retido
         ? null
-        : await this.cart.snapshot(session, tx);
+        : await this.cart.snapshot(session, tx, vigentes);
     if (!snap || snap.itens.length === 0) throw new ProblemException(HttpStatus.CONFLICT, CARRINHO_VAZIO);
 
     // 4. O total que a tela mostrou. O 409 sai depois do commit: o cupom que deixou de valer sai de vez.
@@ -323,14 +337,17 @@ export class CheckoutService {
    * O "carrinho retido" do CHK_PAGAMENTO_DUPLICADO: os itens e o cupom do último pedido pago por cartão,
    * com o preço vigente. O cupom não é conferido de novo (o `UMAVEZ` dá desconto nos dois pedidos).
    */
-  private async retainedSnapshot(tx: Db, session: TestSession): Promise<CartSnapshot | null> {
+  private async retainedSnapshot(
+    tx: Db,
+    session: TestSession,
+    vigentes: ReadonlyMap<number, Vigente>,
+  ): Promise<CartSnapshot | null> {
     const ultimo = await tx.order.findFirst({
       where: { sessionId: session.id, status: "pago", pagamentoTipo: "cartao" },
       orderBy: { numero: "desc" },
       include: { items: { orderBy: { id: "asc" } } },
     });
     if (!ultimo) return null;
-    const vigentes = await this.catalog.vigentes(session);
     const itens = ultimo.items.flatMap((i) => {
       const v = vigentes.get(i.gameId);
       return v ? [{ jogoId: i.gameId, ...v }] : [];

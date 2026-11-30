@@ -3,9 +3,10 @@ import type { INestApplication } from "@nestjs/common";
 import { type Order, orderSchema } from "@gamebug/shared";
 import request from "supertest";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { InboxService } from "../../src/inbox/inbox.service";
 import { PrismaService } from "../../src/prisma/prisma.service";
 import { createTestApp } from "../helpers/create-test-app";
-import { truncateAll } from "../helpers/db";
+import { testDatabaseUrl, truncateAll } from "../helpers/db";
 import { login } from "../helpers/login";
 
 const VALE = 3; // vale-dos-ecos, R$ 79,90, sem promoção
@@ -370,5 +371,83 @@ describe("checkout (qa_user)", () => {
       expect(Object.keys(row).some((k) => /cvv|numero_cartao|card_number/i.test(k))).toBe(false);
       expect(Object.values(row)).not.toContain("987");
     }
+  });
+});
+
+describe("checkout com o pool de conexões pequeno", () => {
+  let app: INestApplication;
+  let server: ReturnType<INestApplication["getHttpServer"]>;
+
+  beforeAll(async () => {
+    // Pool de 4 conexões: a transação do checkout não pode pedir uma 2ª conexão (esperaria para sempre).
+    app = await createTestApp({ env: { DATABASE_URL: `${testDatabaseUrl()}?connection_limit=4` } });
+    server = app.getHttpServer();
+  });
+  afterAll(async () => app.close());
+  beforeEach(async () => truncateAll(app.get(PrismaService)));
+
+  it("20 checkouts simultâneos de sessões diferentes do qa_user → todos 201", async () => {
+    const sessoes = [];
+    for (let i = 0; i < 20; i++) {
+      const { accessToken } = await login(server, "qa_user");
+      const auth = (r: request.Test) => r.set("Authorization", `Bearer ${accessToken}`);
+      expect((await auth(request(server).post("/api/cart/items")).send({ jogo_id: VALE })).status).toBe(201);
+      sessoes.push(auth);
+    }
+    const rs = await Promise.all(
+      sessoes.map((auth, i) =>
+        auth(request(server).post("/api/checkout"))
+          .set("Idempotency-Key", `k-${i}`)
+          .send({
+            comprador: { nome: "Ana Teste", cpf: CPF, email: `qa+pool-${i}@exemplo.test` },
+            pagamento:
+              i % 2 === 0
+                ? {
+                    tipo: "cartao",
+                    numero: "4111 1111 1111 1111",
+                    nome: "ANA TESTE",
+                    validade: "12/30",
+                    cvv: "123",
+                    parcelas: 1,
+                  }
+                : { tipo: "pix" },
+            total_esperado: 79.9,
+          }),
+      ),
+    );
+    expect(rs.map((r) => r.status)).toEqual(Array(20).fill(201));
+  }, 60_000);
+});
+
+describe("checkout com a caixa de e-mail fora do ar", () => {
+  let app: INestApplication;
+  let server: ReturnType<INestApplication["getHttpServer"]>;
+
+  beforeAll(async () => {
+    app = await createTestApp({
+      configure: (b) =>
+        b
+          .overrideProvider(InboxService)
+          .useValue({ send: () => Promise.reject(new Error("caixa fora do ar")) }),
+    });
+    server = app.getHttpServer();
+  });
+  afterAll(async () => app.close());
+  beforeEach(async () => truncateAll(app.get(PrismaService)));
+
+  it("o pedido já gravado responde 201 mesmo se o e-mail falhar", async () => {
+    const { accessToken, sessionId } = await login(server, "qa_user");
+    const auth = (r: request.Test) => r.set("Authorization", `Bearer ${accessToken}`);
+    await auth(request(server).post("/api/cart/items")).send({ jogo_id: VALE });
+    const r = await auth(request(server).post("/api/checkout"))
+      .set("Idempotency-Key", "k")
+      .send({
+        comprador: { nome: "Ana Teste", cpf: CPF, email: "qa+falha@exemplo.test" },
+        pagamento: { tipo: "pix" },
+        total_esperado: 79.9,
+      });
+    expect(r.status, r.text).toBe(201);
+    expect(r.body.status).toBe("aguardando_pagamento");
+    expect(await app.get(PrismaService).order.count({ where: { sessionId } })).toBe(3);
   });
 });

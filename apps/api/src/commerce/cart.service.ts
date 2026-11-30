@@ -83,6 +83,8 @@ export class CartService {
     await this.prisma.$transaction(async (tx) => {
       // Trava a sessão: adições simultâneas não passam do limite.
       await tx.$queryRaw`SELECT id FROM test_sessions WHERE id = ${session.id}::uuid FOR UPDATE`;
+      // O carrinho retido vencido sai antes: o jogo novo não pode ser apagado junto, nem os retidos contar.
+      await this.releaseExpiredHold(session, tx);
       if (await tx.cartItem.findUnique({ where: { sessionId_gameId: { ...where, gameId: jogoId } } })) {
         throw new ProblemException(HttpStatus.CONFLICT, JA_NO_CARRINHO);
       }
@@ -156,11 +158,16 @@ export class CartService {
   /**
    * Carrinho calculado agora: itens com o preço vigente e o cupom reavaliado. Se o cupom deixou de valer,
    * sai do carrinho, e `aviso` traz o motivo (só para quem o tirou, se houver leituras simultâneas).
-   * O estado inicial da compra já precisa existir. `db` é a transação de quem já travou a sessão.
+   * O estado inicial da compra já precisa existir. `db` é a transação de quem já travou a sessão; nesse
+   * caso, passe também os `vigentes` lidos antes dela (a transação não pode pedir outra conexão do pool).
    */
-  async snapshot(session: TestSession, db: Db = this.prisma): Promise<CartSnapshot> {
+  async snapshot(
+    session: TestSession,
+    db: Db = this.prisma,
+    vigentes?: ReadonlyMap<number, Vigente>,
+  ): Promise<CartSnapshot> {
     // Primeiro os itens (que liberam o carrinho retido vencido), depois o cupom.
-    const itens = await this.lines(session, db);
+    const itens = await this.lines(session, db, vigentes);
     // Lido do banco: o `session` da requisição pode estar desatualizado.
     const { cartCoupon } = await db.testSession.findUniqueOrThrow({
       where: { id: session.id },
@@ -182,17 +189,24 @@ export class CartService {
     return { itens, cupom: null, totais: priceCart(itens, null, opts), aviso: count > 0 ? recusa : null };
   }
 
-  /** Itens do carrinho com o preço vigente, sem reavaliar o cupom (libera antes o carrinho retido vencido). */
-  async lines(session: TestSession, db: Db = this.prisma): Promise<CartLine[]> {
+  /**
+   * Itens do carrinho com o preço vigente, sem reavaliar o cupom (libera antes o carrinho retido vencido).
+   * Dentro de uma transação, passe os `vigentes` lidos antes dela.
+   */
+  async lines(
+    session: TestSession,
+    db: Db = this.prisma,
+    vigentes?: ReadonlyMap<number, Vigente>,
+  ): Promise<CartLine[]> {
     await this.releaseExpiredHold(session, db);
-    const [rows, vigentes] = await Promise.all([
+    const [rows, precos] = await Promise.all([
       db.cartItem.findMany({
         where: { sessionId: session.id },
         orderBy: [{ addedAt: "asc" }, { gameId: "asc" }],
       }),
-      this.catalog.vigentes(session),
+      vigentes ?? this.catalog.vigentes(session),
     ]);
-    return rows.map((r) => ({ jogoId: r.gameId, ...vigentes.get(r.gameId)! }));
+    return rows.map((r) => ({ jogoId: r.gameId, ...precos.get(r.gameId)! }));
   }
 
   /**
@@ -200,11 +214,22 @@ export class CartService {
    * o carrinho que o pagamento deixou de limpar esvazia (itens e cupom) e o campo volta a null.
    */
   private async releaseExpiredHold(session: TestSession, db: Db): Promise<void> {
-    const { count } = await db.testSession.updateMany({
-      where: { id: session.id, cartHoldUntil: { lte: this.realNow() } },
-      data: { cartHoldUntil: null, cartCoupon: null },
+    // Na maioria das leituras só lê: escreve apenas se houver retido vencido.
+    const { cartHoldUntil } = await db.testSession.findUniqueOrThrow({
+      where: { id: session.id },
+      select: { cartHoldUntil: true },
     });
-    if (count > 0) await db.cartItem.deleteMany({ where: { sessionId: session.id } });
+    if (!cartHoldUntil || cartHoldUntil > this.realNow()) return;
+    const liberar = async (tx: Db) => {
+      const { count } = await tx.testSession.updateMany({
+        where: { id: session.id, cartHoldUntil: { lte: this.realNow() } },
+        data: { cartHoldUntil: null, cartCoupon: null },
+      });
+      if (count > 0) await tx.cartItem.deleteMany({ where: { sessionId: session.id } });
+    };
+    // Atômico: na transação de quem chamou, ou numa transação curta própria.
+    if (db === this.prisma) await this.prisma.$transaction(liberar);
+    else await liberar(db);
   }
 
   /** Cupom de uso único já consumido por um pedido pago da sessão. */

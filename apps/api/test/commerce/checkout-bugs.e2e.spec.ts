@@ -229,6 +229,30 @@ function suite(nome: string, env: Record<string, string>, ligado: boolean) {
       expect((await bug.cart()).body.quantidade).toBe(ligado ? 1 : 0);
     });
 
+    it(`CHK_PAGAMENTO_DUPLICADO ${ligado ? "ligado" : "desligado"}: adicionar depois da janela libera o retido`, async () => {
+      const { bug } = await usuarios();
+      await bug.add(VALE);
+      await bug.pagar();
+      await bug.add(ESTRELA);
+      expect((await bug.pagar()).status).toBe(criado);
+      relogio.t += 3001;
+      // Sem GET antes: a adição já acha o carrinho retido vencido liberado.
+      const a = await bug.add(NOITE);
+      expect(a.status, a.text).toBe(201);
+      expect((a.body as Cart).itens.map((i) => i.jogo_id)).toEqual([NOITE]);
+      const s = await prisma.testSession.findUniqueOrThrow({ where: { id: bug.sessionId } });
+      expect(s.cartHoldUntil).toBeNull();
+      // O jogo retido já está na biblioteca (não "no carrinho"). Com o CHK_ACEITA_JOGO_COMPRADO, entra.
+      const b = await bug.add(ESTRELA);
+      if (ligado) {
+        expect(b.status).toBe(201);
+        expect((b.body as Cart).itens.map((i) => i.jogo_id)).toEqual([NOITE, ESTRELA]);
+      } else {
+        expect(b.status).toBe(409);
+        expect(b.body.detail).toBe("Você já tem este jogo.");
+      }
+    });
+
     it(`CHK_PAGAMENTO_DUPLICADO ${ligado ? "ligado" : "desligado"}: Pix e recusado não duplicam`, async () => {
       const { bug } = await usuarios();
       await bug.add(VALE);
