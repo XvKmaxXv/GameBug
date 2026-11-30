@@ -131,7 +131,8 @@ export class CartService {
     if (await this.jaUsado(session, chave, cupom)) {
       throw new ProblemException(HttpStatus.CONFLICT, CUPOM_JA_USADO);
     }
-    const { itens } = await this.snapshot(session);
+    // Só os itens: reavaliar aqui poderia tirar o cupom anterior sem aviso, mesmo com o novo recusado.
+    const itens = await this.lines(session);
     const { recusa } = priceCart(itens, cupom, this.opts(session));
     if (recusa) {
       const status = recusa === CARRINHO_VAZIO ? HttpStatus.CONFLICT : HttpStatus.UNPROCESSABLE_ENTITY;
@@ -153,16 +154,11 @@ export class CartService {
    * O estado inicial da compra já precisa existir.
    */
   async snapshot(session: TestSession): Promise<CartSnapshot> {
-    const [{ cartCoupon }, rows, vigentes] = await Promise.all([
+    const [{ cartCoupon }, itens] = await Promise.all([
       // Lido do banco: o `session` da requisição pode estar desatualizado.
       this.prisma.testSession.findUniqueOrThrow({ where: { id: session.id }, select: { cartCoupon: true } }),
-      this.prisma.cartItem.findMany({
-        where: { sessionId: session.id },
-        orderBy: [{ addedAt: "asc" }, { gameId: "asc" }],
-      }),
-      this.catalog.vigentes(session),
+      this.lines(session),
     ]);
-    const itens = rows.map((r) => ({ jogoId: r.gameId, ...vigentes.get(r.gameId)! }));
     const opts = this.opts(session);
     if (!cartCoupon) return { itens, cupom: null, totais: priceCart(itens, null, opts), aviso: null };
 
@@ -177,6 +173,18 @@ export class CartService {
       data: { cartCoupon: null },
     });
     return { itens, cupom: null, totais: priceCart(itens, null, opts), aviso: count > 0 ? recusa : null };
+  }
+
+  /** Itens do carrinho com o preço vigente, sem tocar no cupom. */
+  private async lines(session: TestSession): Promise<CartLine[]> {
+    const [rows, vigentes] = await Promise.all([
+      this.prisma.cartItem.findMany({
+        where: { sessionId: session.id },
+        orderBy: [{ addedAt: "asc" }, { gameId: "asc" }],
+      }),
+      this.catalog.vigentes(session),
+    ]);
+    return rows.map((r) => ({ jogoId: r.gameId, ...vigentes.get(r.gameId)! }));
   }
 
   /** Cupom de uso único já consumido por um pedido pago da sessão. */

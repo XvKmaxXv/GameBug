@@ -166,6 +166,16 @@ export class CatalogService {
     };
   }
 
+  /** Só o id do jogo (pelo id numérico ou slug), sem valores da sessão; 404 se não existe. */
+  async resolveId(idOrSlug: string): Promise<number> {
+    const games = await this.games();
+    const row = /^\d+$/.test(idOrSlug)
+      ? games.find((g) => g.id === Number(idOrSlug))
+      : games.find((g) => g.slug === idOrSlug);
+    if (!row) throw new ProblemException(HttpStatus.NOT_FOUND, JOGO_NAO_ENCONTRADO);
+    return row.id;
+  }
+
   async detail(idOrSlug: string, session: TestSession | undefined): Promise<GameDetail> {
     const vistos = await this.ver(session);
     const v = /^\d+$/.test(idOrSlug)

@@ -37,7 +37,9 @@ Esta página define o carrinho, os cupons, o checkout (cartão e Pix), os pedido
 - O desconto percentual é calculado **uma vez sobre a base**, arredondado para o centavo mais próximo (meio centavo arredonda para cima). O desconto nunca passa da base.
 - O código é aceito **sem diferenciar maiúsculas de minúsculas e ignorando espaços nas pontas**: `bemvindo10` vale.
 - **`UMAVEZ`** é consumido quando um pedido com ele fica **pago**. Aplicar, remover e aplicar de novo antes de pagar continua valendo. Pedido recusado ou Pix expirado **não** consome o cupom.
-- **O cupom é reavaliado a cada leitura do carrinho.** Se a regra deixar de valer (item removido, `MENOS20` abaixo de R$ 100,00, promoção que passa a valer e tira o item da base), o cupom sai do carrinho, e o carrinho mostra o motivo uma vez, no campo `aviso_cupom`.
+- **O cupom é reavaliado em toda resposta do carrinho.** Se a regra deixar de valer (item removido, `MENOS20` abaixo de R$ 100,00, promoção que passa a valer e tira o item da base), o cupom sai do carrinho, e o carrinho mostra o motivo **uma vez**, no campo `aviso_cupom`: na resposta da ação que tirou o cupom (adicionar, remover ou ler o carrinho), ou na próxima leitura, se a mudança veio de fora, como o relógio.
+- **Carrinho vazio:** aplicar um cupom com o carrinho vazio → **409** "Seu carrinho está vazio.". Esvaziar o carrinho com um cupom aplicado tira o cupom, e `aviso_cupom` traz "Seu carrinho está vazio.".
+- Se o cupom novo for recusado, o cupom que já estava aplicado continua.
 - Na tela: o campo "Cupom" com o botão "Aplicar". Com o cupom aplicado, aparecem o código, o desconto e "Remover".
 
 ## Checkout (`/checkout`)
@@ -143,27 +145,27 @@ Sem login, todas respondem **401**. Dinheiro sai em reais, com 2 casas decimais.
 
 ### Mensagens e status de erro
 
-| Situação                              | Status                           | Mensagem                                              |
-| ------------------------------------- | -------------------------------- | ----------------------------------------------------- |
-| Jogo já no carrinho                   | 409                              | "Este jogo já está no carrinho."                      |
-| Jogo já na biblioteca                 | 409                              | "Você já tem este jogo."                              |
-| Carrinho cheio                        | 409                              | "O carrinho aceita no máximo 10 jogos."               |
-| Jogo num Pix aguardando               | 409                              | "Este jogo está num pedido aguardando pagamento."     |
-| Jogo inexistente                      | 404                              | "Jogo não encontrado."                                |
-| Item fora do carrinho                 | 404                              | "Este jogo não está no carrinho."                     |
-| Cupom inexistente                     | 422                              | "Cupom inválido."                                     |
-| Cupom expirado                        | 422                              | "Este cupom expirou."                                 |
-| Só itens em promoção                  | 422                              | "Este cupom não vale para jogos em promoção."         |
-| `MENOS20` abaixo do mínimo            | 422                              | "Este cupom vale para compras a partir de R$ 100,00." |
-| `UMAVEZ` já usado                     | 409                              | "Você já usou este cupom."                            |
-| Carrinho vazio no checkout            | 409                              | "Seu carrinho está vazio."                            |
-| Total mudou                           | 409                              | "Os preços mudaram. Confira o novo total."            |
-| Cartão recusado                       | 402                              | "Pagamento recusado pelo emissor."                    |
-| Saldo insuficiente                    | 402                              | "Saldo insuficiente."                                 |
-| Pix expirado                          | 409                              | "Este Pix expirou."                                   |
-| Confirmar Pix de pedido por cartão    | 409                              | "Este pedido não é Pix."                              |
-| Validade vencida                      | 422 (campo `pagamento.validade`) | "Cartão vencido."                                     |
-| Pedido inexistente ou de outra sessão | 404                              | "Pedido não encontrado."                              |
+| Situação                                       | Status                           | Mensagem                                              |
+| ---------------------------------------------- | -------------------------------- | ----------------------------------------------------- |
+| Jogo já no carrinho                            | 409                              | "Este jogo já está no carrinho."                      |
+| Jogo já na biblioteca                          | 409                              | "Você já tem este jogo."                              |
+| Carrinho cheio                                 | 409                              | "O carrinho aceita no máximo 10 jogos."               |
+| Jogo num Pix aguardando                        | 409                              | "Este jogo está num pedido aguardando pagamento."     |
+| Jogo inexistente                               | 404                              | "Jogo não encontrado."                                |
+| Item fora do carrinho                          | 404                              | "Este jogo não está no carrinho."                     |
+| Cupom inexistente                              | 422                              | "Cupom inválido."                                     |
+| Cupom expirado                                 | 422                              | "Este cupom expirou."                                 |
+| Só itens em promoção                           | 422                              | "Este cupom não vale para jogos em promoção."         |
+| `MENOS20` abaixo do mínimo                     | 422                              | "Este cupom vale para compras a partir de R$ 100,00." |
+| `UMAVEZ` já usado                              | 409                              | "Você já usou este cupom."                            |
+| Carrinho vazio no checkout ou ao aplicar cupom | 409                              | "Seu carrinho está vazio."                            |
+| Total mudou                                    | 409                              | "Os preços mudaram. Confira o novo total."            |
+| Cartão recusado                                | 402                              | "Pagamento recusado pelo emissor."                    |
+| Saldo insuficiente                             | 402                              | "Saldo insuficiente."                                 |
+| Pix expirado                                   | 409                              | "Este Pix expirou."                                   |
+| Confirmar Pix de pedido por cartão             | 409                              | "Este pedido não é Pix."                              |
+| Validade vencida                               | 422 (campo `pagamento.validade`) | "Cartão vencido."                                     |
+| Pedido inexistente ou de outra sessão          | 404                              | "Pedido não encontrado."                              |
 
 Dados inválidos do formulário (nome, CPF, e-mail, número, nome no cartão, validade, CVV, parcelas) → **422**, com o campo errado.
 
@@ -177,7 +179,8 @@ Dados inválidos do formulário (nome, CPF, e-mail, número, nome no cartão, va
 - **Dado** o carrinho com um jogo de R$ 100,00 sem promoção, **quando** aplico `bemvindo10`, **então** o desconto é R$ 10,00 e o total é R$ 90,00.
 - **Dado** um carrinho com um jogo de R$ 100,00 sem promoção e um jogo em promoção, **quando** aplico `BEMVINDO10`, **então** o desconto é calculado só sobre os R$ 100,00.
 - **Dado** um carrinho só com jogos em promoção, **quando** aplico um cupom válido, **então** recebo 422 "Este cupom não vale para jogos em promoção.".
-- **Dado** `MENOS20` aplicado e uma remoção que deixa a base abaixo de R$ 100,00, **quando** leio o carrinho, **então** o cupom sai e `aviso_cupom` traz o motivo uma vez.
+- **Dado** `MENOS20` aplicado, **quando** uma remoção deixa a base abaixo de R$ 100,00, **então** o cupom sai e `aviso_cupom` traz o motivo uma vez: na resposta da ação que tirou o cupom, ou na próxima leitura se a mudança veio de fora, como o relógio.
+- **Dado** um cupom aplicado, **quando** aplico um código recusado, **então** recebo o erro e o cupom anterior continua.
 - **Dado** um pedido pago com `UMAVEZ`, **quando** aplico `UMAVEZ` de novo, **então** recebo 409 "Você já usou este cupom.".
 - **Dado** um pedido recusado com `UMAVEZ`, **quando** aplico `UMAVEZ` de novo, **então** o cupom é aceito.
 - **Dado** o total R$ 100,00 em 3x, **quando** vejo as parcelas, **então** são R$ 33,34, R$ 33,33 e R$ 33,33.

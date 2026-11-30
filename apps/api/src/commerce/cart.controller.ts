@@ -96,8 +96,9 @@ const unauthorized = ApiUnauthorizedResponse({
 });
 
 const REGRAS_DO_CUPOM =
-  "O cupom é reavaliado a cada leitura: se deixou de valer (item removido, `MENOS20` abaixo de R$ 100,00, " +
-  "promoção que mudou a base), sai do carrinho e `aviso_cupom` traz o motivo, só nessa resposta.";
+  "O cupom é reavaliado em toda resposta do carrinho: se deixou de valer (item removido, `MENOS20` abaixo de " +
+  "R$ 100,00, promoção que mudou a base, carrinho esvaziado), sai do carrinho e `aviso_cupom` traz o motivo uma " +
+  "vez: na resposta da ação que tirou o cupom, ou na próxima leitura se a mudança veio de fora, como o relógio.";
 
 @ApiTags("Carrinho e Checkout")
 @ApiBearerAuth("bearer")

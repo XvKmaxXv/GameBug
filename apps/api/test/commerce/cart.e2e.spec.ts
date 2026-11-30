@@ -265,6 +265,53 @@ describe("carrinho (qa_user)", () => {
     expect((await det("torres-de-cristal")).body.na_biblioteca).toBe(false);
   });
 
+  it("cupom novo recusado não tira o anterior", async () => {
+    await add(VALE);
+    expect((await coupon("BEMVINDO10")).status).toBe(200);
+    conflito(await coupon("MENOS20"), 422, "Este cupom vale para compras a partir de R$ 100,00.");
+    conflito(await coupon("XPTO"), 422, "Cupom inválido.");
+    const pago = await prisma.order.findFirstOrThrow({ where: { sessionId } });
+    await prisma.couponUse.create({ data: { sessionId, codigo: "UMAVEZ", orderId: pago.id } });
+    conflito(await coupon("UMAVEZ"), 409, "Você já usou este cupom.");
+    expect((await cart()).body).toMatchObject({
+      cupom: { codigo: "BEMVINDO10", desconto: 7.99 },
+      aviso_cupom: null,
+    });
+  });
+
+  it("cupom novo recusado não descarta o aviso do anterior que deixou de valer", async () => {
+    await add(CAVALEIROS);
+    await add(VALE);
+    await coupon("BEMVINDO10");
+    await remove(VALE); // tira o cupom, com aviso nessa resposta
+    await add(VALE);
+    await coupon("BEMVINDO10");
+    // O cupom anterior passa a não valer por fora (base some); o novo é recusado: o anterior não some calado.
+    await prisma.cartItem.deleteMany({ where: { sessionId, gameId: VALE } });
+    conflito(await coupon("MENOS20"), 422, "Este cupom não vale para jogos em promoção.");
+    expect((await cart()).body).toMatchObject({
+      cupom: null,
+      aviso_cupom: "Este cupom não vale para jogos em promoção.",
+    });
+  });
+
+  it("concorrência: 3 adições com 9 itens → uma 201 e duas 409", async () => {
+    for (const id of [1, 2, 3, 4, 5, 6, 7, 8, 9]) expect((await add(id)).status).toBe(201);
+    const rs = await Promise.all([10, 11, 12].map((id) => add(id)));
+    expect(rs.map((r) => r.status).sort()).toEqual([201, 409, 409]);
+    for (const r of rs.filter((x) => x.status === 409)) {
+      expect(r.body.detail).toBe("O carrinho aceita no máximo 10 jogos.");
+    }
+    expect(await prisma.cartItem.count({ where: { sessionId } })).toBe(10);
+  });
+
+  it("concorrência: o mesmo jogo 2 vezes ao mesmo tempo → uma 201 e uma 409", async () => {
+    const rs = await Promise.all([add(VALE), add(VALE)]);
+    expect(rs.map((r) => r.status).sort()).toEqual([201, 409]);
+    expect(rs.find((r) => r.status === 409)!.body.detail).toBe("Este jogo já está no carrinho.");
+    expect(await prisma.cartItem.count({ where: { sessionId } })).toBe(1);
+  });
+
   it("sem login → 401 em todas as rotas", async () => {
     const rs = await Promise.all([
       request(server).get("/api/cart"),
