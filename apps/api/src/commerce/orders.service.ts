@@ -1,0 +1,106 @@
+import { HttpStatus, Inject, Injectable } from "@nestjs/common";
+import type { Order, OrderSummary } from "@gamebug/shared";
+import type { TestSession } from "@prisma/client";
+import { isActive } from "../bugs/active";
+import { now } from "../clock/clock";
+import { ProblemException } from "../common/problem-details.filter";
+import { ENV } from "../config/env.module";
+import type { Env } from "../config/env";
+import { PrismaService } from "../prisma/prisma.service";
+import { applyPaidEffects, CheckoutService, INCLUDE, toOrder } from "./checkout.service";
+import { CommerceState } from "./initial-state";
+
+export const PEDIDO_NAO_ENCONTRADO = "Pedido não encontrado.";
+export const PIX_EXPIRADO = "Este Pix expirou.";
+export const NAO_E_PIX = "Este pedido não é Pix.";
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+const naoEncontrado = () => new ProblemException(HttpStatus.NOT_FOUND, PEDIDO_NAO_ENCONTRADO);
+
+/** Histórico de pedidos da sessão e confirmação do Pix. */
+@Injectable()
+export class OrdersService {
+  constructor(
+    private readonly prisma: PrismaService,
+    @Inject(ENV) private readonly env: Env,
+    private readonly state: CommerceState,
+    private readonly checkout: CheckoutService,
+  ) {}
+
+  /** Do mais novo para o mais antigo (`createdAt`, depois `numero`). */
+  async list(session: TestSession): Promise<OrderSummary[]> {
+    await this.state.ensureInitialized(session);
+    const orders = await this.prisma.order.findMany({
+      where: { sessionId: session.id },
+      include: INCLUDE,
+      orderBy: [{ createdAt: "desc" }, { numero: "desc" }],
+    });
+    return orders.map((o) => {
+      const p = toOrder(o, session);
+      return {
+        id: p.id,
+        numero: p.numero,
+        criado_em: p.criado_em,
+        status: p.status,
+        quantidade: p.itens.length,
+        total: p.total,
+      };
+    });
+  }
+
+  /** 404 se o pedido não existe, é de outra sessão ou o id não é um uuid. */
+  async get(session: TestSession, id: string): Promise<Order> {
+    await this.state.ensureInitialized(session);
+    const order = UUID.test(id)
+      ? await this.prisma.order.findFirst({ where: { id, sessionId: session.id }, include: INCLUDE })
+      : null;
+    if (!order) throw naoEncontrado();
+    const res = toOrder(order, session);
+    // ⚠️ Bug proposital (CHK_PEDIDO_SEM_DESCONTO): o detalhe do pedido omite o campo `desconto_cupom`.
+    if (isActive(session, "CHK_PEDIDO_SEM_DESCONTO", this.env)) {
+      const { desconto_cupom: _omitido, ...semDesconto } = res;
+      return semDesconto as Order;
+    }
+    return res;
+  }
+
+  /**
+   * Confirma o Pix ("Simular pagamento"). A sessão fica travada (`FOR UPDATE`) na transação: confirmações
+   * simultâneas ficam em fila e só a primeira aplica os efeitos e manda o e-mail. Já pago: devolve o pedido.
+   */
+  async confirmPix(session: TestSession, id: string, origin: string): Promise<Order> {
+    await this.state.ensureInitialized(session);
+    if (!UUID.test(id)) throw naoEncontrado();
+
+    const r = await this.prisma.$transaction(async (tx) => {
+      // O relógio vem do banco, com a sessão travada: o `session` da requisição pode estar desatualizado.
+      const [row] = await tx.$queryRaw<{ clock_offset_seconds: number }[]>`
+        SELECT clock_offset_seconds FROM test_sessions WHERE id = ${session.id}::uuid FOR UPDATE`;
+      if (!row) throw new Error(`Sessão ${session.id} não encontrada.`);
+      const agora = now({ clockOffsetSeconds: row.clock_offset_seconds });
+
+      const order = await tx.order.findFirst({ where: { id, sessionId: session.id }, include: INCLUDE });
+      if (!order) throw naoEncontrado();
+      if (order.pagamentoTipo !== "pix") throw new ProblemException(HttpStatus.CONFLICT, NAO_E_PIX);
+      if (order.status === "pago") return { order, confirmado: false };
+      if (order.pixExpiraEm !== null && order.pixExpiraEm <= agora) {
+        throw new ProblemException(HttpStatus.CONFLICT, PIX_EXPIRADO);
+      }
+
+      await tx.order.update({ where: { id }, data: { status: "pago" } });
+      await applyPaidEffects(tx, {
+        sessionId: session.id,
+        orderId: id,
+        jogoIds: order.items.map((i) => i.gameId),
+        cupom: order.cupom,
+        pagoEm: agora,
+      });
+      return { order: { ...order, status: "pago" as const }, confirmado: true };
+    });
+
+    const res = toOrder(r.order, session);
+    if (r.confirmado) await this.checkout.sendEmail(res, { origin, sentAt: now(session) });
+    return res;
+  }
+}

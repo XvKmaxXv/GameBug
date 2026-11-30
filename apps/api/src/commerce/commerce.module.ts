@@ -8,14 +8,16 @@ import { CartController } from "./cart.controller";
 import { CartService } from "./cart.service";
 import { CheckoutController } from "./checkout.controller";
 import { CheckoutService } from "./checkout.service";
+import { OrdersController } from "./orders.controller";
+import { OrdersService } from "./orders.service";
 import { CommerceStateModule } from "./commerce-state.module";
 import { LibraryController } from "./library.controller";
 
 /** Compra: carrinho, cupons, checkout, pedidos e biblioteca, na caixa de areia da sessão. */
 @Module({
   imports: [SessionsModule, SandboxModule, CatalogModule, CommerceStateModule, InboxModule],
-  controllers: [CartController, CheckoutController, LibraryController],
-  providers: [CartService, CheckoutService, { provide: REAL_NOW, useValue: realNow }],
+  controllers: [CartController, CheckoutController, OrdersController, LibraryController],
+  providers: [CartService, CheckoutService, OrdersService, { provide: REAL_NOW, useValue: realNow }],
   exports: [CommerceStateModule, CartService],
 })
 export class CommerceModule {}

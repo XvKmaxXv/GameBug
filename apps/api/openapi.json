@@ -1382,6 +1382,44 @@
         ],
         "type": "object"
       },
+      "OrderSummaryDto": {
+        "properties": {
+          "criado_em": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "numero": {
+            "type": "string"
+          },
+          "quantidade": {
+            "type": "integer"
+          },
+          "status": {
+            "enum": [
+              "pago",
+              "aguardando_pagamento",
+              "recusado",
+              "expirado"
+            ],
+            "type": "string"
+          },
+          "total": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "id",
+          "numero",
+          "criado_em",
+          "status",
+          "quantidade",
+          "total"
+        ],
+        "type": "object"
+      },
       "ProblemDetailsDto": {
         "properties": {
           "detail": {
@@ -4116,6 +4154,326 @@
         "summary": "Jogos comprados",
         "tags": [
           "Biblioteca"
+        ]
+      }
+    },
+    "/api/orders": {
+      "get": {
+        "description": "Exige login. Lista os pedidos da sessão, do mais novo para o mais antigo. Os usuários de teste começam com 2 pedidos pagos (GB-0001 e GB-0002); as contas do cadastro começam sem pedidos. `status`: `pago`, `aguardando_pagamento`, `recusado` ou `expirado` (Pix vencido, calculado na leitura pelo relógio da sessão).",
+        "operationId": "OrdersController_list",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "example": [
+                  {
+                    "criado_em": "2026-11-29T15:00:00.000Z",
+                    "id": "5f0c2a8e-3b1d-4c6e-9a7f-2d8b4e1c6a90",
+                    "numero": "GB-0003",
+                    "quantidade": 1,
+                    "status": "pago",
+                    "total": 71.91
+                  },
+                  {
+                    "criado_em": "2026-11-24T14:00:00.000Z",
+                    "id": "0b7d9d2e-6a41-4a0b-8c53-91d1f4f0a2b7",
+                    "numero": "GB-0002",
+                    "quantidade": 1,
+                    "status": "pago",
+                    "total": 59.9
+                  }
+                ],
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/OrderSummaryDto"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Pedidos da sessão."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "Sessão expirada ou inválida.",
+                  "status": 401,
+                  "title": "Não autenticado",
+                  "type": "about:blank"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "Sem sessão válida."
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Histórico de pedidos",
+        "tags": [
+          "Carrinho e Checkout"
+        ]
+      }
+    },
+    "/api/orders/{id}": {
+      "get": {
+        "description": "Exige login. Itens com o preço pago e o original, subtotal, cupom e desconto, total, pagamento (cartão: 4 últimos dígitos e parcelas; Pix: código copia e cola e prazo) e status. Um Pix aguardando depois do prazo (30 minutos no relógio da sessão) aparece como `expirado`.",
+        "operationId": "OrdersController_get",
+        "parameters": [
+          {
+            "description": "Id (uuid) do pedido.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "example": "5f0c2a8e-3b1d-4c6e-9a7f-2d8b4e1c6a90",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "examples": {
+                  "cartao": {
+                    "summary": "Cartão aprovado",
+                    "value": {
+                      "comprador_email": "qa+compra@exemplo.test",
+                      "criado_em": "2026-11-29T15:00:00.000Z",
+                      "cupom": "BEMVINDO10",
+                      "desconto_cupom": 7.99,
+                      "id": "5f0c2a8e-3b1d-4c6e-9a7f-2d8b4e1c6a90",
+                      "itens": [
+                        {
+                          "jogo_id": 3,
+                          "nome": "Vale dos Ecos",
+                          "preco_original": 79.9,
+                          "preco_pago": 79.9,
+                          "slug": "vale-dos-ecos"
+                        }
+                      ],
+                      "numero": "GB-0003",
+                      "pagamento": {
+                        "final": "1111",
+                        "parcelas": 2,
+                        "tipo": "cartao"
+                      },
+                      "status": "pago",
+                      "subtotal": 79.9,
+                      "total": 71.91
+                    }
+                  },
+                  "pix": {
+                    "summary": "Pix aguardando pagamento",
+                    "value": {
+                      "comprador_email": "qa+compra@exemplo.test",
+                      "criado_em": "2026-11-29T15:00:00.000Z",
+                      "cupom": "BEMVINDO10",
+                      "desconto_cupom": 7.99,
+                      "id": "5f0c2a8e-3b1d-4c6e-9a7f-2d8b4e1c6a90",
+                      "itens": [
+                        {
+                          "jogo_id": 3,
+                          "nome": "Vale dos Ecos",
+                          "preco_original": 79.9,
+                          "preco_pago": 79.9,
+                          "slug": "vale-dos-ecos"
+                        }
+                      ],
+                      "numero": "GB-0003",
+                      "pagamento": {
+                        "codigo": "00020126580014br.gov.bcb.pix01365f0c2a8e-3b1d-4c6e-9a7f-2d8b4e1c6a90520400005303986540571.915802BR5917GAMEBUG TREINO QA6009SAO PAULO622905255f0c2a8e3b1d4c6e9a7f2d8b463045A93",
+                        "expira_em": "2026-11-29T15:30:00.000Z",
+                        "tipo": "pix"
+                      },
+                      "status": "aguardando_pagamento",
+                      "subtotal": 79.9,
+                      "total": 71.91
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/OrderDto"
+                }
+              }
+            },
+            "description": "O pedido."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "Sessão expirada ou inválida.",
+                  "status": 401,
+                  "title": "Não autenticado",
+                  "type": "about:blank"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "Sem sessão válida."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "Pedido não encontrado.",
+                  "status": 404,
+                  "title": "Não encontrado",
+                  "type": "about:blank"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "Pedido inexistente, de outra sessão ou com id que não é um uuid."
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Detalhe do pedido",
+        "tags": [
+          "Carrinho e Checkout"
+        ]
+      }
+    },
+    "/api/orders/{id}/pix/confirm": {
+      "post": {
+        "description": "Exige login. Simula o pagamento de um Pix aguardando e dentro do prazo: o pedido fica `pago`, os jogos entram na biblioteca, o `UMAVEZ` (se usado) é consumido e chega o e-mail \"Pedido GB-XXXX confirmado\". Pix já pago: devolve o pedido (**200**) sem repetir nada. Pix vencido: **409**. Pedido pago por cartão: **409**.",
+        "operationId": "OrdersController_confirmPix",
+        "parameters": [
+          {
+            "description": "Id (uuid) do pedido.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "example": "5f0c2a8e-3b1d-4c6e-9a7f-2d8b4e1c6a90",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "comprador_email": "qa+compra@exemplo.test",
+                  "criado_em": "2026-11-29T15:00:00.000Z",
+                  "cupom": "BEMVINDO10",
+                  "desconto_cupom": 7.99,
+                  "id": "5f0c2a8e-3b1d-4c6e-9a7f-2d8b4e1c6a90",
+                  "itens": [
+                    {
+                      "jogo_id": 3,
+                      "nome": "Vale dos Ecos",
+                      "preco_original": 79.9,
+                      "preco_pago": 79.9,
+                      "slug": "vale-dos-ecos"
+                    }
+                  ],
+                  "numero": "GB-0003",
+                  "pagamento": {
+                    "codigo": "00020126580014br.gov.bcb.pix01365f0c2a8e-3b1d-4c6e-9a7f-2d8b4e1c6a90520400005303986540571.915802BR5917GAMEBUG TREINO QA6009SAO PAULO622905255f0c2a8e3b1d4c6e9a7f2d8b463045A93",
+                    "expira_em": "2026-11-29T15:30:00.000Z",
+                    "tipo": "pix"
+                  },
+                  "status": "pago",
+                  "subtotal": 79.9,
+                  "total": 71.91
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/OrderDto"
+                }
+              }
+            },
+            "description": "Pedido pago."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "Sessão expirada ou inválida.",
+                  "status": 401,
+                  "title": "Não autenticado",
+                  "type": "about:blank"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "Sem sessão válida."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "Pedido não encontrado.",
+                  "status": 404,
+                  "title": "Não encontrado",
+                  "type": "about:blank"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "Pedido inexistente, de outra sessão ou com id que não é um uuid."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "examples": {
+                  "cartao": {
+                    "summary": "Este pedido não é Pix.",
+                    "value": {
+                      "detail": "Este pedido não é Pix.",
+                      "status": 409,
+                      "title": "Conflito",
+                      "type": "about:blank"
+                    }
+                  },
+                  "expirado": {
+                    "summary": "Este Pix expirou.",
+                    "value": {
+                      "detail": "Este Pix expirou.",
+                      "status": 409,
+                      "title": "Conflito",
+                      "type": "about:blank"
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "O Pix expirou, ou o pedido não é Pix."
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Confirmar o Pix (simular pagamento)",
+        "tags": [
+          "Carrinho e Checkout"
         ]
       }
     },

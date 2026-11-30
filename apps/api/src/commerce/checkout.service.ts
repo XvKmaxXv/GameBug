@@ -49,7 +49,7 @@ const RECUSA_POR_FINAL: Readonly<Record<string, string>> = {
   "9995": SALDO_INSUFICIENTE,
 };
 
-const INCLUDE = {
+export const INCLUDE = {
   items: { include: { game: true }, orderBy: { id: "asc" } },
 } as const satisfies Prisma.OrderInclude;
 export type OrderWithItems = Prisma.OrderGetPayload<{ include: typeof INCLUDE }>;
@@ -122,6 +122,39 @@ type Resultado =
   | { readonly tipo: "recusado"; readonly motivo: string }
   | { readonly tipo: "preco"; readonly carrinho: Cart };
 
+/**
+ * Efeitos de um pedido que ficou pago (cartão aprovado ou Pix confirmado): os jogos entram na biblioteca
+ * (uma entrada por jogo, a data é a do 1º pedido) e o `UMAVEZ` é gravado como usado.
+ */
+export async function applyPaidEffects(
+  tx: Prisma.TransactionClient,
+  p: {
+    readonly sessionId: string;
+    readonly orderId: string;
+    readonly jogoIds: readonly number[];
+    readonly cupom: string | null;
+    readonly pagoEm: Date;
+  },
+): Promise<void> {
+  await tx.libraryEntry.createMany({
+    data: p.jogoIds.map((gameId) => ({
+      sessionId: p.sessionId,
+      gameId,
+      compradoEm: p.pagoEm,
+      orderId: p.orderId,
+    })),
+    skipDuplicates: true,
+  });
+  const regra = p.cupom && Object.hasOwn(COUPONS, p.cupom) ? COUPONS[p.cupom] : undefined;
+  if (regra && "umaVez" in regra && regra.umaVez) {
+    // skipDuplicates: o CHK_UMAVEZ_REUTILIZAVEL e a duplicata pagam de novo com o cupom já usado.
+    await tx.couponUse.createMany({
+      data: [{ sessionId: p.sessionId, codigo: p.cupom!, orderId: p.orderId }],
+      skipDuplicates: true,
+    });
+  }
+}
+
 /** Finalização da compra: pagamento simulado (cartões mágicos e Pix), pedido, biblioteca e e-mails. */
 @Injectable()
 export class CheckoutService {
@@ -165,7 +198,7 @@ export class CheckoutService {
   }
 
   /** O pedido já está gravado: uma falha da caixa de e-mail vai para o log, sem derrubar a resposta. */
-  private async sendEmail(order: Order, ctx: { origin: string; sentAt: Date }): Promise<void> {
+  async sendEmail(order: Order, ctx: { origin: string; sentAt: Date }): Promise<void> {
     try {
       if (order.status === "pago") await this.inbox.send(orderConfirmedEmail(order, ctx));
       else if (order.status === "aguardando_pagamento") await this.inbox.send(pixPendingEmail(order, ctx));
@@ -297,18 +330,13 @@ export class CheckoutService {
     }
 
     // Cartão aprovado: biblioteca (uma entrada por jogo, a data é a do 1º pedido) e uso do cupom.
-    await tx.libraryEntry.createMany({
-      data: snap.itens.map((i) => ({ sessionId, gameId: i.jogoId, compradoEm: agora, orderId: id })),
-      skipDuplicates: true,
+    await applyPaidEffects(tx, {
+      sessionId,
+      orderId: id,
+      jogoIds: snap.itens.map((i) => i.jogoId),
+      cupom: snap.cupom,
+      pagoEm: agora,
     });
-    const regra = snap.cupom && Object.hasOwn(COUPONS, snap.cupom) ? COUPONS[snap.cupom] : undefined;
-    if (regra && "umaVez" in regra && regra.umaVez) {
-      // skipDuplicates: o CHK_UMAVEZ_REUTILIZAVEL e a duplicata pagam de novo com o cupom já usado.
-      await tx.couponUse.createMany({
-        data: [{ sessionId, codigo: snap.cupom!, orderId: id }],
-        skipDuplicates: true,
-      });
-    }
 
     if (duplicata) {
       // O pedido duplicado não conta para o contador (não encadeia um terceiro) e encerra a janela.
