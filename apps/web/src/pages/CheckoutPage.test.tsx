@@ -1,6 +1,7 @@
 import type { Cart } from "@gamebug/shared";
 import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { Route, Routes, useLocation } from "react-router-dom";
 import { afterEach, describe, expect, test, vi } from "vitest";
 import { ligarVariacoes, logado, renderComAuth } from "@/catalog/test-utils";
@@ -21,13 +22,34 @@ function Pedido() {
   );
 }
 
+let cliente: QueryClient | null = null;
+
+/** Guarda o QueryClient da tela para conferir o cache. */
+function Sonda() {
+  cliente = useQueryClient();
+  return null;
+}
+
+/** Tudo o que o cache do react-query e o localStorage guardam, num texto só. */
+function guardado(): string {
+  const cache = cliente!
+    .getQueryCache()
+    .getAll()
+    .map((q) => [q.queryKey, q.state.data]);
+  const local = Object.keys(localStorage).map((k) => [k, localStorage.getItem(k)]);
+  return JSON.stringify([cache, local]);
+}
+
 function abrir() {
   return renderComAuth(
-    <Routes>
-      <Route path="/checkout" element={<CheckoutPage />} />
-      <Route path="/carrinho" element={<p>tela do carrinho</p>} />
-      <Route path="/pedidos/:id" element={<Pedido />} />
-    </Routes>,
+    <>
+      <Sonda />
+      <Routes>
+        <Route path="/checkout" element={<CheckoutPage />} />
+        <Route path="/carrinho" element={<p>tela do carrinho</p>} />
+        <Route path="/pedidos/:id" element={<Pedido />} />
+      </Routes>
+    </>,
     logado,
     "/checkout",
   );
@@ -55,11 +77,11 @@ async function preencherComprador() {
   await colar(campo("E-mail"), "ana@exemplo.test");
 }
 
-async function preencherCartao(validade = "1230", numero = "4111111111111111") {
+async function preencherCartao(validade = "1230", numero = "4111111111111111", cvv = "123") {
   await colar(campo("Número do cartão"), numero);
   await colar(campo("Nome impresso no cartão"), "ANA SOUZA");
   await colar(campo("Validade (MM/AA)"), validade);
-  await colar(campo("CVV"), "123");
+  await colar(campo("CVV"), cvv);
 }
 
 const chamadasCheckout = (fetchMock: ReturnType<typeof mockApi>) =>
@@ -342,6 +364,67 @@ describe("CheckoutPage", () => {
     await userEvent.click(screen.getByRole("button", { name: "Pagar" }));
     await waitFor(() => expect(campo("Validade (MM/AA)")).toHaveAccessibleDescription("Cartão vencido."));
     expect(campo("Validade (MM/AA)")).toHaveFocus();
+  });
+
+  test("falha de rede: a nova tentativa manda a mesma chave", async () => {
+    const fetchMock = mockApi({
+      "GET /cart": { status: 200, body: cart([A]) },
+      "POST /checkout": { status: 201, body: { id: "p5", status: "pago" } },
+    });
+    const base = fetchMock.getMockImplementation()!;
+    let falhou = false;
+    fetchMock.mockImplementation(async (url, init) => {
+      if (url === "/api/checkout" && !falhou) {
+        falhou = true;
+        throw new TypeError("Failed to fetch");
+      }
+      return base(url, init);
+    });
+    abrir();
+    await preencherComprador();
+    await preencherCartao();
+    await userEvent.click(screen.getByRole("button", { name: "Pagar" }));
+    expect(await screen.findByRole("alert")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Pagar" }));
+    await screen.findByText(/pedido \/pedidos\/p5/);
+    const [um, dois] = chamadasCheckout(fetchMock);
+    expect(chave(um![1])).toMatch(/^[0-9a-f-]{36}$/);
+    expect(chave(dois![1])).toBe(chave(um![1]));
+  });
+
+  test("dados do cartão não ficam no cache nem no localStorage", async () => {
+    mockApi({
+      "GET /cart": { status: 200, body: cart([A]) },
+      "POST /checkout": (init) =>
+        (JSON.parse(init.body as string) as { pagamento: { numero: string } }).pagamento.numero.endsWith(
+          "0002",
+        )
+          ? problem(402, "Pagamento recusado pelo emissor.")
+          : { status: 201, body: { id: "p6", status: "pago" } },
+    });
+    abrir();
+    await preencherComprador();
+    await preencherCartao("1230", "4000000000000002", "987");
+    await userEvent.click(screen.getByRole("button", { name: "Pagar" }));
+    await screen.findByRole("alert");
+    for (const s of ["4000000000000002", "4000 0000 0000 0002", "987"]) expect(guardado()).not.toContain(s);
+    await userEvent.clear(campo("Número do cartão"));
+    await colar(campo("Número do cartão"), "4111111111111111");
+    await userEvent.click(screen.getByRole("button", { name: "Pagar" }));
+    await screen.findByText(/pedido \/pedidos\/p6/);
+    for (const s of ["4111111111111111", "4111 1111 1111 1111", "987"]) expect(guardado()).not.toContain(s);
+  });
+
+  test("CVV aceita só 3 dígitos", async () => {
+    mockApi({ "GET /cart": { status: 200, body: cart([A]) } });
+    abrir();
+    const cvv = await screen.findByLabelText("CVV");
+    expect(cvv).toHaveAttribute("maxLength", "3");
+    expect(cvv).toHaveAttribute("inputMode", "numeric");
+    await userEvent.type(cvv, "1a2b");
+    expect(cvv).toHaveValue("12");
+    await colar(cvv, "3456");
+    expect(cvv).toHaveValue("123");
   });
 
   test("Pix envia sem dados de cartão e navega ao pedido", async () => {

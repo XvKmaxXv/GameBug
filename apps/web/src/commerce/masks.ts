@@ -21,3 +21,8 @@ export function maskExpiry(v: string): string {
   const d = digitos(v, 4);
   return d.length > 2 ? `${d.slice(0, 2)}/${d.slice(2)}` : d;
 }
+
+/** `000`. */
+export function maskCvv(v: string): string {
+  return digitos(v, 3);
+}

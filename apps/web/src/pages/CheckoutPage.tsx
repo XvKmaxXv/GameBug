@@ -16,7 +16,7 @@ import { ApiError } from "@/api/client";
 import { errorMessage, fieldErrors } from "@/api/errors";
 import { formatBRL } from "@/catalog/Price";
 import { CART_KEY, checkout, LIBRARY_KEY, ORDERS_KEY } from "@/commerce/api";
-import { maskCard, maskCpf, maskExpiry } from "@/commerce/masks";
+import { maskCard, maskCpf, maskCvv, maskExpiry } from "@/commerce/masks";
 import { useCart } from "@/commerce/useCart";
 import { Field, inputClass } from "@/components/Field";
 import { Button } from "@/components/ui/button";
@@ -77,14 +77,14 @@ function comMascara(reg: UseFormRegisterReturn, mascara: (v: string) => string):
   };
 }
 
-type CampoProps = ComponentProps<typeof Field> & { readonly separado: boolean };
+type CampoProps = ComponentProps<typeof Field> & { readonly variacao: boolean };
 
-/** Campo do checkout. Com `separado`, o erro aparece abaixo do campo sem ligação por aria. */
+/** Campo do checkout, nas duas apresentações do erro (escolhidas por `variacao`). */
 const CampoCheckout = forwardRef<HTMLInputElement, CampoProps>(function CampoCheckout(
-  { separado, error, ...props },
+  { variacao, error, ...props },
   ref,
 ) {
-  if (!separado) return <Field ref={ref} error={error} {...props} />;
+  if (!variacao) return <Field ref={ref} error={error} {...props} />;
   return (
     <div className="flex flex-col gap-1">
       <Field ref={ref} {...props} />
@@ -150,10 +150,15 @@ function Formulario({ cart, aoConcluir }: { cart: Cart; aoConcluir: () => void }
   const resolver = useMemo<Resolver<FormEntrada, unknown, FormSaida>>(
     () => async (values, ctx, opts) => {
       const r = await validarCorpo(values, ctx, opts);
-      const { agora, variacaoValidade: semChecagem } = atual.current;
+      const { agora } = atual.current;
       const p = values.pagamento;
       const erros: FieldErrors<FormEntrada> = r.errors;
-      if (p.tipo !== "cartao" || semChecagem || erros.pagamento?.validade || !vencida(p.validade, agora)) {
+      if (
+        p.tipo !== "cartao" ||
+        atual.current.variacaoValidade ||
+        erros.pagamento?.validade ||
+        !vencida(p.validade, agora)
+      ) {
         return r;
       }
       return {
@@ -210,7 +215,7 @@ function Formulario({ cart, aoConcluir }: { cart: Cart; aoConcluir: () => void }
     ocupado.current = true;
     setPendentes((n) => n + 1);
     setAviso(null);
-    // Uma chave por tentativa: a mesma até chegar uma resposta de erro.
+    // Uma chave por tentativa: a mesma até chegar uma resposta de erro do servidor.
     const key = variacaoPagar ? crypto.randomUUID() : (chave.current ??= crypto.randomUUID());
     try {
       const pedido = await checkout({ ...dados, total_esperado: cart.total }, key);
@@ -220,7 +225,9 @@ function Formulario({ cart, aoConcluir }: { cart: Cart; aoConcluir: () => void }
       });
       for (const queryKey of [CART_KEY, LIBRARY_KEY, ORDERS_KEY]) void client.invalidateQueries({ queryKey });
     } catch (e) {
-      chave.current = null;
+      // Só uma resposta do servidor encerra a tentativa. Sem resposta, o pedido pode ter sido criado,
+      // e a mesma chave devolve o mesmo pedido.
+      if (e instanceof ApiError) chave.current = null;
       tratarErro(e);
     } finally {
       ocupado.current = false;
@@ -233,7 +240,7 @@ function Formulario({ cart, aoConcluir }: { cart: Cart; aoConcluir: () => void }
     const e: { message?: string } | undefined = get(errors, c);
     return e?.message;
   };
-  const campo = { separado: variacaoErros };
+  const campo = { variacao: variacaoErros };
 
   return (
     <form
@@ -325,8 +332,9 @@ function Formulario({ cart, aoConcluir }: { cart: Cart; aoConcluir: () => void }
                 label={t.checkout.cvv}
                 inputMode="numeric"
                 autoComplete="cc-csc"
+                maxLength={3}
                 error={erro("pagamento.cvv")}
-                {...register("pagamento.cvv")}
+                {...comMascara(register("pagamento.cvv"), maskCvv)}
               />
             </div>
             <div className="flex flex-col gap-1">

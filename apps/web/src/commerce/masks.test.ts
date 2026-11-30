@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { maskCard, maskCpf, maskExpiry } from "./masks";
+import { maskCard, maskCpf, maskCvv, maskExpiry } from "./masks";
 
 describe("máscaras", () => {
   test("CPF", () => {
@@ -25,5 +25,10 @@ describe("máscaras", () => {
     expect(maskExpiry("12")).toBe("12");
     expect(maskExpiry("123")).toBe("12/3");
     expect(maskExpiry("123099")).toBe("12/30");
+  });
+
+  test("CVV", () => {
+    expect(maskCvv("1a2b")).toBe("12");
+    expect(maskCvv("12345")).toBe("123");
   });
 });
