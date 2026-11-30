@@ -1,10 +1,11 @@
 import { HttpStatus, Inject, Injectable } from "@nestjs/common";
 import type { Cart } from "@gamebug/shared";
-import type { TestSession } from "@prisma/client";
+import type { Prisma, TestSession } from "@prisma/client";
 import { isActive } from "../bugs/active";
 import { JOGO_NAO_ENCONTRADO, CatalogService, type Vigente } from "../catalog/catalog.service";
 import { now } from "../clock/clock";
 import { ProblemException } from "../common/problem-details.filter";
+import { REAL_NOW, type RealNow } from "../common/real-now";
 import { SLEEP, type Sleep } from "../common/sleep";
 import { ENV } from "../config/env.module";
 import type { Env } from "../config/env";
@@ -30,6 +31,9 @@ export const FORA_DO_CARRINHO = "Este jogo não está no carrinho.";
 /** Maior id que cabe na coluna (Int do Postgres). */
 const MAX_INT = 2_147_483_647;
 const reais = (centavos: number) => centavos / 100;
+
+/** O cliente do banco, ou o da transação em andamento (o checkout lê o carrinho com a sessão travada). */
+export type Db = Prisma.TransactionClient;
 
 /** Item do carrinho com o preço vigente no relógio da sessão. */
 export interface CartLine extends Vigente {
@@ -57,6 +61,7 @@ export class CartService {
     @Inject(SLEEP) private readonly sleep: Sleep,
     private readonly catalog: CatalogService,
     private readonly state: CommerceState,
+    @Inject(REAL_NOW) private readonly realNow: RealNow,
   ) {}
 
   async get(session: TestSession): Promise<Cart> {
@@ -151,34 +156,37 @@ export class CartService {
   /**
    * Carrinho calculado agora: itens com o preço vigente e o cupom reavaliado. Se o cupom deixou de valer,
    * sai do carrinho, e `aviso` traz o motivo (só para quem o tirou, se houver leituras simultâneas).
-   * O estado inicial da compra já precisa existir.
+   * O estado inicial da compra já precisa existir. `db` é a transação de quem já travou a sessão.
    */
-  async snapshot(session: TestSession): Promise<CartSnapshot> {
-    const [{ cartCoupon }, itens] = await Promise.all([
-      // Lido do banco: o `session` da requisição pode estar desatualizado.
-      this.prisma.testSession.findUniqueOrThrow({ where: { id: session.id }, select: { cartCoupon: true } }),
-      this.lines(session),
-    ]);
+  async snapshot(session: TestSession, db: Db = this.prisma): Promise<CartSnapshot> {
+    // Primeiro os itens (que liberam o carrinho retido vencido), depois o cupom.
+    const itens = await this.lines(session, db);
+    // Lido do banco: o `session` da requisição pode estar desatualizado.
+    const { cartCoupon } = await db.testSession.findUniqueOrThrow({
+      where: { id: session.id },
+      select: { cartCoupon: true },
+    });
     const opts = this.opts(session);
     if (!cartCoupon) return { itens, cupom: null, totais: priceCart(itens, null, opts), aviso: null };
 
     const cupom = regra(cartCoupon);
     const totais = cupom ? priceCart(itens, cupom, opts) : null;
     let recusa = totais ? totais.recusa : CUPOM_INVALIDO;
-    if (!recusa && cupom && (await this.jaUsado(session, cartCoupon, cupom))) recusa = CUPOM_JA_USADO;
+    if (!recusa && cupom && (await this.jaUsado(session, cartCoupon, cupom, db))) recusa = CUPOM_JA_USADO;
     if (!recusa && totais) return { itens, cupom: cartCoupon, totais, aviso: null };
 
-    const { count } = await this.prisma.testSession.updateMany({
+    const { count } = await db.testSession.updateMany({
       where: { id: session.id, cartCoupon },
       data: { cartCoupon: null },
     });
     return { itens, cupom: null, totais: priceCart(itens, null, opts), aviso: count > 0 ? recusa : null };
   }
 
-  /** Itens do carrinho com o preço vigente, sem tocar no cupom. */
-  private async lines(session: TestSession): Promise<CartLine[]> {
+  /** Itens do carrinho com o preço vigente, sem reavaliar o cupom (libera antes o carrinho retido vencido). */
+  async lines(session: TestSession, db: Db = this.prisma): Promise<CartLine[]> {
+    await this.releaseExpiredHold(session, db);
     const [rows, vigentes] = await Promise.all([
-      this.prisma.cartItem.findMany({
+      db.cartItem.findMany({
         where: { sessionId: session.id },
         orderBy: [{ addedAt: "asc" }, { gameId: "asc" }],
       }),
@@ -187,25 +195,44 @@ export class CartService {
     return rows.map((r) => ({ jogoId: r.gameId, ...vigentes.get(r.gameId)! }));
   }
 
+  /**
+   * Fim da janela do carrinho retido (CHK_PAGAMENTO_DUPLICADO): passada a hora real de `cartHoldUntil`,
+   * o carrinho que o pagamento deixou de limpar esvazia (itens e cupom) e o campo volta a null.
+   */
+  private async releaseExpiredHold(session: TestSession, db: Db): Promise<void> {
+    const { count } = await db.testSession.updateMany({
+      where: { id: session.id, cartHoldUntil: { lte: this.realNow() } },
+      data: { cartHoldUntil: null, cartCoupon: null },
+    });
+    if (count > 0) await db.cartItem.deleteMany({ where: { sessionId: session.id } });
+  }
+
   /** Cupom de uso único já consumido por um pedido pago da sessão. */
-  private async jaUsado(session: TestSession, codigo: string, cupom: CouponRule): Promise<boolean> {
+  private async jaUsado(
+    session: TestSession,
+    codigo: string,
+    cupom: CouponRule,
+    db: Db = this.prisma,
+  ): Promise<boolean> {
     if (!("umaVez" in cupom && cupom.umaVez)) return false;
     // ⚠️ Bug proposital (CHK_UMAVEZ_REUTILIZAVEL): não confere se o cupom já foi usado.
     if (isActive(session, "CHK_UMAVEZ_REUTILIZAVEL", this.env)) return false;
-    const uso = await this.prisma.couponUse.findUnique({
+    const uso = await db.couponUse.findUnique({
       where: { sessionId_codigo: { sessionId: session.id, codigo } },
     });
     return uso !== null;
   }
 
-  private opts(session: TestSession) {
+  /** Opções de cálculo da sessão (os bugs de cálculo do carrinho). */
+  opts(session: TestSession) {
     return {
       acumulaPromo: isActive(session, "CHK_CUPOM_ACUMULA_PROMO", this.env),
       truncaPorItem: isActive(session, "CHK_TOTAL_CENTAVO", this.env),
     };
   }
 
-  private toCart(session: TestSession, s: CartSnapshot): Cart {
+  /** Resposta da API para um carrinho calculado. */
+  toCart(session: TestSession, s: CartSnapshot): Cart {
     return {
       itens: s.itens.map((i) => ({
         jogo_id: i.jogoId,

@@ -197,6 +197,101 @@
         ],
         "type": "object"
       },
+      "CheckoutRequestDto": {
+        "properties": {
+          "comprador": {
+            "properties": {
+              "cpf": {
+                "type": "string"
+              },
+              "email": {
+                "format": "email",
+                "maxLength": 254,
+                "type": "string"
+              },
+              "nome": {
+                "maxLength": 100,
+                "minLength": 3,
+                "type": "string"
+              }
+            },
+            "required": [
+              "nome",
+              "cpf",
+              "email"
+            ],
+            "type": "object"
+          },
+          "pagamento": {
+            "oneOf": [
+              {
+                "properties": {
+                  "cvv": {
+                    "pattern": "^\\d{3}$",
+                    "type": "string"
+                  },
+                  "nome": {
+                    "maxLength": 50,
+                    "minLength": 3,
+                    "type": "string"
+                  },
+                  "numero": {
+                    "type": "string"
+                  },
+                  "parcelas": {
+                    "exclusiveMaximum": false,
+                    "exclusiveMinimum": false,
+                    "maximum": 6,
+                    "minimum": 1,
+                    "type": "integer"
+                  },
+                  "tipo": {
+                    "enum": [
+                      "cartao"
+                    ],
+                    "type": "string"
+                  },
+                  "validade": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "tipo",
+                  "numero",
+                  "nome",
+                  "validade",
+                  "cvv",
+                  "parcelas"
+                ],
+                "type": "object"
+              },
+              {
+                "properties": {
+                  "tipo": {
+                    "enum": [
+                      "pix"
+                    ],
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "tipo"
+                ],
+                "type": "object"
+              }
+            ]
+          },
+          "total_esperado": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "comprador",
+          "pagamento",
+          "total_esperado"
+        ],
+        "type": "object"
+      },
       "ClockAdvanceDto": {
         "properties": {
           "afeta_login": {
@@ -1154,6 +1249,138 @@
           "type": "object"
         },
         "type": "array"
+      },
+      "OrderDto": {
+        "properties": {
+          "comprador_email": {
+            "type": "string"
+          },
+          "criado_em": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "cupom": {
+            "nullable": true,
+            "type": "string"
+          },
+          "desconto_cupom": {
+            "type": "number"
+          },
+          "id": {
+            "type": "string"
+          },
+          "itens": {
+            "items": {
+              "properties": {
+                "jogo_id": {
+                  "type": "integer"
+                },
+                "nome": {
+                  "type": "string"
+                },
+                "preco_original": {
+                  "type": "number"
+                },
+                "preco_pago": {
+                  "type": "number"
+                },
+                "slug": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "jogo_id",
+                "slug",
+                "nome",
+                "preco_pago",
+                "preco_original"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "numero": {
+            "type": "string"
+          },
+          "pagamento": {
+            "oneOf": [
+              {
+                "properties": {
+                  "final": {
+                    "type": "string"
+                  },
+                  "parcelas": {
+                    "type": "integer"
+                  },
+                  "tipo": {
+                    "enum": [
+                      "cartao"
+                    ],
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "tipo",
+                  "final",
+                  "parcelas"
+                ],
+                "type": "object"
+              },
+              {
+                "properties": {
+                  "codigo": {
+                    "type": "string"
+                  },
+                  "expira_em": {
+                    "format": "date-time",
+                    "type": "string"
+                  },
+                  "tipo": {
+                    "enum": [
+                      "pix"
+                    ],
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "tipo",
+                  "codigo",
+                  "expira_em"
+                ],
+                "type": "object"
+              }
+            ]
+          },
+          "status": {
+            "enum": [
+              "pago",
+              "aguardando_pagamento",
+              "recusado",
+              "expirado"
+            ],
+            "type": "string"
+          },
+          "subtotal": {
+            "type": "number"
+          },
+          "total": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "id",
+          "numero",
+          "criado_em",
+          "status",
+          "itens",
+          "subtotal",
+          "cupom",
+          "desconto_cupom",
+          "total",
+          "pagamento",
+          "comprador_email"
+        ],
+        "type": "object"
       },
       "ProblemDetailsDto": {
         "properties": {
@@ -2576,6 +2803,351 @@
           }
         ],
         "summary": "Remover um jogo",
+        "tags": [
+          "Carrinho e Checkout"
+        ]
+      }
+    },
+    "/api/checkout": {
+      "post": {
+        "description": "Exige login. Cria o pedido com os itens e o cupom do carrinho, calculados no servidor. Pagamento fictício: cartões `4000 0000 0000 0002` (recusado pelo emissor) e `4000 0000 0000 9995` (saldo insuficiente) recusam com **402**, e o pedido fica `recusado` no histórico, com o carrinho igual. Qualquer outro número válido aprova: o pedido fica `pago`, os jogos entram na biblioteca, o carrinho esvazia e chega o e-mail \"Pedido GB-XXXX confirmado\". Pix: o pedido fica `aguardando_pagamento` por 30 minutos no relógio da sessão, o carrinho esvazia e chega o e-mail \"Pague seu Pix: pedido GB-XXXX\". Os e-mails vão para `comprador.email`. O cartão vale até o último dia do mês da validade, no relógio da sessão. Parcelas de 1x a 6x sem juros, com parcela mínima de R$ 10,00. `total_esperado` é o total que a tela mostrou: se o servidor calcular outro, responde **409** com o carrinho novo em `carrinho` e não cria pedido. O número completo do cartão e o CVV não são gravados. Com a mesma `Idempotency-Key`, devolve o mesmo resultado (**200** com o mesmo pedido, ou o mesmo 402), sem cobrar de novo.",
+        "operationId": "CheckoutController_create",
+        "parameters": [
+          {
+            "description": "Chave única da tentativa de pagamento (1 a 100 caracteres), gerada pelo cliente, por exemplo um uuid. Reenviar a mesma chave na mesma sessão não cria outro pedido.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "example": "6b1f8a52-0f7e-4f0e-8d0c-1a2b3c4d5e6f",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "examples": {
+                "cartao": {
+                  "summary": "Cartão de crédito",
+                  "value": {
+                    "comprador": {
+                      "cpf": "529.982.247-25",
+                      "email": "qa+compra@exemplo.test",
+                      "nome": "Ana Teste"
+                    },
+                    "pagamento": {
+                      "cvv": "123",
+                      "nome": "ANA TESTE",
+                      "numero": "4111 1111 1111 1111",
+                      "parcelas": 2,
+                      "tipo": "cartao",
+                      "validade": "12/30"
+                    },
+                    "total_esperado": 71.91
+                  }
+                },
+                "pix": {
+                  "summary": "Pix",
+                  "value": {
+                    "comprador": {
+                      "cpf": "529.982.247-25",
+                      "email": "qa+compra@exemplo.test",
+                      "nome": "Ana Teste"
+                    },
+                    "pagamento": {
+                      "tipo": "pix"
+                    },
+                    "total_esperado": 71.91
+                  }
+                }
+              },
+              "schema": {
+                "$ref": "#/components/schemas/CheckoutRequestDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "comprador_email": "qa+compra@exemplo.test",
+                  "criado_em": "2026-11-29T15:00:00.000Z",
+                  "cupom": "BEMVINDO10",
+                  "desconto_cupom": 7.99,
+                  "id": "5f0c2a8e-3b1d-4c6e-9a7f-2d8b4e1c6a90",
+                  "itens": [
+                    {
+                      "jogo_id": 3,
+                      "nome": "Vale dos Ecos",
+                      "preco_original": 79.9,
+                      "preco_pago": 79.9,
+                      "slug": "vale-dos-ecos"
+                    }
+                  ],
+                  "numero": "GB-0003",
+                  "pagamento": {
+                    "final": "1111",
+                    "parcelas": 2,
+                    "tipo": "cartao"
+                  },
+                  "status": "pago",
+                  "subtotal": 79.9,
+                  "total": 71.91
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/OrderDto"
+                }
+              }
+            },
+            "description": "A mesma `Idempotency-Key` de novo: o mesmo pedido, sem cobrar de novo."
+          },
+          "201": {
+            "content": {
+              "application/json": {
+                "examples": {
+                  "cartao": {
+                    "summary": "Cartão aprovado",
+                    "value": {
+                      "comprador_email": "qa+compra@exemplo.test",
+                      "criado_em": "2026-11-29T15:00:00.000Z",
+                      "cupom": "BEMVINDO10",
+                      "desconto_cupom": 7.99,
+                      "id": "5f0c2a8e-3b1d-4c6e-9a7f-2d8b4e1c6a90",
+                      "itens": [
+                        {
+                          "jogo_id": 3,
+                          "nome": "Vale dos Ecos",
+                          "preco_original": 79.9,
+                          "preco_pago": 79.9,
+                          "slug": "vale-dos-ecos"
+                        }
+                      ],
+                      "numero": "GB-0003",
+                      "pagamento": {
+                        "final": "1111",
+                        "parcelas": 2,
+                        "tipo": "cartao"
+                      },
+                      "status": "pago",
+                      "subtotal": 79.9,
+                      "total": 71.91
+                    }
+                  },
+                  "pix": {
+                    "summary": "Pix aguardando pagamento",
+                    "value": {
+                      "comprador_email": "qa+compra@exemplo.test",
+                      "criado_em": "2026-11-29T15:00:00.000Z",
+                      "cupom": "BEMVINDO10",
+                      "desconto_cupom": 7.99,
+                      "id": "5f0c2a8e-3b1d-4c6e-9a7f-2d8b4e1c6a90",
+                      "itens": [
+                        {
+                          "jogo_id": 3,
+                          "nome": "Vale dos Ecos",
+                          "preco_original": 79.9,
+                          "preco_pago": 79.9,
+                          "slug": "vale-dos-ecos"
+                        }
+                      ],
+                      "numero": "GB-0003",
+                      "pagamento": {
+                        "codigo": "00020126580014br.gov.bcb.pix01365f0c2a8e-3b1d-4c6e-9a7f-2d8b4e1c6a90520400005303986540571.915802BR5917GAMEBUG TREINO QA6009SAO PAULO622905255f0c2a8e3b1d4c6e9a7f2d8b463045A93",
+                        "expira_em": "2026-11-29T15:30:00.000Z",
+                        "tipo": "pix"
+                      },
+                      "status": "aguardando_pagamento",
+                      "subtotal": 79.9,
+                      "total": 71.91
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/OrderDto"
+                }
+              }
+            },
+            "description": "Pedido criado."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "Sessão expirada ou inválida.",
+                  "status": 401,
+                  "title": "Não autenticado",
+                  "type": "about:blank"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "Sem sessão válida."
+          },
+          "402": {
+            "content": {
+              "application/json": {
+                "examples": {
+                  "emissor": {
+                    "summary": "Pagamento recusado pelo emissor.",
+                    "value": {
+                      "detail": "Pagamento recusado pelo emissor.",
+                      "status": 402,
+                      "title": "Pagamento recusado",
+                      "type": "about:blank"
+                    }
+                  },
+                  "saldo": {
+                    "summary": "Saldo insuficiente.",
+                    "value": {
+                      "detail": "Saldo insuficiente.",
+                      "status": 402,
+                      "title": "Pagamento recusado",
+                      "type": "about:blank"
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "Cartão recusado. O pedido fica `recusado` e o carrinho continua igual."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "examples": {
+                  "precoMudou": {
+                    "summary": "Os preços mudaram. Confira o novo total.",
+                    "value": {
+                      "carrinho": {
+                        "agora": "2026-12-02T15:00:00.000Z",
+                        "aviso_cupom": null,
+                        "cupom": null,
+                        "desconto_cupom": 0,
+                        "itens": [
+                          {
+                            "em_promocao": false,
+                            "jogo_id": 1,
+                            "nome": "Cavaleiros da Aurora",
+                            "preco": 149.9,
+                            "preco_promocional": 99.9,
+                            "preco_vigente": 149.9,
+                            "slug": "cavaleiros-da-aurora"
+                          }
+                        ],
+                        "quantidade": 1,
+                        "subtotal": 149.9,
+                        "total": 149.9
+                      },
+                      "detail": "Os preços mudaram. Confira o novo total.",
+                      "status": 409,
+                      "title": "Conflito",
+                      "type": "about:blank"
+                    }
+                  },
+                  "vazio": {
+                    "summary": "Seu carrinho está vazio.",
+                    "value": {
+                      "detail": "Seu carrinho está vazio.",
+                      "status": 409,
+                      "title": "Conflito",
+                      "type": "about:blank"
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "Carrinho vazio, ou o total mudou (o carrinho novo vem em `carrinho`; nenhum pedido é criado)."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "examples": {
+                  "cpf": {
+                    "summary": "Os dados enviados são inválidos.",
+                    "value": {
+                      "detail": "Os dados enviados são inválidos.",
+                      "errors": [
+                        {
+                          "campo": "comprador.cpf",
+                          "mensagem": "CPF inválido."
+                        }
+                      ],
+                      "status": 422,
+                      "title": "Dados inválidos",
+                      "type": "about:blank"
+                    }
+                  },
+                  "parcelas": {
+                    "summary": "Os dados enviados são inválidos.",
+                    "value": {
+                      "detail": "Os dados enviados são inválidos.",
+                      "errors": [
+                        {
+                          "campo": "pagamento.parcelas",
+                          "mensagem": "Parcelamento indisponível para este total: a parcela mínima é R$ 10,00."
+                        }
+                      ],
+                      "status": 422,
+                      "title": "Dados inválidos",
+                      "type": "about:blank"
+                    }
+                  },
+                  "semChave": {
+                    "summary": "Os dados enviados são inválidos.",
+                    "value": {
+                      "detail": "Os dados enviados são inválidos.",
+                      "errors": [
+                        {
+                          "campo": "Idempotency-Key",
+                          "mensagem": "Informe o cabeçalho Idempotency-Key."
+                        }
+                      ],
+                      "status": 422,
+                      "title": "Dados inválidos",
+                      "type": "about:blank"
+                    }
+                  },
+                  "vencido": {
+                    "summary": "Os dados enviados são inválidos.",
+                    "value": {
+                      "detail": "Os dados enviados são inválidos.",
+                      "errors": [
+                        {
+                          "campo": "pagamento.validade",
+                          "mensagem": "Cartão vencido."
+                        }
+                      ],
+                      "status": 422,
+                      "title": "Dados inválidos",
+                      "type": "about:blank"
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "Corpo inválido (campo a campo em `errors`), cartão vencido, parcelas abaixo do mínimo ou sem `Idempotency-Key`."
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Finalizar a compra",
         "tags": [
           "Carrinho e Checkout"
         ]

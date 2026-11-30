@@ -1,0 +1,345 @@
+// ⚠️ Os ramos CHK_VALIDADE_PASSADA e CHK_PAGAMENTO_DUPLICADO são bugs PROPOSITAIS (gabarito do treino de QA): não remova.
+import { randomUUID } from "node:crypto";
+import { HttpStatus, Inject, Injectable } from "@nestjs/common";
+import {
+  type Cart,
+  type CheckoutRequest,
+  installmentOptions,
+  isExpiryValid,
+  type Order,
+  parseExpiry,
+} from "@gamebug/shared";
+import type { Prisma, TestSession } from "@prisma/client";
+import { isActive } from "../bugs/active";
+import { CatalogService } from "../catalog/catalog.service";
+import { now } from "../clock/clock";
+import { ProblemException } from "../common/problem-details.filter";
+import { REAL_NOW, type RealNow } from "../common/real-now";
+import { ENV } from "../config/env.module";
+import type { Env } from "../config/env";
+import { InboxService } from "../inbox/inbox.service";
+import { PrismaService } from "../prisma/prisma.service";
+import { type CartSnapshot, CartService, type Db } from "./cart.service";
+import { CARRINHO_VAZIO, COUPONS } from "./coupons";
+import { orderConfirmedEmail, pixPendingEmail } from "./emails";
+import { CommerceState, numeroPedido } from "./initial-state";
+import { priceCart } from "./pricing";
+
+export const PRECO_MUDOU = "Os preços mudaram. Confira o novo total.";
+export const RECUSADO_EMISSOR = "Pagamento recusado pelo emissor.";
+export const SALDO_INSUFICIENTE = "Saldo insuficiente.";
+export const CARTAO_VENCIDO = "Cartão vencido.";
+export const PARCELAS_INDISPONIVEIS =
+  "Parcelamento indisponível para este total: a parcela mínima é R$ 10,00.";
+export const DADOS_INVALIDOS = "Os dados enviados são inválidos.";
+
+/** Prazo do Pix, no relógio da sessão. */
+export const PIX_MINUTOS = 30;
+/** Janela do carrinho retido do CHK_PAGAMENTO_DUPLICADO, em hora real. */
+export const JANELA_DUPLICADO_MS = 3000;
+
+/** Cartões mágicos recusados (docs/produto/05-carrinho-e-compra.md). Qualquer outro número válido aprova. */
+const RECUSAS: Readonly<Record<string, string>> = {
+  "4000000000000002": RECUSADO_EMISSOR,
+  "4000000000009995": SALDO_INSUFICIENTE,
+};
+/** Motivo de um pedido recusado, pelos 4 últimos dígitos (só os cartões mágicos recusam). */
+const RECUSA_POR_FINAL: Readonly<Record<string, string>> = {
+  "0002": RECUSADO_EMISSOR,
+  "9995": SALDO_INSUFICIENTE,
+};
+
+const INCLUDE = {
+  items: { include: { game: true }, orderBy: { id: "asc" } },
+} as const satisfies Prisma.OrderInclude;
+export type OrderWithItems = Prisma.OrderGetPayload<{ include: typeof INCLUDE }>;
+
+const reais = (centavos: number) => centavos / 100;
+
+/** Pedido na resposta da API. O Pix vencido é `expirado`, calculado na leitura pelo relógio da sessão. */
+export function toOrder(o: OrderWithItems, session: TestSession): Order {
+  const expirado =
+    o.status === "aguardando_pagamento" && o.pixExpiraEm !== null && o.pixExpiraEm <= now(session);
+  return {
+    id: o.id,
+    numero: o.numero,
+    criado_em: o.createdAt.toISOString(),
+    status: expirado ? "expirado" : o.status,
+    itens: o.items.map((i) => ({
+      jogo_id: i.gameId,
+      slug: i.game.slug,
+      nome: i.game.nome,
+      preco_pago: reais(i.precoPagoCentavos),
+      preco_original: reais(i.precoOriginalCentavos),
+    })),
+    subtotal: reais(o.subtotalCentavos),
+    cupom: o.cupom,
+    desconto_cupom: reais(o.descontoCentavos),
+    total: reais(o.totalCentavos),
+    pagamento:
+      o.pagamentoTipo === "pix"
+        ? { tipo: "pix", codigo: o.pixCodigo ?? "", expira_em: (o.pixExpiraEm ?? o.createdAt).toISOString() }
+        : { tipo: "cartao", final: o.cartaoFinal ?? "", parcelas: o.parcelas ?? 1 },
+    comprador_email: o.compradorEmail,
+  };
+}
+
+/** CRC16/CCITT-FALSE, o dígito verificador do "copia e cola" do Pix (campo 63). */
+function crc16(s: string): string {
+  let crc = 0xffff;
+  for (const byte of Buffer.from(s, "utf8")) {
+    crc ^= byte << 8;
+    for (let i = 0; i < 8; i++) crc = crc & 0x8000 ? ((crc << 1) ^ 0x1021) & 0xffff : (crc << 1) & 0xffff;
+  }
+  return crc.toString(16).toUpperCase().padStart(4, "0");
+}
+
+/**
+ * Código Pix "copia e cola" fictício, no formato do BR Code, determinístico pelo pedido:
+ * a chave aleatória é o id do pedido e o valor é o total.
+ */
+export function pixCodigo(orderId: string, totalCentavos: number): string {
+  const campo = (id: string, valor: string) => `${id}${String(valor.length).padStart(2, "0")}${valor}`;
+  const semCrc =
+    campo("00", "01") +
+    campo("26", campo("00", "br.gov.bcb.pix") + campo("01", orderId)) +
+    campo("52", "0000") +
+    campo("53", "986") +
+    campo("54", (totalCentavos / 100).toFixed(2)) +
+    campo("58", "BR") +
+    campo("59", "GAMEBUG TREINO QA") +
+    campo("60", "SAO PAULO") +
+    campo("62", campo("05", orderId.replace(/-/g, "").slice(0, 25))) +
+    "6304";
+  return semCrc + crc16(semCrc);
+}
+
+const invalido = (campo: string, mensagem: string) =>
+  new ProblemException(HttpStatus.UNPROCESSABLE_ENTITY, DADOS_INVALIDOS, [{ campo, mensagem }]);
+
+type Resultado =
+  | { readonly tipo: "pedido"; readonly order: OrderWithItems; readonly criado: boolean }
+  | { readonly tipo: "recusado"; readonly motivo: string }
+  | { readonly tipo: "preco"; readonly carrinho: Cart };
+
+/** Finalização da compra: pagamento simulado (cartões mágicos e Pix), pedido, biblioteca e e-mails. */
+@Injectable()
+export class CheckoutService {
+  constructor(
+    private readonly prisma: PrismaService,
+    @Inject(ENV) private readonly env: Env,
+    @Inject(REAL_NOW) private readonly realNow: RealNow,
+    private readonly state: CommerceState,
+    private readonly cart: CartService,
+    private readonly catalog: CatalogService,
+    private readonly inbox: InboxService,
+  ) {}
+
+  /**
+   * Cria o pedido do carrinho, uma vez por `key` (Idempotency-Key) na sessão. Tudo numa transação com
+   * a linha da sessão travada (`FOR UPDATE`): envios simultâneos ficam em fila, e o segundo acha o pedido
+   * da mesma chave ou o carrinho já vazio. `criado` é false quando a chave já existia.
+   * `origin` é a base do link dos e-mails.
+   */
+  async checkout(
+    session: TestSession,
+    key: string,
+    body: CheckoutRequest,
+    origin: string,
+  ): Promise<{ order: Order; criado: boolean }> {
+    await this.state.ensureInitialized(session);
+    const r = await this.prisma.$transaction((tx) => this.inTransaction(tx, session, key, body));
+
+    if (r.tipo === "preco") {
+      throw new ProblemException(HttpStatus.CONFLICT, PRECO_MUDOU, undefined, { carrinho: r.carrinho });
+    }
+    if (r.tipo === "recusado") throw new ProblemException(HttpStatus.PAYMENT_REQUIRED, r.motivo);
+
+    const order = toOrder(r.order, session);
+    if (r.criado) {
+      const ctx = { origin, sentAt: now(session) };
+      if (order.status === "pago") await this.inbox.send(orderConfirmedEmail(order, ctx));
+      else if (order.status === "aguardando_pagamento") await this.inbox.send(pixPendingEmail(order, ctx));
+    }
+    return { order, criado: r.criado };
+  }
+
+  private async inTransaction(
+    tx: Prisma.TransactionClient,
+    session: TestSession,
+    key: string,
+    body: CheckoutRequest,
+  ): Promise<Resultado> {
+    const sessionId = session.id;
+    // Lido do banco, com a sessão travada: o `session` da requisição pode estar desatualizado.
+    const [row] = await tx.$queryRaw<
+      { order_seq: number; card_orders_paid: number; cart_hold_until: Date | null }[]
+    >`SELECT order_seq, card_orders_paid, cart_hold_until FROM test_sessions WHERE id = ${sessionId}::uuid FOR UPDATE`;
+    if (!row) throw new Error(`Sessão ${sessionId} não encontrada.`);
+
+    // 1. A mesma chave: o mesmo resultado, sem cobrar de novo.
+    const existente = await tx.order.findUnique({
+      where: { sessionId_idempotencyKey: { sessionId, idempotencyKey: key } },
+      include: INCLUDE,
+    });
+    if (existente) {
+      return existente.status === "recusado"
+        ? { tipo: "recusado", motivo: RECUSA_POR_FINAL[existente.cartaoFinal ?? ""] ?? RECUSADO_EMISSOR }
+        : { tipo: "pedido", order: existente, criado: false };
+    }
+
+    const agora = now(session);
+    const { pagamento, comprador } = body;
+    const cartao = pagamento.tipo === "cartao" ? pagamento : null;
+    const numeroCartao = cartao ? cartao.numero.replace(/ /g, "") : null;
+    const recusa = numeroCartao ? (RECUSAS[numeroCartao] ?? null) : null;
+
+    // 2. Validade (o formato e o mês 01-12 o schema já garantiu).
+    // ⚠️ Bug proposital (CHK_VALIDADE_PASSADA): aceita cartão com validade no passado.
+    if (
+      cartao &&
+      !isExpiryValid(parseExpiry(cartao.validade)!, agora) &&
+      !isActive(session, "CHK_VALIDADE_PASSADA", this.env)
+    ) {
+      throw invalido("pagamento.validade", CARTAO_VENCIDO);
+    }
+
+    // 3. O carrinho. Durante a janela do carrinho retido, ele já foi pago: conta como vazio, menos para o bug.
+    const duplicaBug = isActive(session, "CHK_PAGAMENTO_DUPLICADO", this.env);
+    const retido = row.cart_hold_until !== null && row.cart_hold_until > this.realNow();
+    // ⚠️ Bug proposital (CHK_PAGAMENTO_DUPLICADO): na janela, um cartão aprovado paga de novo o carrinho
+    // do último pedido pago (mesmos itens e cupom).
+    const duplicata = retido && duplicaBug && cartao !== null && recusa === null;
+    const snap: CartSnapshot | null = duplicata
+      ? await this.retainedSnapshot(tx, session)
+      : retido
+        ? null
+        : await this.cart.snapshot(session, tx);
+    if (!snap || snap.itens.length === 0) throw new ProblemException(HttpStatus.CONFLICT, CARRINHO_VAZIO);
+
+    // 4. O total que a tela mostrou. O 409 sai depois do commit: o cupom que deixou de valer sai de vez.
+    if (Math.round(body.total_esperado * 100) !== snap.totais.total) {
+      return { tipo: "preco", carrinho: this.cart.toCart(session, snap) };
+    }
+
+    // 5. Parcelas permitidas para esse total.
+    if (cartao && !installmentOptions(snap.totais.total).some((o) => o.n === cartao.parcelas)) {
+      throw invalido("pagamento.parcelas", PARCELAS_INDISPONIVEIS);
+    }
+
+    // 6. O pedido. O número do cartão e o CVV nunca são gravados: só os 4 últimos dígitos.
+    const id = randomUUID();
+    const status = cartao ? (recusa ? "recusado" : "pago") : "aguardando_pagamento";
+    const order = await tx.order.create({
+      data: {
+        id,
+        sessionId,
+        numero: numeroPedido(row.order_seq + 1),
+        status,
+        createdAt: agora,
+        subtotalCentavos: snap.totais.subtotal,
+        cupom: snap.cupom,
+        descontoCentavos: snap.totais.desconto,
+        totalCentavos: snap.totais.total,
+        compradorNome: comprador.nome,
+        compradorEmail: comprador.email,
+        idempotencyKey: key,
+        ...(cartao
+          ? { pagamentoTipo: "cartao", cartaoFinal: numeroCartao!.slice(-4), parcelas: cartao.parcelas }
+          : {
+              pagamentoTipo: "pix",
+              pixCodigo: pixCodigo(id, snap.totais.total),
+              pixExpiraEm: new Date(agora.getTime() + PIX_MINUTOS * 60_000),
+            }),
+        items: {
+          create: snap.itens.map((i) => ({
+            gameId: i.jogoId,
+            precoPagoCentavos: i.vigenteCentavos,
+            precoOriginalCentavos: i.precoCentavos,
+          })),
+        },
+      },
+      include: INCLUDE,
+    });
+
+    const limpar = async (extra: Prisma.TestSessionUpdateInput = {}) => {
+      await tx.cartItem.deleteMany({ where: { sessionId } });
+      await tx.testSession.update({
+        where: { id: sessionId },
+        data: { orderSeq: row.order_seq + 1, cartCoupon: null, cartHoldUntil: null, ...extra },
+      });
+    };
+
+    // 7. Cartão recusado: o pedido fica no histórico, o carrinho fica igual.
+    if (recusa) {
+      await tx.testSession.update({ where: { id: sessionId }, data: { orderSeq: row.order_seq + 1 } });
+      return { tipo: "recusado", motivo: recusa };
+    }
+
+    // 8. Pix: aguarda o pagamento (a biblioteca e o cupom só na confirmação).
+    if (!cartao) {
+      await limpar();
+      return { tipo: "pedido", order, criado: true };
+    }
+
+    // Cartão aprovado: biblioteca (uma entrada por jogo, a data é a do 1º pedido) e uso do cupom.
+    await tx.libraryEntry.createMany({
+      data: snap.itens.map((i) => ({ sessionId, gameId: i.jogoId, compradoEm: agora, orderId: id })),
+      skipDuplicates: true,
+    });
+    const regra = snap.cupom && Object.hasOwn(COUPONS, snap.cupom) ? COUPONS[snap.cupom] : undefined;
+    if (regra && "umaVez" in regra && regra.umaVez) {
+      // skipDuplicates: o CHK_UMAVEZ_REUTILIZAVEL e a duplicata pagam de novo com o cupom já usado.
+      await tx.couponUse.createMany({
+        data: [{ sessionId, codigo: snap.cupom!, orderId: id }],
+        skipDuplicates: true,
+      });
+    }
+
+    if (duplicata) {
+      // O pedido duplicado não conta para o contador (não encadeia um terceiro) e encerra a janela.
+      await limpar();
+      return { tipo: "pedido", order, criado: true };
+    }
+    const pagos = row.card_orders_paid + 1;
+    // ⚠️ Bug proposital (CHK_PAGAMENTO_DUPLICADO): na 2ª, 4ª... compra por cartão aprovado da sessão,
+    // o carrinho não esvazia: fica retido por 3 s (hora real) e um 2º envio com chave nova paga de novo.
+    if (duplicaBug && pagos % 2 === 0) {
+      await tx.testSession.update({
+        where: { id: sessionId },
+        data: {
+          orderSeq: row.order_seq + 1,
+          cardOrdersPaid: pagos,
+          cartHoldUntil: new Date(this.realNow().getTime() + JANELA_DUPLICADO_MS),
+        },
+      });
+    } else {
+      await limpar({ cardOrdersPaid: pagos });
+    }
+    return { tipo: "pedido", order, criado: true };
+  }
+
+  /**
+   * O "carrinho retido" do CHK_PAGAMENTO_DUPLICADO: os itens e o cupom do último pedido pago por cartão,
+   * com o preço vigente. O cupom não é conferido de novo (o `UMAVEZ` dá desconto nos dois pedidos).
+   */
+  private async retainedSnapshot(tx: Db, session: TestSession): Promise<CartSnapshot | null> {
+    const ultimo = await tx.order.findFirst({
+      where: { sessionId: session.id, status: "pago", pagamentoTipo: "cartao" },
+      orderBy: { numero: "desc" },
+      include: { items: { orderBy: { id: "asc" } } },
+    });
+    if (!ultimo) return null;
+    const vigentes = await this.catalog.vigentes(session);
+    const itens = ultimo.items.flatMap((i) => {
+      const v = vigentes.get(i.gameId);
+      return v ? [{ jogoId: i.gameId, ...v }] : [];
+    });
+    const opts = this.cart.opts(session);
+    const regra = ultimo.cupom && Object.hasOwn(COUPONS, ultimo.cupom) ? COUPONS[ultimo.cupom] : undefined;
+    const comCupom = regra ? priceCart(itens, regra, opts) : null;
+    return comCupom && !comCupom.recusa
+      ? { itens, cupom: ultimo.cupom, totais: comCupom, aviso: null }
+      : { itens, cupom: null, totais: priceCart(itens, null, opts), aviso: null };
+  }
+}

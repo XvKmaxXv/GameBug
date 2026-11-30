@@ -15,6 +15,7 @@ import type { ZodError } from "zod";
 export const PROBLEM_TITLES: Readonly<Record<number, string>> = {
   400: "Requisição inválida",
   401: "Não autenticado",
+  402: "Pagamento recusado",
   403: "Acesso negado",
   404: "Não encontrado",
   405: "Método não permitido",
@@ -46,11 +47,29 @@ function exposedClientStatus(exception: unknown): number | undefined {
 
 const titleFor = (status: number) => PROBLEM_TITLES[status] ?? (status >= 500 ? "Erro interno" : "Erro");
 
-/** Exceção com `detail` em pt-BR (e opcionalmente a lista de erros de validação). */
+/** Membros extras do Problem Details (RFC 9457, seção 3.2), como o `carrinho` do 409 de preço mudado. */
+export type ProblemExtensions = Readonly<Record<string, unknown>>;
+
+/** Membros que uma extensão não pode sobrescrever. */
+const RESERVED = new Set(["type", "title", "status", "detail", "errors"]);
+
+/** Exceção com `detail` em pt-BR (e opcionalmente a lista de erros de validação e extensões). */
 export class ProblemException extends HttpException {
-  constructor(status: number, detail: string, errors?: ProblemDetails["errors"]) {
-    super({ detail, errors }, status);
+  constructor(
+    status: number,
+    detail: string,
+    errors?: ProblemDetails["errors"],
+    extensions?: ProblemExtensions,
+  ) {
+    super({ detail, errors, extensions }, status);
   }
+}
+
+function extensionsOf(body: unknown): ProblemExtensions {
+  if (typeof body !== "object" || body === null || !("extensions" in body)) return {};
+  const ext = body.extensions;
+  if (typeof ext !== "object" || ext === null) return {};
+  return Object.fromEntries(Object.entries(ext).filter(([k]) => !RESERVED.has(k)));
 }
 
 function zodErrors(error: ZodError): NonNullable<ProblemDetails["errors"]> {
@@ -88,7 +107,7 @@ export class ProblemDetailsFilter implements ExceptionFilter {
     const req = http.getRequest<Request>();
     const res = http.getResponse<Response>();
 
-    let problem: ProblemDetails;
+    let problem: ProblemDetails & ProblemExtensions;
     if (exception instanceof ZodValidationException) {
       problem = {
         type: "about:blank",
@@ -110,6 +129,7 @@ export class ProblemDetailsFilter implements ExceptionFilter {
         status,
         detail: detailOf(exception, req),
         ...(errors ? { errors } : {}),
+        ...extensionsOf(body),
       };
     } else if (exposedClientStatus(exception) !== undefined) {
       const status = exposedClientStatus(exception)!;
