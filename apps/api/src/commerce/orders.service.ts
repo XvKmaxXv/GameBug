@@ -7,6 +7,7 @@ import { ProblemException } from "../common/problem-details.filter";
 import { ENV } from "../config/env.module";
 import type { Env } from "../config/env";
 import { PrismaService } from "../prisma/prisma.service";
+import { CUPOM_JA_USADO } from "./coupons";
 import { applyPaidEffects, CheckoutService, INCLUDE, toOrder } from "./checkout.service";
 import { CommerceState } from "./initial-state";
 
@@ -83,9 +84,18 @@ export class OrdersService {
       const order = await tx.order.findFirst({ where: { id, sessionId: session.id }, include: INCLUDE });
       if (!order) throw naoEncontrado();
       if (order.pagamentoTipo !== "pix") throw new ProblemException(HttpStatus.CONFLICT, NAO_E_PIX);
-      if (order.status === "pago") return { order, confirmado: false };
+      if (order.status === "pago") return { order, confirmado: false, agora };
       if (order.pixExpiraEm !== null && order.pixExpiraEm <= agora) {
         throw new ProblemException(HttpStatus.CONFLICT, PIX_EXPIRADO);
+      }
+
+      // O cupom de uso único já consumido por OUTRO pedido: este Pix não confirma e fica aguardando até vencer.
+      // ⚠️ Bug proposital (CHK_UMAVEZ_REUTILIZAVEL): não confere se o cupom já foi usado.
+      if (order.cupom === "UMAVEZ" && !isActive(session, "CHK_UMAVEZ_REUTILIZAVEL", this.env)) {
+        const uso = await tx.couponUse.findUnique({
+          where: { sessionId_codigo: { sessionId: session.id, codigo: order.cupom } },
+        });
+        if (uso && uso.orderId !== id) throw new ProblemException(HttpStatus.CONFLICT, CUPOM_JA_USADO);
       }
 
       await tx.order.update({ where: { id }, data: { status: "pago" } });
@@ -96,11 +106,11 @@ export class OrdersService {
         cupom: order.cupom,
         pagoEm: agora,
       });
-      return { order: { ...order, status: "pago" as const }, confirmado: true };
+      return { order: { ...order, status: "pago" as const }, confirmado: true, agora };
     });
 
     const res = toOrder(r.order, session);
-    if (r.confirmado) await this.checkout.sendEmail(res, { origin, sentAt: now(session) });
+    if (r.confirmado) await this.checkout.sendEmail(res, { origin, sentAt: r.agora });
     return res;
   }
 }

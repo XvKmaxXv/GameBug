@@ -172,6 +172,38 @@ describe("pedidos e Pix", () => {
     });
   });
 
+  describe("dois Pix com UMAVEZ", () => {
+    const doisPix = async (c: ReturnType<typeof cliente>) => {
+      const ids: Order[] = [];
+      for (const jogo of [VALE, NOITE]) {
+        await c.add(jogo);
+        const r = await c.comprar({ tipo: "pix" }, "UMAVEZ");
+        expect([200, 201], r.text).toContain(r.status); // o checkout_bug_user responde 200 (CHK_STATUS_201_VIRA_200)
+        ids.push(r.body as Order);
+      }
+      return ids;
+    };
+
+    it("qa_user: o 1º confirma, o 2º dá 409 e continua aguardando", async () => {
+      const [a, b] = await doisPix(qa);
+      expect((await qa.post(`/api/orders/${a!.id}/pix/confirm`)).status).toBe(200);
+      const r = await qa.post(`/api/orders/${b!.id}/pix/confirm`);
+      expect(r.status).toBe(409);
+      expect(r.body.detail).toBe("Você já usou este cupom.");
+      expect((await qa.get(`/api/orders/${b!.id}`)).body.status).toBe("aguardando_pagamento");
+      const lib = (await qa.get("/api/library")).body as { jogo_id: number }[];
+      expect(lib.map((l) => l.jogo_id)).toContain(VALE);
+      expect(lib.map((l) => l.jogo_id)).not.toContain(NOITE);
+    });
+
+    it("CHK_UMAVEZ_REUTILIZAVEL (checkout_bug_user): os dois confirmam", async () => {
+      const bug = cliente((await login(server, "checkout_bug_user")).accessToken);
+      const [a, b] = await doisPix(bug);
+      expect((await bug.post(`/api/orders/${a!.id}/pix/confirm`)).status).toBe(200);
+      expect((await bug.post(`/api/orders/${b!.id}/pix/confirm`)).status).toBe(200);
+    });
+  });
+
   it("isolamento: a sessão B não vê o pedido da A e tem biblioteca própria", async () => {
     await qa.add(VALE);
     const o = (await qa.comprar({ tipo: "pix" })).body as Order;

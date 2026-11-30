@@ -99,6 +99,7 @@ Em radio: "Cartão de crédito" ou "Pix".
 - Passado o prazo, o pedido vira **expirado** (calculado na leitura, pelo relógio da sessão). Simular o pagamento de um Pix expirado é recusado.
 - Enquanto um Pix aguarda, os jogos dele **não podem entrar em outro carrinho**.
 - Confirmar o Pix de um pedido pago com cartão é recusado.
+- Dois Pix aguardando com `UMAVEZ`: só o primeiro a ser confirmado vale. Confirmar o segundo é recusado (409 "Você já usou este cupom."), e ele continua aguardando pagamento até vencer.
 
 ## Pedidos (`/pedidos` e `/pedidos/{id}`)
 
@@ -196,6 +197,7 @@ Dados inválidos do formulário (nome, CPF, e-mail, número, nome no cartão, va
 - **Dado** um Pix aguardando, **quando** adiciono um dos seus jogos ao carrinho, **então** recebo 409 "Este jogo está num pedido aguardando pagamento.".
 - **Dado** um Pix aguardando, **quando** clico em "Simular pagamento", **então** o pedido fica `pago`, os jogos entram na biblioteca e chega o e-mail "Pedido GB-XXXX confirmado".
 - **Dado** um Pix aguardando e o relógio avançado 31 minutos, **quando** abro o pedido, **então** o status é `expirado`, e "Simular pagamento" responde 409 "Este Pix expirou.".
+- **Dado** dois Pix aguardando com `UMAVEZ`, **quando** confirmo o primeiro e depois o segundo, **então** o primeiro fica `pago` e o segundo responde 409 "Você já usou este cupom." e continua `aguardando_pagamento`.
 - **Dado** um pedido pago com cartão, **quando** tento confirmar o Pix dele, **então** recebo 409 "Este pedido não é Pix.".
 - **Dado** o id de um pedido de outra sessão, **quando** o consulto, **então** recebo 404 "Pedido não encontrado.".
 - **Dado** o login feito, **quando** adiciono ou removo um jogo, **então** o número no ícone do carrinho muda na hora.
