@@ -4,6 +4,7 @@ import { RequireAuth } from "./auth/RequireAuth";
 import { AppLayout } from "./layout/AppLayout";
 import { useResetCommerce } from "./commerce/useCart";
 import { CartPage } from "./pages/CartPage";
+import { CheckoutPage } from "./pages/CheckoutPage";
 import { ConfirmPage } from "./pages/ConfirmPage";
 import { DocsPage } from "./pages/DocsPage";
 import { ForgotPasswordPage } from "./pages/ForgotPasswordPage";
@@ -47,6 +48,14 @@ export function App() {
             element={
               <RequireAuth>
                 <CartPage />
+              </RequireAuth>
+            }
+          />
+          <Route
+            path="checkout"
+            element={
+              <RequireAuth>
+                <CheckoutPage />
               </RequireAuth>
             }
           />
