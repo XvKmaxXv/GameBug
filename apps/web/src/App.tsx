@@ -2,6 +2,7 @@ import { Route, Routes } from "react-router-dom";
 import { AuthProvider } from "./auth/AuthProvider";
 import { RequireAuth } from "./auth/RequireAuth";
 import { AppLayout } from "./layout/AppLayout";
+import { useResetCommerce } from "./commerce/useCart";
 import { CartPage } from "./pages/CartPage";
 import { ConfirmPage } from "./pages/ConfirmPage";
 import { DocsPage } from "./pages/DocsPage";
@@ -17,9 +18,16 @@ import { NotFoundPage } from "./pages/NotFoundPage";
 import { RegisterPage } from "./pages/RegisterPage";
 import { ResetPasswordPage } from "./pages/ResetPasswordPage";
 
+/** Fica dentro do AuthProvider: limpa o cache de compras quando a sessão muda. */
+function CommerceReset() {
+  useResetCommerce();
+  return null;
+}
+
 export function App() {
   return (
     <AuthProvider>
+      <CommerceReset />
       <Routes>
         <Route element={<AppLayout />}>
           <Route index element={<HomePage />} />

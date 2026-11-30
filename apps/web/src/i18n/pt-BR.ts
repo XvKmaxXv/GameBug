@@ -148,6 +148,7 @@ export const t = {
     aplicando: "Aplicando...",
     cupomAplicado: (codigo: string) => `Cupom ${codigo}`,
     removerCupom: "Remover",
+    removerCupomRotulo: "Remover cupom",
     subtotal: "Subtotal",
     desconto: "Desconto",
     total: "Total",

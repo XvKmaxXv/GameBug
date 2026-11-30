@@ -369,26 +369,27 @@ function BotaoComprar({ jogo, logado }: { jogo: GameDetail; logado: boolean }) {
     }
   };
 
-  let botao: ReactNode;
-  if (jogo.na_biblioteca) {
-    botao = (
-      <Button type="button" disabled>
-        {t.detalhe.naBiblioteca}
-      </Button>
-    );
-  } else if (noCarrinho) {
-    botao = (
-      <Button type="button" disabled>
-        {t.detalhe.noCarrinho}
-      </Button>
-    );
-  } else {
-    botao = (
-      <Button type="button" disabled={enviando} onClick={() => void comprar()}>
-        {enviando ? t.detalhe.adicionando : t.detalhe.comprar}
-      </Button>
-    );
-  }
+  // aria-disabled (e não disabled) mantém o foco no botão quando ele muda de texto.
+  const rotulo = jogo.na_biblioteca
+    ? t.detalhe.naBiblioteca
+    : noCarrinho
+      ? t.detalhe.noCarrinho
+      : enviando
+        ? t.detalhe.adicionando
+        : t.detalhe.comprar;
+  const inativo = jogo.na_biblioteca || noCarrinho || enviando;
+  const botao: ReactNode = (
+    <Button
+      type="button"
+      aria-disabled={inativo || undefined}
+      className="aria-disabled:pointer-events-none aria-disabled:opacity-50"
+      onClick={() => {
+        if (!inativo) void comprar();
+      }}
+    >
+      {rotulo}
+    </Button>
+  );
 
   return (
     <>

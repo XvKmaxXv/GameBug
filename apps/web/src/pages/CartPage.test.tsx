@@ -35,6 +35,7 @@ afterEach(() => {
 /** Carrinho com um item, em que o POST do cupom só responde depois de `soltar()`. */
 function cupomLento() {
   let soltar = () => {};
+  let respondidas = 0;
   const segura = new Promise<void>((r) => (soltar = r));
   const fetchMock = mockApi({
     "GET /cart": { status: 200, body: cart([A]) },
@@ -42,10 +43,12 @@ function cupomLento() {
   });
   const base = fetchMock.getMockImplementation()!;
   fetchMock.mockImplementation(async (url, init) => {
-    if (url === "/api/cart/coupon") await segura;
+    if (url !== "/api/cart/coupon") return base(url, init);
+    await segura;
+    respondidas++;
     return base(url, init);
   });
-  return () => soltar();
+  return { soltar: () => soltar(), respondidas: () => respondidas };
 }
 
 describe("CartPage", () => {
@@ -99,23 +102,23 @@ describe("CartPage", () => {
     expect(screen.getByTestId("carrinho-total")).toHaveTextContent(brl("R$ 90,00"));
     expect(screen.queryByRole("alert")).toBeNull();
     expect(sentBody(fetchMock, 2)).toEqual({ codigo: "bemvindo10" });
-    await userEvent.click(screen.getByTestId("carrinho-cupom-remover"));
+    await userEvent.click(screen.getByRole("button", { name: "Remover cupom" }));
     await waitFor(() => expect(screen.queryByTestId("carrinho-desconto")).toBeNull());
     expect(screen.getByTestId("carrinho-total")).toHaveTextContent(brl("R$ 100,00"));
   });
 
   test("Aplicando... e botão desativado; com a variação, nada disso", async () => {
-    const soltar = cupomLento();
+    const lento = cupomLento();
     abrir();
     await userEvent.type(await screen.findByTestId("carrinho-cupom"), "x");
     await userEvent.click(screen.getByTestId("carrinho-cupom-aplicar"));
     expect(await screen.findByRole("button", { name: "Aplicando..." })).toBeDisabled();
-    soltar();
+    lento.soltar();
     await screen.findByRole("button", { name: "Aplicar" });
     cleanup();
 
     ligarVariacoes(APPLY_QUIET);
-    const soltar2 = cupomLento();
+    const lento2 = cupomLento();
     abrir();
     await userEvent.type(await screen.findByTestId("carrinho-cupom"), "x");
     await esperar(50); // as flags são lidas de forma assíncrona
@@ -123,7 +126,9 @@ describe("CartPage", () => {
     const aplicar = screen.getByTestId("carrinho-cupom-aplicar");
     expect(aplicar).toHaveTextContent("Aplicar");
     expect(aplicar).toBeEnabled();
-    soltar2();
+    lento2.soltar();
+    await waitFor(() => expect(lento2.respondidas()).toBe(1));
+    await waitFor(() => expect(screen.getByTestId("carrinho-cupom")).toHaveValue(""));
   });
 
   test("aviso_cupom aparece", async () => {

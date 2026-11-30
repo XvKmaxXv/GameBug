@@ -1,7 +1,31 @@
 import type { Cart } from "@gamebug/shared";
+import { useEffect } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "@/auth/AuthProvider";
-import { addToCart, applyCoupon, CART_KEY, fetchCart, removeCoupon, removeFromCart } from "./api";
+import {
+  addToCart,
+  applyCoupon,
+  CART_KEY,
+  fetchCart,
+  LIBRARY_KEY,
+  ORDERS_KEY,
+  removeCoupon,
+  removeFromCart,
+} from "./api";
+
+const RAIZES = [CART_KEY[0], ORDERS_KEY[0], LIBRARY_KEY[0]] as readonly unknown[];
+
+/** Descarta o que o cache guarda das compras quando a sessão deixa de valer (saída, expiração, troca de usuário). */
+export function useResetCommerce() {
+  const { status, me } = useAuth();
+  const client = useQueryClient();
+  const sessao = status === "logado" ? (me?.sessao.id ?? "") : "";
+  useEffect(() => {
+    return () => {
+      client.removeQueries({ predicate: (q) => RAIZES.includes(q.queryKey[0]) });
+    };
+  }, [client, sessao]);
+}
 
 /**
  * Carrinho da sessão (só com login) e as ações que o alteram. A resposta de cada ação vai direto

@@ -20,7 +20,7 @@ function Cupom({
   aplicar: (codigo: string) => Promise<unknown>;
   remover: () => Promise<unknown>;
 }) {
-  const silencioso = useVariant(APPLY_QUIET);
+  const variacao = useVariant(APPLY_QUIET);
   const [texto, setTexto] = useState("");
   const [enviando, setEnviando] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
@@ -48,17 +48,18 @@ function Cupom({
     }
   };
 
-  const mostrarEnvio = enviando && !silencioso;
+  const indicar = enviando && !variacao;
 
   return (
     <div className="flex flex-col gap-2">
       {codigo && (
         <div className="flex flex-wrap items-center gap-3 text-sm text-slate-100">
-          <span data-testid="carrinho-cupom-aplicado">{t.carrinho.cupomAplicado(codigo)}</span>
+          <span>{t.carrinho.cupomAplicado(codigo)}</span>
           <span className="text-emerald-300">- {formatBRL(desconto)}</span>
           <Button
             type="button"
             variant="outline"
+            aria-label={t.carrinho.removerCupomRotulo}
             data-testid="carrinho-cupom-remover"
             onClick={() => void tirar()}
           >
@@ -81,8 +82,8 @@ function Cupom({
             className={inputClass}
           />
         </div>
-        <Button type="submit" data-testid="carrinho-cupom-aplicar" disabled={mostrarEnvio}>
-          {mostrarEnvio ? t.carrinho.aplicando : t.carrinho.aplicar}
+        <Button type="submit" data-testid="carrinho-cupom-aplicar" disabled={indicar}>
+          {indicar ? t.carrinho.aplicando : t.carrinho.aplicar}
         </Button>
       </form>
       {erro && (

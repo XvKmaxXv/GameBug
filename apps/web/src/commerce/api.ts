@@ -4,6 +4,9 @@ import { apiFetch, apiPost } from "@/api/client";
 /** Chave do carrinho no cache: toda mutação do carrinho grava a resposta aqui. */
 export const CART_KEY = ["cart"] as const;
 
+export const ORDERS_KEY = ["orders"] as const;
+export const LIBRARY_KEY = ["library"] as const;
+
 export const fetchCart = () => apiFetch<Cart>("/cart");
 export const addToCart = (jogoId: number) => apiPost<Cart>("/cart/items", { jogo_id: jogoId });
 export const removeFromCart = (jogoId: number) =>

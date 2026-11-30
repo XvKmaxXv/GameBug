@@ -1,5 +1,6 @@
 import { useRef } from "react";
 import { Link } from "react-router-dom";
+import { useAuth } from "@/auth/AuthProvider";
 import { t } from "@/i18n/pt-BR";
 import { BADGE_LAZY } from "@/presentation/ids";
 import { useVariant } from "@/presentation/useVariant";
@@ -8,14 +9,17 @@ import { useCart } from "./useCart";
 /** Link do carrinho com a quantidade de itens (só para quem tem login). */
 export function CartBadge() {
   const { data } = useCart();
-  const retida = useVariant(BADGE_LAZY);
-  const maior = useRef(0);
+  const { me } = useAuth();
+  const variacao = useVariant(BADGE_LAZY);
+  const topo = useRef({ sessao: "", valor: 0 });
+  const sessao = me?.sessao.id ?? "";
+  if (topo.current.sessao !== sessao) topo.current = { sessao, valor: 0 };
 
   const real = data?.quantidade;
   let mostrada = real;
   if (real !== undefined) {
-    maior.current = Math.max(maior.current, real);
-    if (retida) mostrada = maior.current;
+    topo.current.valor = Math.max(topo.current.valor, real);
+    if (variacao) mostrada = topo.current.valor;
   }
 
   return (
@@ -35,7 +39,6 @@ export function CartBadge() {
       </svg>
       {mostrada !== undefined && mostrada > 0 && (
         <span
-          data-testid="header-carrinho-quantidade"
           aria-hidden="true"
           className="rounded-full bg-violet-600 px-1.5 text-xs font-semibold text-white"
         >

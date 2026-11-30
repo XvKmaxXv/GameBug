@@ -3,6 +3,7 @@ import { cleanup, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, test, vi } from "vitest";
 import { Route, Routes, useLocation } from "react-router-dom";
+import { cart } from "@/commerce/test-cart";
 import { jogo, logado, ME_QA, renderComAuth } from "@/catalog/test-utils";
 import { GameDetailPage } from "./GameDetailPage";
 
@@ -50,26 +51,7 @@ interface Opcoes {
   noCarrinho?: boolean;
 }
 
-function carrinho(itens: number[]) {
-  return {
-    itens: itens.map((id) => ({
-      jogo_id: id,
-      slug: "farol-de-cobre",
-      nome: "Farol de Cobre",
-      preco: 89.9,
-      preco_promocional: null,
-      em_promocao: false,
-      preco_vigente: 89.9,
-    })),
-    quantidade: itens.length,
-    subtotal: 89.9 * itens.length,
-    cupom: null,
-    desconto_cupom: 0,
-    total: 89.9 * itens.length,
-    aviso_cupom: null,
-    agora: "2026-01-10T12:00:00.000Z",
-  };
-}
+const carrinho = (ids: number[]) => cart(ids.map((id) => ({ id, slug: "farol-de-cobre", preco: 89.9 })));
 
 function api(o: Opcoes = {}) {
   const lista: Review[] = Array.from({ length: o.avaliacoes ?? 7 }, (_, i) => avaliacao(i + 1));
@@ -188,7 +170,9 @@ describe("GameDetailPage", () => {
     await userEvent.click(await screen.findByRole("button", { name: "Comprar" }));
     expect(await screen.findByRole("status")).toHaveTextContent("Adicionado ao carrinho");
     expect(screen.getByRole("link", { name: "Ver carrinho" })).toHaveAttribute("href", "/carrinho");
-    expect(await screen.findByRole("button", { name: "No carrinho" })).toBeDisabled();
+    const noCarrinho = await screen.findByRole("button", { name: "No carrinho" });
+    expect(noCarrinho).toHaveAttribute("aria-disabled", "true");
+    expect(noCarrinho).toHaveFocus();
     const post = fetchMock.mock.calls.find(([u]) => u === "/api/cart/items");
     expect(JSON.parse((post?.[1] as RequestInit).body as string)).toEqual({ jogo_id: 7 });
   });
@@ -196,13 +180,19 @@ describe("GameDetailPage", () => {
   test("jogo já no carrinho abre como No carrinho", async () => {
     api({ noCarrinho: true });
     abrir(logado);
-    expect(await screen.findByRole("button", { name: "No carrinho" })).toBeDisabled();
+    expect(await screen.findByRole("button", { name: "No carrinho" })).toHaveAttribute(
+      "aria-disabled",
+      "true",
+    );
   });
 
   test("na_biblioteca mostra Na sua biblioteca", async () => {
     api({ jogo: detalhe({ na_biblioteca: true }) });
     abrir(logado);
-    expect(await screen.findByRole("button", { name: "Na sua biblioteca" })).toBeDisabled();
+    expect(await screen.findByRole("button", { name: "Na sua biblioteca" })).toHaveAttribute(
+      "aria-disabled",
+      "true",
+    );
   });
 
   test("anônimo vai para o login com volta", async () => {
