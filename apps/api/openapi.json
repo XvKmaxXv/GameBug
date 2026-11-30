@@ -890,6 +890,30 @@
         ],
         "type": "object"
       },
+      "LibraryItemDto": {
+        "properties": {
+          "comprado_em": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "jogo_id": {
+            "type": "integer"
+          },
+          "nome": {
+            "type": "string"
+          },
+          "slug": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "jogo_id",
+          "slug",
+          "nome",
+          "comprado_em"
+        ],
+        "type": "object"
+      },
       "LoginRequestDto": {
         "properties": {
           "seed": {
@@ -2691,6 +2715,67 @@
         "summary": "Marcar como lido",
         "tags": [
           "Caixa de e-mail"
+        ]
+      }
+    },
+    "/api/library": {
+      "get": {
+        "description": "Exige login. Lista os jogos comprados na sessão, da compra mais nova para a mais antiga. Os usuários de teste começam com 2 jogos (Torres de Cristal e Arena de Gelo, de 2 pedidos pagos antes do início da sessão); as contas do cadastro começam vazias. O reset dos dados de teste volta a esse estado.",
+        "operationId": "LibraryController_list",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "example": [
+                  {
+                    "comprado_em": "2026-01-08T14:00:00.000Z",
+                    "jogo_id": 17,
+                    "nome": "Arena de Gelo",
+                    "slug": "arena-de-gelo"
+                  },
+                  {
+                    "comprado_em": "2025-12-19T14:00:00.000Z",
+                    "jogo_id": 23,
+                    "nome": "Torres de Cristal",
+                    "slug": "torres-de-cristal"
+                  }
+                ],
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/LibraryItemDto"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Jogos comprados."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "Sessão expirada ou inválida.",
+                  "status": 401,
+                  "title": "Não autenticado",
+                  "type": "about:blank"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "Sem sessão válida."
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Jogos comprados",
+        "tags": [
+          "Biblioteca"
         ]
       }
     },

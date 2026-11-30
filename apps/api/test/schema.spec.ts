@@ -44,3 +44,19 @@ describe("esquema da autenticação", () => {
     ).rejects.toThrow(/clock_offset/);
   });
 });
+
+describe("esquema da compra", () => {
+  it("tabelas da compra existem", async () => {
+    const rows = await prisma.$queryRaw<{ table_name: string }[]>`
+      SELECT table_name FROM information_schema.tables WHERE table_schema = 'public'`;
+    const nomes = rows.map((r) => r.table_name);
+    for (const t of ["cart_items", "orders", "order_items", "library_entries", "coupon_uses"])
+      expect(nomes).toContain(t);
+  });
+
+  it("test_sessions ganha os campos da compra", async () => {
+    const cols = await columns("test_sessions");
+    for (const c of ["cart_coupon", "commerce_init_at", "order_seq", "card_orders_paid", "cart_hold_until"])
+      expect(cols).toContain(c);
+  });
+});

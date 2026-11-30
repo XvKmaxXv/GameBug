@@ -38,7 +38,21 @@ model TestSession {
   catalogListCalls       Int             @default(0) @map("catalog_list_calls")
   /// Avaliações criadas nesta sessão (base do bug de avaliação duplicada).
   reviewsCreated         Int             @default(0) @map("reviews_created")
+  /// Código do cupom aplicado ao carrinho (null = sem cupom).
+  cartCoupon             String?         @map("cart_coupon")
+  /// Quando o estado inicial da compra foi criado (null = ainda não; o reset volta a null).
+  commerceInitAt         DateTime?       @map("commerce_init_at") @db.Timestamptz(3)
+  /// Último número de pedido usado na sessão (GB-0001, GB-0002...).
+  orderSeq               Int             @default(0) @map("order_seq")
+  /// Pedidos pagos com cartão nesta sessão (base de bugs intermitentes do checkout).
+  cardOrdersPaid         Int             @default(0) @map("card_orders_paid")
+  /// Hora REAL até a qual o carrinho fica retido depois de um pagamento (só o CHK_PAGAMENTO_DUPLICADO usa).
+  cartHoldUntil          DateTime?       @map("cart_hold_until") @db.Timestamptz(3)
   sessionReviews         SessionReview[]
+  cartItems              CartItem[]
+  orders                 Order[]
+  libraryEntries         LibraryEntry[]
+  couponUses             CouponUse[]
   events                 SessionEvent[]
   refreshTokens          RefreshToken[]
 
@@ -184,6 +198,9 @@ model Game {
   platforms          GamePlatform[]
   fixedReviews       FixedReview[]
   sessionReviews     SessionReview[]
+  cartItems          CartItem[]
+  orderItems         OrderItem[]
+  libraryEntries     LibraryEntry[]
 
   @@map("games")
 }
@@ -238,4 +255,108 @@ model SessionReview {
 
   @@index([sessionId, gameId])
   @@map("session_reviews")
+}
+
+/// Item do carrinho da sessão. Só compra; cada jogo uma vez. O preço é calculado na leitura (relógio da sessão).
+model CartItem {
+  sessionId String      @map("session_id") @db.Uuid
+  session   TestSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  gameId    Int         @map("game_id")
+  game      Game        @relation(fields: [gameId], references: [id], onDelete: Cascade)
+  /// Hora do relógio do produto da sessão.
+  addedAt   DateTime    @map("added_at") @db.Timestamptz(3)
+
+  @@id([sessionId, gameId])
+  @@map("cart_items")
+}
+
+/// `expirado` é calculado na leitura (Pix vencido), mas pode ficar gravado.
+enum OrderStatus {
+  pago
+  aguardando_pagamento
+  recusado
+  expirado
+
+  @@map("order_status")
+}
+
+enum PaymentType {
+  cartao
+  pix
+
+  @@map("payment_type")
+}
+
+/// Pedido da sessão. Valores em centavos; `createdAt` segue o relógio do produto da sessão.
+model Order {
+  id               String         @id @default(uuid()) @db.Uuid
+  sessionId        String         @map("session_id") @db.Uuid
+  session          TestSession    @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  /// Número legível e sequencial na sessão (GB-0001).
+  numero           String
+  status           OrderStatus
+  createdAt        DateTime       @map("created_at") @db.Timestamptz(3)
+  subtotalCentavos Int            @map("subtotal_centavos")
+  cupom            String?
+  descontoCentavos Int            @map("desconto_centavos")
+  totalCentavos    Int            @map("total_centavos")
+  pagamentoTipo    PaymentType    @map("pagamento_tipo")
+  cartaoFinal      String?        @map("cartao_final")
+  parcelas         Int?
+  pixCodigo        String?        @map("pix_codigo")
+  /// Prazo do Pix, no relógio do produto da sessão.
+  pixExpiraEm      DateTime?      @map("pix_expira_em") @db.Timestamptz(3)
+  compradorNome    String         @map("comprador_nome")
+  compradorEmail   String         @map("comprador_email")
+  /// Cabeçalho Idempotency-Key do checkout (null nos pedidos do estado inicial).
+  idempotencyKey   String?        @map("idempotency_key")
+  items            OrderItem[]
+  libraryEntries   LibraryEntry[]
+  couponUses       CouponUse[]
+
+  @@unique([sessionId, idempotencyKey])
+  @@index([sessionId, createdAt])
+  @@map("orders")
+}
+
+/// Item do pedido com o preço pago e o original (diferem quando havia promoção). Centavos.
+model OrderItem {
+  id                    Int    @id @default(autoincrement())
+  orderId               String @map("order_id") @db.Uuid
+  order                 Order  @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  gameId                Int    @map("game_id")
+  game                  Game   @relation(fields: [gameId], references: [id], onDelete: Cascade)
+  precoPagoCentavos     Int    @map("preco_pago_centavos")
+  precoOriginalCentavos Int    @map("preco_original_centavos")
+
+  @@index([orderId])
+  @@map("order_items")
+}
+
+/// Jogo comprado na sessão: uma entrada por jogo (a data é a do primeiro pedido pago).
+model LibraryEntry {
+  sessionId  String      @map("session_id") @db.Uuid
+  session    TestSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  gameId     Int         @map("game_id")
+  game       Game        @relation(fields: [gameId], references: [id], onDelete: Cascade)
+  /// Hora do relógio do produto da sessão.
+  compradoEm DateTime    @map("comprado_em") @db.Timestamptz(3)
+  orderId    String      @map("order_id") @db.Uuid
+  order      Order       @relation(fields: [orderId], references: [id], onDelete: Cascade)
+
+  @@id([sessionId, gameId])
+  @@map("library_entries")
+}
+
+/// Uso de cupom de uso único na sessão. O índice único segura o 2º uso; o bug de cupom reutilizável
+/// pula a conferência e grava com skipDuplicates.
+model CouponUse {
+  sessionId String      @map("session_id") @db.Uuid
+  session   TestSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  codigo    String
+  orderId   String      @map("order_id") @db.Uuid
+  order     Order       @relation(fields: [orderId], references: [id], onDelete: Cascade)
+
+  @@id([sessionId, codigo])
+  @@map("coupon_uses")
 }

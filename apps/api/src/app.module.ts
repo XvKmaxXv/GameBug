@@ -6,6 +6,7 @@ import { HealthController } from "./health/health.controller";
 import { AccountsModule } from "./accounts/accounts.module";
 import { AuthModule } from "./auth/auth.module";
 import { CatalogModule } from "./catalog/catalog.module";
+import { CommerceModule } from "./commerce/commerce.module";
 import { BugsModule } from "./bugs/bugs.module";
 import { PrismaModule } from "./prisma/prisma.module";
 import { SandboxModule } from "./sandbox/sandbox.module";
@@ -45,6 +46,7 @@ function canResolve(id: string): boolean {
     AuthModule,
     AccountsModule,
     CatalogModule,
+    CommerceModule,
     SandboxModule,
     TestToolsModule,
     SessionFlagsModule,
