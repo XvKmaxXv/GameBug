@@ -22,6 +22,7 @@ function suite(nome: string, env: Record<string, string>, ligado: boolean) {
       const auth = (r: request.Test) => r.set("Authorization", `Bearer ${token}`);
       return {
         rentals: () => auth(request(server).get("/api/rentals")),
+        rental: (id: string) => auth(request(server).get(`/api/rentals/${id}`)),
         library: () => auth(request(server).get("/api/library")),
         play: (id: number) => auth(request(server).post(`/api/library/${id}/play`)),
       };
@@ -57,6 +58,12 @@ function suite(nome: string, env: Record<string, string>, ligado: boolean) {
         ((await c.rentals()).body as Rental[]).find((r) => r.status === "expirado")!;
       expect((await expirado(qa)).dias_restantes).toBe(0);
       expect((await expirado(bug)).dias_restantes).toBe(ligado ? -2 : 0);
+      // o desvio é só do GET /api/rentals: biblioteca e detalhe continuam em 0
+      const daBiblioteca = ((await bug.library()).body.alugados as Rental[]).find(
+        (r) => r.status === "expirado",
+      )!;
+      expect(daBiblioteca.dias_restantes).toBe(0);
+      expect((await bug.rental(daBiblioteca.id)).body.dias_restantes).toBe(0);
     });
 
     it(`RNT_LISTA_LENTA ${ligado ? "ligado" : "desligado"}: só GET /api/rentals`, async () => {

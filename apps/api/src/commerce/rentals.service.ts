@@ -195,26 +195,21 @@ export class RentalsService {
 
   /**
    * Aluguéis da sessão: ativos (vence primeiro o mais próximo), agendados, expirados e encerrados.
-   * `lenta`: só o GET /api/rentals passa `true` (a biblioteca também usa a lista e não pode demorar).
+   * `rotaRentals`: só o GET /api/rentals passa `true` (a biblioteca também usa a lista), e só nele valem
+   * RNT_LISTA_LENTA e RNT_DIAS_RESTANTES_NEGATIVO.
    */
-  async list(session: TestSession, lenta = false): Promise<Rental[]> {
+  async list(session: TestSession, rotaRentals = false): Promise<Rental[]> {
     await this.state.ensureInitialized(session);
     // ⚠️ Bug proposital (RNT_LISTA_LENTA): GET /api/rentals demora 6 s.
-    if (lenta && isActive(session, "RNT_LISTA_LENTA", this.env)) await this.sleep(6000);
+    if (rotaRentals && isActive(session, "RNT_LISTA_LENTA", this.env)) await this.sleep(6000);
     const agora = now(session);
+    const negativo = rotaRentals;
     const rows = await this.prisma.rental.findMany({
       where: { sessionId: session.id },
       include: { game: true, rentalOrders: { include: { order: true } } },
     });
     return rows
-      .map((r) => {
-        const rental = toRental(r, agora);
-        // ⚠️ Bug proposital (RNT_DIAS_RESTANTES_NEGATIVO): aluguel expirado mostra os dias restantes sem zerar.
-        if (rental.status === "expirado" && isActive(session, "RNT_DIAS_RESTANTES_NEGATIVO", this.env)) {
-          rental.dias_restantes = daysLeft(r.venceEm, agora);
-        }
-        return rental;
-      })
+      .map((r) => this.exibir(session, toRental(r, agora), r.venceEm, agora, negativo))
       .sort(
         (a, b) =>
           GRUPO[a.status] - GRUPO[b.status] ||
@@ -223,6 +218,25 @@ export class RentalsService {
             : Date.parse(a.vence_em) - Date.parse(b.vence_em)) ||
           a.jogo_id - b.jogo_id,
       );
+  }
+
+  /** Aplica o desvio de dias restantes (só na rota GET /api/rentals, `negativo`). */
+  private exibir(
+    session: TestSession,
+    rental: Rental,
+    venceEm: Date,
+    agora: Date,
+    negativo: boolean,
+  ): Rental {
+    // ⚠️ Bug proposital (RNT_DIAS_RESTANTES_NEGATIVO): aluguel expirado mostra os dias restantes sem zerar.
+    if (
+      negativo &&
+      rental.status === "expirado" &&
+      isActive(session, "RNT_DIAS_RESTANTES_NEGATIVO", this.env)
+    ) {
+      return { ...rental, dias_restantes: daysLeft(venceEm, agora) };
+    }
+    return rental;
   }
 
   /** Um aluguel da sessão (404 se não existe, é de outra sessão ou o id não é uuid). */
@@ -236,11 +250,7 @@ export class RentalsService {
       : null;
     if (!row) throw new ProblemException(HttpStatus.NOT_FOUND, ALUGUEL_NAO_ENCONTRADO);
     const agora = now(session);
-    const rental = toRental(row, agora);
-    if (rental.status === "expirado" && isActive(session, "RNT_DIAS_RESTANTES_NEGATIVO", this.env)) {
-      rental.dias_restantes = daysLeft(row.venceEm, agora);
-    }
-    return rental;
+    return toRental(row, agora);
   }
 
   /** "Jogar": comprado ou aluguel ativo → 200; agendado/expirado → 403; nada → 404. */

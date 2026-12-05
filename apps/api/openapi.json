@@ -4969,7 +4969,7 @@
             "required": true,
             "schema": {
               "example": 20,
-              "type": "number"
+              "type": "string"
             }
           }
         ],
@@ -5049,6 +5049,28 @@
               }
             },
             "description": "O jogo não está na biblioteca nem alugado."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "Os dados enviados são inválidos.",
+                  "errors": [
+                    {
+                      "campo": "jogo_id",
+                      "mensagem": "jogo_id precisa ser um número inteiro"
+                    }
+                  ],
+                  "status": 422,
+                  "title": "Dados inválidos",
+                  "type": "about:blank"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "`jogo_id` não é um número inteiro."
           }
         },
         "security": [

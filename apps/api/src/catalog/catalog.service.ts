@@ -221,12 +221,20 @@ export class CatalogService {
     if (!session) return null;
     await this.commerce.ensureInitialized(session);
     const agora = now(session);
-    const rows = await this.prisma.rental.findMany({ where: { sessionId: session.id, gameId } });
-    for (const r of rows) {
-      const status = rentalStatus(r, agora);
-      if (status === "ativo" || status === "agendado") {
-        return { id: r.id, status, vence_em: r.venceEm.toISOString() };
-      }
+    const rows = await this.prisma.rental.findMany({
+      where: { sessionId: session.id, gameId },
+      orderBy: [{ comecaEm: "asc" }, { id: "asc" }],
+    });
+    const abertos = rows
+      .map((r) => ({ r, status: rentalStatus(r, agora) }))
+      .filter(
+        (x): x is { r: (typeof rows)[number]; status: "ativo" | "agendado" } =>
+          x.status === "ativo" || x.status === "agendado",
+      );
+    // Prefere o ativo; senão o agendado que começa primeiro.
+    const escolhido = abertos.find((x) => x.status === "ativo") ?? abertos[0];
+    if (escolhido) {
+      return { id: escolhido.r.id, status: escolhido.status, vence_em: escolhido.r.venceEm.toISOString() };
     }
     return null;
   }

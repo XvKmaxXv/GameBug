@@ -1,10 +1,11 @@
-import { Controller, Get, HttpCode, HttpStatus, Param, ParseIntPipe, Post, UseGuards } from "@nestjs/common";
+import { Controller, Get, HttpCode, HttpStatus, Param, Post, UseGuards } from "@nestjs/common";
 import {
   ApiBearerAuth,
   ApiForbiddenResponse,
   ApiNotFoundResponse,
   ApiOkResponse,
   ApiParam,
+  ApiUnprocessableEntityResponse,
   ApiOperation,
   ApiTags,
   ApiUnauthorizedResponse,
@@ -12,6 +13,7 @@ import {
 import { type Library, type PlayResponse, librarySchema, playResponseSchema } from "@gamebug/shared";
 import type { TestSession } from "@prisma/client";
 import { createZodDto } from "nestjs-zod";
+import { ProblemException } from "../common/problem-details.filter";
 import { ProblemDetailsDto, UNAUTHORIZED_EXAMPLE } from "../common/problem-details.dto";
 import { CurrentSession } from "../sessions/current-session.decorator";
 import { CurrentSessionGuard } from "../sessions/current-session.guard";
@@ -114,15 +116,28 @@ export class LibraryController {
     type: ProblemDetailsDto,
     example: { type: "about:blank", title: "Não encontrado", status: 404, detail: SEM_ACESSO },
   })
+  @ApiUnprocessableEntityResponse({
+    description: "`jogo_id` não é um número inteiro.",
+    type: ProblemDetailsDto,
+    example: {
+      type: "about:blank",
+      title: "Dados inválidos",
+      status: 422,
+      detail: "Os dados enviados são inválidos.",
+      errors: [{ campo: "jogo_id", mensagem: "jogo_id precisa ser um número inteiro" }],
+    },
+  })
   @ApiUnauthorizedResponse({
     description: "Sem sessão válida.",
     type: ProblemDetailsDto,
     example: UNAUTHORIZED_EXAMPLE,
   })
-  play(
-    @Param("jogo_id", ParseIntPipe) jogoId: number,
-    @CurrentSession() session: TestSession,
-  ): Promise<PlayResponse> {
-    return this.rentals.play(session, jogoId);
+  play(@Param("jogo_id") jogoId: string, @CurrentSession() session: TestSession): Promise<PlayResponse> {
+    if (!/^\d+$/.test(jogoId)) {
+      throw new ProblemException(HttpStatus.UNPROCESSABLE_ENTITY, "Os dados enviados são inválidos.", [
+        { campo: "jogo_id", mensagem: "jogo_id precisa ser um número inteiro" },
+      ]);
+    }
+    return this.rentals.play(session, Number(jogoId));
   }
 }

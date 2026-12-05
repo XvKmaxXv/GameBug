@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import type { INestApplication } from "@nestjs/common";
 import { type Rental, addDays, brasiliaDay, formatDayBr, rentalSchema } from "@gamebug/shared";
 import request from "supertest";
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { GAMES } from "../../src/catalog/data/games";
 import { PrismaService } from "../../src/prisma/prisma.service";
 import { createTestApp } from "../helpers/create-test-app";
@@ -19,13 +19,23 @@ describe("aluguéis, Jogar e detalhe (qa_user)", () => {
   let server: ReturnType<INestApplication["getHttpServer"]>;
   let prisma: PrismaService;
   let token: string;
+  let sessionId: string;
 
   const auth = (r: request.Test) => r.set("Authorization", `Bearer ${token}`);
   const lista = () => auth(request(server).get("/api/rentals"));
   const jogar = (id: number) => auth(request(server).post(`/api/library/${id}/play`));
-  const avancar = (minutos: number) =>
-    auth(request(server).post("/api/test/clock/advance")).send({ minutos });
   const agora = async () => new Date((await auth(request(server).get("/api/cart"))).body.agora as string);
+  /**
+   * Põe o relógio da sessão exatamente em `alvo` (+ `deltaMs`): congela só o `Date` no instante `alvo - deslocamento`
+   * (a menos de 1 s do real, para não vencer o token) e grava o deslocamento da sessão em segundos inteiros.
+   */
+  const relogioEm = async (alvo: Date, deltaMs = 0) => {
+    vi.useRealTimers();
+    const deslocamento = Math.ceil((alvo.getTime() - Date.now()) / 1000);
+    await prisma.testSession.update({ where: { id: sessionId }, data: { clockOffsetSeconds: deslocamento } });
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date(alvo.getTime() - deslocamento * 1000 + deltaMs));
+  };
   const alugar = async (jogo_id: number, dias: number) =>
     auth(request(server).post("/api/cart/items")).send({
       jogo_id,
@@ -56,9 +66,12 @@ describe("aluguéis, Jogar e detalhe (qa_user)", () => {
     prisma = app.get(PrismaService);
   });
   afterAll(async () => app.close());
+  afterEach(() => vi.useRealTimers());
   beforeEach(async () => {
     await truncateAll(prisma);
-    token = (await login(server, "qa_user")).accessToken;
+    const qa = await login(server, "qa_user");
+    token = qa.accessToken;
+    sessionId = qa.sessionId;
   });
 
   it("GET /api/rentals como primeira chamada da sessão: 2 iniciais, ativo antes do expirado", async () => {
@@ -84,6 +97,38 @@ describe("aluguéis, Jogar e detalhe (qa_user)", () => {
     }
   });
 
+  it("GET /api/rentals/{id} como primeira chamada da sessão (id vindo do banco)", async () => {
+    // os ids são aleatórios e só existem depois do estado inicial: a 1ª chamada da sessão (id inexistente)
+    // já cria os 2 aluguéis, e o id da 2ª vem do banco.
+    const nova = await login(server, "qa_user");
+    token = nova.accessToken;
+    sessionId = nova.sessionId;
+    expect(await prisma.rental.count({ where: { sessionId } })).toBe(0);
+    const fantasma = await auth(request(server).get("/api/rentals/0b7e5c52-6f0e-4c1d-9a55-3d1f2f7a9c10"));
+    expect(fantasma.status).toBe(404);
+    expect(await prisma.rental.count({ where: { sessionId } })).toBe(2);
+    const row = await prisma.rental.findFirstOrThrow({
+      where: { sessionId, game: { slug: "noite-sem-lua" } },
+    });
+    const r = await auth(request(server).get(`/api/rentals/${row.id}`));
+    expect(r.status, r.text).toBe(200);
+    expect(r.body).toMatchObject({ id: row.id, slug: "noite-sem-lua", status: "ativo", dias_restantes: 2 });
+  });
+
+  it("detalhe do jogo como primeira chamada da sessão traz o aluguel_atual", async () => {
+    const nova = await login(server, "qa_user");
+    token = nova.accessToken;
+    expect(await prisma.rental.count({ where: { sessionId: nova.sessionId } })).toBe(0);
+    const r = await auth(request(server).get("/api/games/noite-sem-lua"));
+    expect(r.body.aluguel_atual).toMatchObject({ status: "ativo" });
+  });
+
+  it("Jogar com jogo_id não numérico: 422 como as outras rotas com jogo_id", async () => {
+    const r = await auth(request(server).post("/api/library/abc/play"));
+    expect(r.status).toBe(422);
+    expect(r.body.errors).toEqual([{ campo: "jogo_id", mensagem: "jogo_id precisa ser um número inteiro" }]);
+  });
+
   it("exige login", async () => {
     expect((await request(server).get("/api/rentals")).status).toBe(401);
     expect((await request(server).post(`/api/library/${NOITE}/play`)).status).toBe(401);
@@ -91,14 +136,13 @@ describe("aluguéis, Jogar e detalhe (qa_user)", () => {
 
   it("Jogar: 1 s antes do vencimento 200; no vencimento 403 'Seu aluguel expirou.'", async () => {
     const [ativo] = (await lista()).body as Rental[];
-    const falta = Date.parse(ativo!.vence_em) - (await agora()).getTime();
-    await avancar(Math.floor((falta - 1000) / 60000));
-    const antes = (await lista()).body as Rental[];
-    // até o último minuto cheio antes de 1 s do fim, o aluguel ainda está ativo
-    expect(antes[0]).toMatchObject({ slug: "noite-sem-lua", status: "ativo" });
+    const vence = new Date(ativo!.vence_em);
+    await relogioEm(vence, -1000);
+    expect((await agora()).getTime()).toBe(vence.getTime() - 1000);
+    expect(((await lista()).body as Rental[])[0]).toMatchObject({ slug: "noite-sem-lua", status: "ativo" });
     expect((await jogar(NOITE)).status).toBe(200);
-    const restante = Date.parse(ativo!.vence_em) - (await agora()).getTime();
-    await avancar(Math.ceil(restante / 60000));
+    await relogioEm(vence);
+    expect((await agora()).getTime()).toBe(vence.getTime());
     expect(((await lista()).body as Rental[]).find((r) => r.slug === "noite-sem-lua")!.status).toBe(
       "expirado",
     );
@@ -126,10 +170,11 @@ describe("aluguéis, Jogar e detalhe (qa_user)", () => {
     const r = await jogar(vale);
     expect(r.status).toBe(403);
     expect(r.body.detail).toBe(`Seu aluguel começa em ${formatDayBr(inicio)}.`);
-    const falta = Date.parse(ag.comeca_em) - (await agora()).getTime();
-    await avancar(Math.ceil(falta / 60000) - 1);
+    const comeca = new Date(ag.comeca_em);
+    await relogioEm(comeca, -1000);
     expect((await jogar(vale)).status).toBe(403);
-    await avancar(1);
+    await relogioEm(comeca);
+    expect((await agora()).getTime()).toBe(comeca.getTime());
     expect((await jogar(vale)).status, "às 00:00 do início").toBe(200);
   });
 
