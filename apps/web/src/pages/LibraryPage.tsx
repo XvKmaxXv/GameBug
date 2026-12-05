@@ -10,9 +10,9 @@ import { formatDay } from "@/lib/dates";
 export function LibraryPage() {
   const { status } = useAuth();
   const query = useQuery({ queryKey: LIBRARY_KEY, queryFn: fetchLibrary, enabled: status === "logado" });
-  const { data } = query;
+  const comprados = query.data?.comprados;
 
-  if (!data) {
+  if (!comprados) {
     if (query.isError) {
       return (
         <div role="alert" className="mx-auto flex max-w-3xl flex-col items-start gap-4 px-4 py-8">
@@ -33,7 +33,7 @@ export function LibraryPage() {
   return (
     <div className="mx-auto flex max-w-3xl flex-col gap-6 px-4 py-8">
       <h1 className="text-3xl font-bold text-white">{t.biblioteca.titulo}</h1>
-      {data.length === 0 ? (
+      {comprados.length === 0 ? (
         <div className="flex flex-col items-start gap-3">
           <p className="text-slate-200">{t.biblioteca.vazia}</p>
           <Link to="/jogos" className="text-violet-300 underline hover:text-violet-200">
@@ -42,7 +42,7 @@ export function LibraryPage() {
         </div>
       ) : (
         <ul className="flex flex-col gap-3">
-          {data.map((item) => (
+          {comprados.map((item) => (
             <li key={item.jogo_id} className="rounded-lg border border-slate-800 p-3">
               <Link to={`/jogos/${item.slug}`} className="flex items-center gap-4">
                 <GameCover slug={item.slug} nome={item.nome} className="h-20 w-16 shrink-0 rounded" />

@@ -26,3 +26,9 @@ export function maskExpiry(v: string): string {
 export function maskCvv(v: string): string {
   return digitos(v, 3);
 }
+
+/** `DD/MM/AAAA`. */
+export function maskDate(v: string): string {
+  const d = digitos(v, 8);
+  return [d.slice(0, 2), d.slice(2, 4), d.slice(4)].filter(Boolean).join("/");
+}

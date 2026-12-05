@@ -3,6 +3,7 @@ import { useEffect } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "@/auth/AuthProvider";
 import {
+  addRental,
   addToCart,
   applyCoupon,
   CART_KEY,
@@ -11,6 +12,7 @@ import {
   ORDERS_KEY,
   removeCoupon,
   removeFromCart,
+  renewRental,
 } from "./api";
 
 const RAIZES = [CART_KEY[0], ORDERS_KEY[0], LIBRARY_KEY[0]] as readonly unknown[];
@@ -45,6 +47,8 @@ export function useCart() {
   return {
     ...query,
     adicionar: (jogoId: number) => gravar(addToCart(jogoId)),
+    alugar: (jogoId: number, dias: number, inicio: string) => gravar(addRental(jogoId, dias, inicio)),
+    renovar: (id: string, dias: number) => gravar(renewRental(id, dias)),
     remover: (jogoId: number) => gravar(removeFromCart(jogoId)),
     aplicarCupom: (codigo: string) => gravar(applyCoupon(codigo)),
     removerCupom: () => gravar(removeCoupon()),
