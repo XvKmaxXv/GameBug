@@ -1,12 +1,15 @@
-import { Controller, Get, UseGuards } from "@nestjs/common";
+import { Controller, Get, HttpCode, HttpStatus, Param, ParseIntPipe, Post, UseGuards } from "@nestjs/common";
 import {
   ApiBearerAuth,
+  ApiForbiddenResponse,
+  ApiNotFoundResponse,
   ApiOkResponse,
+  ApiParam,
   ApiOperation,
   ApiTags,
   ApiUnauthorizedResponse,
 } from "@nestjs/swagger";
-import { type Library, librarySchema } from "@gamebug/shared";
+import { type Library, type PlayResponse, librarySchema, playResponseSchema } from "@gamebug/shared";
 import type { TestSession } from "@prisma/client";
 import { createZodDto } from "nestjs-zod";
 import { ProblemDetailsDto, UNAUTHORIZED_EXAMPLE } from "../common/problem-details.dto";
@@ -14,8 +17,10 @@ import { CurrentSession } from "../sessions/current-session.decorator";
 import { CurrentSessionGuard } from "../sessions/current-session.guard";
 import { CommerceState } from "./initial-state";
 import { RentalsService } from "./rentals.service";
+import { ALUGUEL_EXPIROU_JOGAR, SEM_ACESSO, aluguelComecaEm } from "./rental-rules";
 
 class LibraryDto extends createZodDto(librarySchema) {}
+class PlayDto extends createZodDto(playResponseSchema) {}
 
 const EXEMPLO: Library = {
   comprados: [
@@ -74,5 +79,50 @@ export class LibraryController {
     const comprados = await this.state.library(session);
     const alugados = await this.rentals.list(session);
     return { comprados, alugados };
+  }
+
+  @Post(":jogo_id/play")
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary: "Jogar",
+    description:
+      "Exige login. Funciona para jogo comprado ou com aluguel `ativo`. Aluguel `agendado` ou `expirado` " +
+      "responde 403; jogo que não está na biblioteca nem alugado, 404.",
+  })
+  @ApiParam({ name: "jogo_id", example: 20, description: "Id do jogo." })
+  @ApiOkResponse({
+    description: "Jogo iniciado.",
+    type: PlayDto,
+    example: { jogo: "Noite sem Lua", iniciado_em: "2026-12-07T15:00:00.000Z" },
+  })
+  @ApiForbiddenResponse({
+    description: "Aluguel agendado ou expirado.",
+    type: ProblemDetailsDto,
+    examples: {
+      agendado: {
+        summary: aluguelComecaEm("2026-12-10"),
+        value: { type: "about:blank", title: "Proibido", status: 403, detail: aluguelComecaEm("2026-12-10") },
+      },
+      expirado: {
+        summary: ALUGUEL_EXPIROU_JOGAR,
+        value: { type: "about:blank", title: "Proibido", status: 403, detail: ALUGUEL_EXPIROU_JOGAR },
+      },
+    },
+  })
+  @ApiNotFoundResponse({
+    description: "O jogo não está na biblioteca nem alugado.",
+    type: ProblemDetailsDto,
+    example: { type: "about:blank", title: "Não encontrado", status: 404, detail: SEM_ACESSO },
+  })
+  @ApiUnauthorizedResponse({
+    description: "Sem sessão válida.",
+    type: ProblemDetailsDto,
+    example: UNAUTHORIZED_EXAMPLE,
+  })
+  play(
+    @Param("jogo_id", ParseIntPipe) jogoId: number,
+    @CurrentSession() session: TestSession,
+  ): Promise<PlayResponse> {
+    return this.rentals.play(session, jogoId);
   }
 }

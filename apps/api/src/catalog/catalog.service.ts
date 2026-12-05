@@ -1,5 +1,12 @@
 import { HttpStatus, Inject, Injectable } from "@nestjs/common";
-import type { GameDetail, GamesPage, GamesQuery, GameSummary, Home } from "@gamebug/shared";
+import {
+  rentalStatus,
+  type GameDetail,
+  type GamesPage,
+  type GamesQuery,
+  type GameSummary,
+  type Home,
+} from "@gamebug/shared";
 import type { Prisma, TestSession } from "@prisma/client";
 import { isActive } from "../bugs/active";
 import { now } from "../clock/clock";
@@ -202,8 +209,26 @@ export class CatalogService {
       promocao_termina_em: v.terminaEm?.toISOString() ?? null,
       destaque: v.row.destaque,
       na_biblioteca: await this.naBiblioteca(v.row.id, session),
-      aluguel_atual: null,
+      aluguel_atual: await this.aluguelAtual(v.row.id, session),
     };
+  }
+
+  /** Com login, o aluguel `ativo` ou `agendado` do jogo (ou null). */
+  private async aluguelAtual(
+    gameId: number,
+    session: TestSession | undefined,
+  ): Promise<GameDetail["aluguel_atual"]> {
+    if (!session) return null;
+    await this.commerce.ensureInitialized(session);
+    const agora = now(session);
+    const rows = await this.prisma.rental.findMany({ where: { sessionId: session.id, gameId } });
+    for (const r of rows) {
+      const status = rentalStatus(r, agora);
+      if (status === "ativo" || status === "agendado") {
+        return { id: r.id, status, vence_em: r.venceEm.toISOString() };
+      }
+    }
+    return null;
   }
 
   /** Com login, se o jogo está na biblioteca da sessão (cria o estado inicial da compra, se faltar). */

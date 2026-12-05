@@ -1,4 +1,4 @@
-import { addDays, brasiliaDay } from "@gamebug/shared";
+import { addDays, brasiliaDay, formatDayBr } from "@gamebug/shared";
 
 export const JA_ALUGA = "Você já aluga este jogo. Use a renovação.";
 export const SO_ALUGUEL_TEM_PERIODO = "Só aluguéis têm período.";
@@ -17,3 +17,7 @@ export const RENOVACAO_MAX_DIAS = 60;
 
 /** Último dia coberto de um aluguel (o vencimento é 00:00 do dia seguinte, em Brasília). */
 export const ultimoDiaCoberto = (venceEm: Date): string => addDays(brasiliaDay(venceEm), -1);
+
+export const ALUGUEL_EXPIROU_JOGAR = "Seu aluguel expirou.";
+export const aluguelComecaEm = (inicio: string): string => `Seu aluguel começa em ${formatDayBr(inicio)}.`;
+export const SEM_ACESSO = "Este jogo não está na sua biblioteca.";

@@ -2,6 +2,7 @@
 import { HttpStatus, Inject, Injectable } from "@nestjs/common";
 import {
   type Cart,
+  type PlayResponse,
   type Rental,
   addDays,
   brasiliaDay,
@@ -26,7 +27,14 @@ import type { Env } from "../config/env";
 import { PrismaService } from "../prisma/prisma.service";
 import { CartService } from "./cart.service";
 import { CommerceState } from "./initial-state";
-import { ALUGUEL_EXPIRADO, ALUGUEL_NAO_ENCONTRADO } from "./rental-rules";
+import {
+  ALUGUEL_EXPIRADO,
+  ALUGUEL_EXPIROU_JOGAR,
+  ALUGUEL_NAO_ENCONTRADO,
+  aluguelComecaEm,
+  SEM_ACESSO,
+} from "./rental-rules";
+import { SLEEP, type Sleep } from "../common/sleep";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -71,6 +79,7 @@ export class RentalsService {
     private readonly cart: CartService,
     private readonly state: CommerceState,
     @Inject(ENV) private readonly env: Env,
+    @Inject(SLEEP) private readonly sleep: Sleep,
   ) {}
 
   /**
@@ -184,15 +193,28 @@ export class RentalsService {
     }
   }
 
-  /** Aluguéis da sessão: ativos (vence primeiro o mais próximo), agendados, expirados e encerrados. */
-  async list(session: TestSession): Promise<Rental[]> {
+  /**
+   * Aluguéis da sessão: ativos (vence primeiro o mais próximo), agendados, expirados e encerrados.
+   * `lenta`: só o GET /api/rentals passa `true` (a biblioteca também usa a lista e não pode demorar).
+   */
+  async list(session: TestSession, lenta = false): Promise<Rental[]> {
+    await this.state.ensureInitialized(session);
+    // ⚠️ Bug proposital (RNT_LISTA_LENTA): GET /api/rentals demora 6 s.
+    if (lenta && isActive(session, "RNT_LISTA_LENTA", this.env)) await this.sleep(6000);
     const agora = now(session);
     const rows = await this.prisma.rental.findMany({
       where: { sessionId: session.id },
       include: { game: true, rentalOrders: { include: { order: true } } },
     });
     return rows
-      .map((r) => toRental(r, agora))
+      .map((r) => {
+        const rental = toRental(r, agora);
+        // ⚠️ Bug proposital (RNT_DIAS_RESTANTES_NEGATIVO): aluguel expirado mostra os dias restantes sem zerar.
+        if (rental.status === "expirado" && isActive(session, "RNT_DIAS_RESTANTES_NEGATIVO", this.env)) {
+          rental.dias_restantes = daysLeft(r.venceEm, agora);
+        }
+        return rental;
+      })
       .sort(
         (a, b) =>
           GRUPO[a.status] - GRUPO[b.status] ||
@@ -201,6 +223,54 @@ export class RentalsService {
             : Date.parse(a.vence_em) - Date.parse(b.vence_em)) ||
           a.jogo_id - b.jogo_id,
       );
+  }
+
+  /** Um aluguel da sessão (404 se não existe, é de outra sessão ou o id não é uuid). */
+  async get(session: TestSession, id: string): Promise<Rental> {
+    await this.state.ensureInitialized(session);
+    const row = UUID.test(id)
+      ? await this.prisma.rental.findFirst({
+          where: { id, sessionId: session.id },
+          include: { game: true, rentalOrders: { include: { order: true } } },
+        })
+      : null;
+    if (!row) throw new ProblemException(HttpStatus.NOT_FOUND, ALUGUEL_NAO_ENCONTRADO);
+    const agora = now(session);
+    const rental = toRental(row, agora);
+    if (rental.status === "expirado" && isActive(session, "RNT_DIAS_RESTANTES_NEGATIVO", this.env)) {
+      rental.dias_restantes = daysLeft(row.venceEm, agora);
+    }
+    return rental;
+  }
+
+  /** "Jogar": comprado ou aluguel ativo → 200; agendado/expirado → 403; nada → 404. */
+  async play(session: TestSession, jogoId: number): Promise<PlayResponse> {
+    await this.state.ensureInitialized(session);
+    const agora = now(session);
+    const comprado = await this.prisma.libraryEntry.findUnique({
+      where: { sessionId_gameId: { sessionId: session.id, gameId: jogoId } },
+      include: { game: true },
+    });
+    const resposta = (nome: string): PlayResponse => ({ jogo: nome, iniciado_em: agora.toISOString() });
+    if (comprado) return resposta(comprado.game.nome);
+    const alugueis = await this.prisma.rental.findMany({
+      where: { sessionId: session.id, gameId: jogoId },
+      include: { game: true },
+    });
+    const visto = alugueis.map((r) => ({ r, status: rentalStatus(r, agora) }));
+    const ativo = visto.find((v) => v.status === "ativo");
+    if (ativo) return resposta(ativo.r.game.nome);
+    const agendado = visto.find((v) => v.status === "agendado");
+    if (agendado) throw new ProblemException(HttpStatus.FORBIDDEN, aluguelComecaEm(agendado.r.inicio));
+    const expirado = visto
+      .filter((v) => v.status === "expirado")
+      .sort((a, b) => b.r.venceEm.getTime() - a.r.venceEm.getTime())[0];
+    if (expirado) {
+      // ⚠️ Bug proposital (RNT_EXPIRADO_JOGA): "Jogar" funciona com o aluguel expirado.
+      if (isActive(session, "RNT_EXPIRADO_JOGA", this.env)) return resposta(expirado.r.game.nome);
+      throw new ProblemException(HttpStatus.FORBIDDEN, ALUGUEL_EXPIROU_JOGAR);
+    }
+    throw new ProblemException(HttpStatus.NOT_FOUND, SEM_ACESSO);
   }
 
   /**
