@@ -57,5 +57,5 @@ describe("bugs da compra", () => {
     expect([...PACKS.checkout].sort()).toEqual(CHECKOUT_BUGS.map((b) => b.code).sort());
   });
 
-  it("o catálogo sorteável tem 26", () => expect(CATALOG.drawableCodes()).toHaveLength(26));
+  it("o catálogo sorteável tem 38", () => expect(CATALOG.drawableCodes()).toHaveLength(38));
 });

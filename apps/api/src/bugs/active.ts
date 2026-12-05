@@ -31,7 +31,19 @@ export type BugCode =
   | "CHK_PAGAMENTO_DUPLICADO"
   | "CHK_ERROS_SEM_ANUNCIO"
   | "CHK_STATUS_201_VIRA_200"
-  | "CHK_PEDIDO_SEM_DESCONTO";
+  | "CHK_PEDIDO_SEM_DESCONTO"
+  | "RNT_VENCE_DIA_ANTES"
+  | "RNT_VIRADA_UTC"
+  | "RNT_RENOVA_DE_HOJE"
+  | "RNT_EXPIRADO_JOGA"
+  | "RNT_INICIO_PASSADO"
+  | "RNT_PRECO_PERIODO"
+  | "RNT_CUPOM_NO_ALUGUEL"
+  | "RNT_DATA_FORMATO_US"
+  | "RNT_TOTAL_NAO_ATUALIZA"
+  | "RNT_CALENDARIO_SEM_TECLADO"
+  | "RNT_LISTA_LENTA"
+  | "RNT_DIAS_RESTANTES_NEGATIVO";
 
 /** Contas do cadastro com este domínio recebem os bugs de autenticação (documentado no guia de teste). */
 export const AUTH_BUG_DOMAIN = "@auth-bug.test";
