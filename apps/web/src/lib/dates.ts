@@ -1,6 +1,8 @@
-/** Dia de calendário em UTC (DD/MM/AAAA), para não mudar com o fuso do navegador. */
-export const formatDay = (iso: string) => new Date(iso).toLocaleDateString("pt-BR", { timeZone: "UTC" });
+const FUSO = "America/Sao_Paulo";
 
-/** Data e hora em UTC, para prazos. */
+/** Dia de um instante (DD/MM/AAAA) no horário de Brasília. */
+export const formatDay = (iso: string) => new Date(iso).toLocaleDateString("pt-BR", { timeZone: FUSO });
+
+/** Data e hora de um instante no horário de Brasília. */
 export const formatDateTime = (iso: string) =>
-  new Date(iso).toLocaleString("pt-BR", { timeZone: "UTC", dateStyle: "short", timeStyle: "short" });
+  new Date(iso).toLocaleString("pt-BR", { timeZone: FUSO, dateStyle: "short", timeStyle: "short" });

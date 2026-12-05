@@ -33,7 +33,11 @@ export function OrderPage() {
       void client.invalidateQueries({ queryKey: ORDERS_KEY });
       void client.invalidateQueries({ queryKey: LIBRARY_KEY });
     },
-    onError: (e) => setErroSimular(errorMessage(e)),
+    onError: (e) => {
+      setErroSimular(errorMessage(e));
+      // O pedido pode ter mudado (ex.: o Pix expirou): recarrega o detalhe e a lista.
+      void client.invalidateQueries({ queryKey: ORDERS_KEY });
+    },
   });
 
   const { data } = query;
@@ -142,6 +146,11 @@ export function OrderPage() {
         </div>
       </dl>
 
+      {erroSimular && (
+        <p role="alert" className="text-sm text-red-300">
+          {erroSimular}
+        </p>
+      )}
       {pix && data.status === "aguardando_pagamento" && (
         <section className="flex flex-col gap-3 rounded-lg border border-slate-800 p-4">
           <h2 className="text-lg font-semibold text-white">{t.pedidos.pixCodigo}</h2>
@@ -172,11 +181,6 @@ export function OrderPage() {
               {simular.isPending ? t.pedidos.simulando : t.pedidos.simular}
             </Button>
           </div>
-          {erroSimular && (
-            <p role="alert" className="text-sm text-red-300">
-              {erroSimular}
-            </p>
-          )}
         </section>
       )}
     </div>

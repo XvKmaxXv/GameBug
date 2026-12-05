@@ -57,6 +57,17 @@ describe("OrdersPage", () => {
     expect(within(p1).getByRole("link", { name: "Pedido 1001" })).toHaveAttribute("href", "/pedidos/id-1001");
   });
 
+  test("data do pedido em horário de Brasília", async () => {
+    mockApi({
+      "GET /orders": {
+        status: 200,
+        body: [{ ...resumo("1005", "pago", 10), criado_em: "2026-01-10T01:30:00.000Z" }],
+      },
+    });
+    abrir();
+    expect(await screen.findByTestId("pedido-1005")).toHaveTextContent("09/01/2026");
+  });
+
   test("sem pedidos", async () => {
     mockApi({ "GET /orders": { status: 200, body: [] } });
     abrir();

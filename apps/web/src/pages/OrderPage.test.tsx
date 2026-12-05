@@ -5,7 +5,7 @@ import { useEffect } from "react";
 import { Route, Routes, useNavigate } from "react-router-dom";
 import { afterEach, describe, expect, test, vi } from "vitest";
 import { logado, renderComAuth } from "@/catalog/test-utils";
-import { mockApi } from "@/test/api";
+import { mockApi, problem } from "@/test/api";
 import { OrderPage } from "./OrderPage";
 
 const base: Order = {
@@ -53,7 +53,11 @@ function abrir(state?: unknown, id = "o1") {
 
 const brl = (v: string) => new RegExp(v.replace("$", "\\$").replace(/ /g, "\\s"));
 
+const clipboardOriginal = Object.getOwnPropertyDescriptor(navigator, "clipboard");
+
 afterEach(() => {
+  if (clipboardOriginal) Object.defineProperty(navigator, "clipboard", clipboardOriginal);
+  else Reflect.deleteProperty(navigator, "clipboard");
   cleanup();
   vi.unstubAllGlobals();
 });
@@ -104,6 +108,33 @@ describe("OrderPage", () => {
     await waitFor(() => expect(screen.getByTestId("pedido-status")).toHaveTextContent("Pago"));
     expect(screen.queryByTestId("pedido-pix-codigo")).toBeNull();
     expect(fetchMock.mock.calls.some(([u]) => u === "/api/orders/o1/pix/confirm")).toBe(true);
+  });
+
+  test("prazo do Pix em horário de Brasília", async () => {
+    mockApi({
+      "GET /orders/o1": {
+        status: 200,
+        body: { ...pix, pagamento: { ...pix.pagamento, expira_em: "2026-01-10T01:30:00.000Z" } },
+      },
+    });
+    abrir();
+    expect(await screen.findByText(/Pague até 09\/01\/2026,? 22:30/)).toBeInTheDocument();
+  });
+
+  test("Pix expirado ao simular: mostra o erro e atualiza o status", async () => {
+    let expirou = false;
+    mockApi({
+      "GET /orders/o1": () => ({ status: 200, body: expirou ? { ...pix, status: "expirado" } : pix }),
+      "POST /orders/o1/pix/confirm": () => {
+        expirou = true;
+        return problem(409, "Este Pix expirou.");
+      },
+    });
+    abrir();
+    await userEvent.click(await screen.findByTestId("pedido-pix-simular"));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Este Pix expirou.");
+    await waitFor(() => expect(screen.getByTestId("pedido-status")).toHaveTextContent("Expirado"));
+    expect(screen.queryByTestId("pedido-pix-simular")).toBeNull();
   });
 
   test("404 do pedido", async () => {
