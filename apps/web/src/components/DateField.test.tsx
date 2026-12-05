@@ -113,6 +113,23 @@ describe("DateField", () => {
     expect(screen.getByRole("gridcell", { name: "5 de dezembro de 2026" })).toBeInTheDocument();
   });
 
+  test("sem valor, o foco inicial vai para o dia mínimo", async () => {
+    renderComAuth(<Campo inicial="" />);
+    await abrirCalendario();
+    expect(screen.getByRole("gridcell", { name: "5 de dezembro de 2026" })).toHaveFocus();
+  });
+
+  test("Enter num dia desativado não faz nada", async () => {
+    const onChange = vi.fn();
+    renderComAuth(<Campo onChange={onChange} />);
+    await abrirCalendario();
+    await userEvent.keyboard("{ArrowLeft}");
+    expect(screen.getByRole("gridcell", { name: "4 de dezembro de 2026" })).toHaveFocus();
+    await userEvent.keyboard("{Enter}");
+    expect(onChange).not.toHaveBeenCalled();
+    expect(screen.getByRole("dialog")).toBeInTheDocument();
+  });
+
   test("com DAYS_OPEN, ontem pode ser escolhido", async () => {
     ligarVariacoes(DAYS_OPEN);
     const onChange = vi.fn();

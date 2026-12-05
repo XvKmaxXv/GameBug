@@ -153,7 +153,7 @@ afterEach(() => {
 });
 
 describe("GameDetailPage", () => {
-  test("mostra dados, aluguel, planos e e botões", async () => {
+  test("mostra dados, aluguel, planos e botões", async () => {
     api();
     abrir();
     expect(await screen.findByRole("heading", { level: 1, name: "Farol de Cobre" })).toBeInTheDocument();
@@ -248,9 +248,13 @@ describe("GameDetailPage", () => {
   test("no carrinho como aluguel vira No carrinho", async () => {
     api({ comoAluguel: true });
     abrir(logado);
+    // "Comprar" e "Alugar" mostram "No carrinho".
     const botoes = await screen.findAllByRole("button", { name: "No carrinho" });
-    expect(botoes.length).toBeGreaterThan(0);
+    expect(botoes).toHaveLength(2);
     expect(screen.queryByRole("button", { name: "Alugar" })).toBeNull();
+    for (const b of botoes) expect(b).toHaveAttribute("aria-disabled", "true");
+    await userEvent.click(botoes[1]!);
+    expect(screen.queryByRole("heading", { name: "Alugar Farol de Cobre" })).toBeNull();
   });
 
   test("aluguel ativo abre o painel em modo renovação", async () => {

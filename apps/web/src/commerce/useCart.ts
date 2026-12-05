@@ -13,9 +13,10 @@ import {
   removeCoupon,
   removeFromCart,
   renewRental,
+  RENTALS_KEY,
 } from "./api";
 
-const RAIZES = [CART_KEY[0], ORDERS_KEY[0], LIBRARY_KEY[0]] as readonly unknown[];
+const RAIZES = [CART_KEY[0], ORDERS_KEY[0], LIBRARY_KEY[0], RENTALS_KEY[0]] as readonly unknown[];
 
 /** Descarta o que o cache guarda das compras quando a sessão deixa de valer (saída, expiração, troca de usuário). */
 export function useResetCommerce() {

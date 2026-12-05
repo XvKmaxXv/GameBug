@@ -32,6 +32,7 @@ function Corpo({ jogo, hoje }: { jogo: GameDetail; hoje: string }) {
   const [inicio, setInicio] = useState(hoje);
   const [tentou, setTentou] = useState(false);
   const [mexeuData, setMexeuData] = useState(false);
+  const [saiuData, setSaiuData] = useState(false);
   const [enviando, setEnviando] = useState(false);
   const [adicionado, setAdicionado] = useState(false);
   const [servPeriodo, setServPeriodo] = useState<string>();
@@ -46,7 +47,9 @@ function Corpo({ jogo, hoje }: { jogo: GameDetail; hoje: string }) {
   const erroPeriodo = dias === null ? t.aluguel.erroPeriodo : undefined;
 
   const mostrarPeriodo = (tentou ? erroPeriodo : undefined) ?? servPeriodo;
-  const mostrarInicio = ((tentou || mexeuData) && erroInicio) || servInicio || undefined;
+  // Data incompleta só é erro ao sair do campo ou ao enviar; completa, o erro aparece na hora.
+  const aparece = tentou || (inicio === "" ? saiuData : mexeuData);
+  const mostrarInicio = (aparece && erroInicio) || servInicio || undefined;
 
   const enviar = async () => {
     setTentou(true);
@@ -133,6 +136,7 @@ function Corpo({ jogo, hoje }: { jogo: GameDetail; hoje: string }) {
               setMexeuData(true);
               setServInicio(undefined);
             }}
+            onBlur={() => setSaiuData(true)}
             min={hoje}
             max={max}
             error={mostrarInicio}

@@ -84,6 +84,18 @@ describe("RentPanel", () => {
     expect(fetchMock.mock.calls.some(([, init]) => init?.method === "POST")).toBe(false);
   });
 
+  test("data incompleta só dá erro ao sair do campo", async () => {
+    mockApi(rotas);
+    await abrir();
+    const campo = screen.getByRole("textbox", { name: "Início" });
+    await userEvent.clear(campo);
+    expect(screen.queryByRole("alert")).toBeNull();
+    await userEvent.type(campo, "0512");
+    expect(screen.queryByRole("alert")).toBeNull();
+    await userEvent.tab();
+    expect(await screen.findByRole("alert")).toHaveTextContent("Data inválida.");
+  });
+
   test("adicionar manda dias e inicio e mostra o aviso", async () => {
     const fetchMock = mockApi({
       ...rotas,
