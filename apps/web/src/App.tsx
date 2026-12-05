@@ -13,9 +13,12 @@ import { GamesPage } from "./pages/GamesPage";
 import { HomePage } from "./pages/HomePage";
 import { InboxMessagePage } from "./pages/InboxMessagePage";
 import { InboxPage } from "./pages/InboxPage";
+import { LibraryPage } from "./pages/LibraryPage";
 import { LoginPage } from "./pages/LoginPage";
 import { MySessionPage } from "./pages/MySessionPage";
 import { NotFoundPage } from "./pages/NotFoundPage";
+import { OrderPage } from "./pages/OrderPage";
+import { OrdersPage } from "./pages/OrdersPage";
 import { RegisterPage } from "./pages/RegisterPage";
 import { ResetPasswordPage } from "./pages/ResetPasswordPage";
 
@@ -56,6 +59,30 @@ export function App() {
             element={
               <RequireAuth>
                 <CheckoutPage />
+              </RequireAuth>
+            }
+          />
+          <Route
+            path="pedidos"
+            element={
+              <RequireAuth>
+                <OrdersPage />
+              </RequireAuth>
+            }
+          />
+          <Route
+            path="pedidos/:id"
+            element={
+              <RequireAuth>
+                <OrderPage />
+              </RequireAuth>
+            }
+          />
+          <Route
+            path="biblioteca"
+            element={
+              <RequireAuth>
+                <LibraryPage />
               </RequireAuth>
             }
           />
