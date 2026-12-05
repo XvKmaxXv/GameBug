@@ -5,8 +5,9 @@ Esta página define o carrinho, os cupons, o checkout (cartão e Pix), os pedido
 ## Biblioteca inicial
 
 - Todos os **usuários de teste** pré-cadastrados começam com os mesmos **2 jogos comprados**: **Torres de Cristal** (`torres-de-cristal`) e **Arena de Gelo** (`arena-de-gelo`). Nenhum dos dois está em promoção.
-- O estado inicial vem com **2 pedidos pagos** correspondentes no histórico, datados antes do início da sessão.
-- **Contas criadas em "Criar conta"** começam com a biblioteca vazia e sem pedidos.
+- O estado inicial vem com **2 pedidos pagos** correspondentes no histórico, datados antes do início da sessão: **GB-0001** (Torres de Cristal, 30 dias antes) e **GB-0002** (Arena de Gelo, 10 dias antes). Cada um foi pago com o **cartão final 1111, em 1x**, e o e-mail do comprador é `<username>@exemplo.test`. O **próximo pedido é o GB-0003**.
+- **Contas criadas em "Criar conta"** começam com a biblioteca vazia e sem pedidos: o primeiro pedido delas é o **GB-0001**.
+- O número do pedido é sequencial na sessão e **um pedido recusado também consome um número**.
 - O **reset dos dados de teste** (`POST /api/test/reset`) volta a este estado e esvazia o carrinho.
 
 ## Carrinho (`/carrinho`)
@@ -62,13 +63,13 @@ Todos obrigatórios.
 
 Em radio: "Cartão de crédito" ou "Pix".
 
-| Campo do cartão | Regra                                                                                                                     |
-| --------------- | ------------------------------------------------------------------------------------------------------------------------- |
-| Número          | 16 dígitos, máscara `0000 0000 0000 0000` e número de cartão válido (algoritmo de Luhn)                                   |
-| Nome no cartão  | 3 a 50 caracteres                                                                                                         |
-| Validade        | `MM/AA`, mês de 01 a 12 e **não vencida**. O cartão vale até o **último dia do mês** da validade, no relógio da sessão    |
-| CVV             | 3 dígitos                                                                                                                 |
-| Parcelas        | Lista suspensa de **1x a 6x sem juros**, com parcela mínima de **R$ 10,00**: só aparecem as opções que respeitam o mínimo |
+| Campo do cartão | Regra                                                                                                                                           |
+| --------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| Número          | 16 dígitos, máscara `0000 0000 0000 0000` e número de cartão válido (algoritmo de Luhn)                                                         |
+| Nome no cartão  | 3 a 50 caracteres                                                                                                                               |
+| Validade        | `MM/AA`, mês de 01 a 12 e **não vencida**. O cartão vale até o **último dia do mês** da validade, no relógio da sessão e no horário de Brasília |
+| CVV             | 3 dígitos                                                                                                                                       |
+| Parcelas        | Lista suspensa de **1x a 6x sem juros**, com parcela mínima de **R$ 10,00**: só aparecem as opções que respeitam o mínimo                       |
 
 - O valor de cada parcela é o total dividido. Os **centavos que sobram vão na primeira parcela**.
 - Validade vencida → **422** no campo `pagamento.validade`: "Cartão vencido.".
@@ -99,6 +100,7 @@ Em radio: "Cartão de crédito" ou "Pix".
 - Passado o prazo, o pedido vira **expirado** (calculado na leitura, pelo relógio da sessão). Simular o pagamento de um Pix expirado é recusado.
 - Enquanto um Pix aguarda, os jogos dele **não podem entrar em outro carrinho**.
 - Confirmar o Pix de um pedido pago com cartão é recusado.
+- **Jogo que a sessão já tem:** o Pix vencido não segura o jogo, então ele pode voltar ao carrinho e ser pago; se o relógio for reiniciado (`POST /api/test/clock/reset`), o Pix antigo reabre. Confirmar um Pix com um jogo que já está na biblioteca é recusado (**409** "Você já tem este jogo."), e o checkout de um carrinho com um jogo que já está na biblioteca também (409, mesma mensagem). Assim, um jogo nunca é pago duas vezes.
 - Dois Pix aguardando com `UMAVEZ`: só o primeiro a ser confirmado vale. Confirmar o segundo é recusado (409 "Você já usou este cupom."), e ele continua aguardando pagamento até vencer.
 
 ## Pedidos (`/pedidos` e `/pedidos/{id}`)

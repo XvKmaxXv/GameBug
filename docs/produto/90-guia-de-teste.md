@@ -43,8 +43,9 @@ Todos usam a mesma senha: **`gamebug123`**.
 
 ## Biblioteca inicial
 
-- Todo usuário de teste começa com **2 jogos comprados**, a **biblioteca inicial**: **Torres de Cristal** (`torres-de-cristal`) e **Arena de Gelo** (`arena-de-gelo`), com 2 pedidos pagos no histórico. Nenhum dos dois está em promoção.
-- Contas do cadastro começam com a biblioteca vazia.
+- Todo usuário de teste começa com **2 jogos comprados**, a **biblioteca inicial**: **Torres de Cristal** (`torres-de-cristal`) e **Arena de Gelo** (`arena-de-gelo`), com 2 pedidos pagos no histórico: **GB-0001** (Torres de Cristal) e **GB-0002** (Arena de Gelo), cartão final 1111, 1x, e-mail `<username>@exemplo.test`. O próximo pedido é o **GB-0003**. Nenhum dos dois jogos está em promoção.
+- Contas do cadastro começam com a biblioteca vazia e sem pedidos: o primeiro pedido é o **GB-0001**.
+- Um pedido recusado também consome um número de pedido.
 - O reset volta a este estado e esvazia o carrinho.
 
 ## Cartões mágicos
