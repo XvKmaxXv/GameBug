@@ -203,6 +203,25 @@ describe("checkout com aluguel (qa_user)", () => {
     expect((await pagar()).status).toBe(201);
   });
 
+  it("Pix que atravessa a meia-noite: o aluguel começa na confirmação e o vencimento segue o início", async () => {
+    const d = await hoje();
+    const falta = Math.ceil((brasiliaMidnight(addDays(d, 1)).getTime() - (await agora()).getTime()) / 60_000);
+    // Chega a até 10 min da meia-noite, para o Pix (30 min) ainda valer depois de passá-la.
+    const antes = Math.max(falta - 10, 0);
+    if (antes > 0) await avancar(antes);
+    await alugar(PISTA, 3, d);
+    const r = await pagar({ tipo: "pix" });
+    expect(r.status, r.text).toBe(201);
+    await avancar(falta - antes + 1);
+    expect(await hoje()).toBe(addDays(d, 1));
+    const c = await confirmar(r.body.id);
+    expect(c.status, c.text).toBe(200);
+    const a = await aluguel(PISTA);
+    expect(Math.abs(Date.parse(a.comeca_em) - (await agora()).getTime())).toBeLessThan(5000);
+    expect(a.vence_em).toBe(brasiliaMidnight(addDays(d, 3)).toISOString());
+    expect(a.status).toBe("ativo");
+  });
+
   it("Foco 4: dois checkouts simultâneos com uma renovação → 1 pedido e vence_em estendido uma vez", async () => {
     const antes = await aluguel(NOITE);
     await renovar(NOITE, 7);

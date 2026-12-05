@@ -33,6 +33,15 @@ function suite(nome: string, env: Record<string, string>, ligado: boolean) {
       const c = {
         sessionId,
         cart: () => auth(request(server).get("/api/cart")),
+        agora: async () => new Date((await c.cart()).body.agora as string),
+        /** Avança o relógio da sessão até 1 min depois da próxima meia-noite de Brasília. */
+        passarMeiaNoite: async () => {
+          const d = brasiliaDay(await c.agora());
+          const falta = brasiliaMidnight(addDays(d, 1)).getTime() - (await c.agora()).getTime();
+          await auth(request(server).post("/api/test/clock/advance")).send({
+            minutos: Math.ceil(falta / 60_000) + 1,
+          });
+        },
         hoje: async () => brasiliaDay(new Date((await c.cart()).body.agora as string)),
         alugar: (slug: string, dias: number, inicio: string) =>
           auth(request(server).post("/api/cart/items")).send({
@@ -48,6 +57,7 @@ function suite(nome: string, env: Record<string, string>, ligado: boolean) {
             id: string;
             slug: string;
             vence_em: string;
+            comeca_em: string;
           }[];
           return lista.find((r) => r.slug === slug)!;
         },
@@ -82,10 +92,6 @@ function suite(nome: string, env: Record<string, string>, ligado: boolean) {
       const l = await login(server, "rental_bug_user");
       return cliente(l.accessToken, l.sessionId);
     };
-    const qa = async () => {
-      const l = await login(server, "qa_user");
-      return cliente(l.accessToken, l.sessionId);
-    };
     const rotulo = ligado ? "ligado" : "desligado";
 
     beforeAll(async () => {
@@ -116,16 +122,16 @@ function suite(nome: string, env: Record<string, string>, ligado: boolean) {
     };
 
     it(`RNT_VENCE_DIA_ANTES ${rotulo}: vence um dia antes (sozinho)`, async () => {
-      const c = ligado ? await bug() : await qa();
-      if (ligado) await c.isolar(["RNT_VENCE_DIA_ANTES"]);
+      const c = await bug();
+      await c.isolar(["RNT_VENCE_DIA_ANTES"]);
       const d = await c.hoje();
       const esperado = brasiliaMidnight(addDays(d, ligado ? 2 : 3)).toISOString();
       expect(await novo(c, d)).toBe(esperado);
     });
 
     it(`RNT_VIRADA_UTC ${rotulo}: vence à meia-noite UTC (sozinho)`, async () => {
-      const c = ligado ? await bug() : await qa();
-      if (ligado) await c.isolar(["RNT_VIRADA_UTC"]);
+      const c = await bug();
+      await c.isolar(["RNT_VIRADA_UTC"]);
       const d = await c.hoje();
       const dia = addDays(d, 3);
       expect(await novo(c, d)).toBe(ligado ? `${dia}T00:00:00.000Z` : `${dia}T03:00:00.000Z`);
@@ -139,8 +145,8 @@ function suite(nome: string, env: Record<string, string>, ligado: boolean) {
     });
 
     it(`RNT_VENCE_DIA_ANTES ${rotulo}: a renovação também usa dias − 1 (sozinho)`, async () => {
-      const c = ligado ? await bug() : await qa();
-      if (ligado) await c.isolar(["RNT_VENCE_DIA_ANTES"]);
+      const c = await bug();
+      await c.isolar(["RNT_VENCE_DIA_ANTES"]);
       const d = await c.hoje();
       await c.renovar(NOITE, 7);
       expect((await c.pagar()).status).toBe(201);
@@ -150,14 +156,35 @@ function suite(nome: string, env: Record<string, string>, ligado: boolean) {
     });
 
     it(`RNT_RENOVA_DE_HOJE ${rotulo}: renovar 7 dias o ativo inicial vence em hoje + ${ligado ? 7 : 9}`, async () => {
-      const c = ligado ? await bug() : await qa();
-      if (ligado) await c.isolar(["RNT_RENOVA_DE_HOJE"]);
+      const c = await bug();
+      await c.isolar(["RNT_RENOVA_DE_HOJE"]);
       const d = await c.hoje();
       expect((await c.renovar(NOITE, 7)).status).toBe(201);
       expect((await c.pagar()).status).toBe(201);
       expect((await c.rental(NOITE)).vence_em).toBe(
         brasiliaMidnight(addDays(d, ligado ? 7 : 9)).toISOString(),
       );
+    });
+
+    it(`RNT_INICIO_PASSADO ${rotulo} no checkout: início que passou com o relógio`, async () => {
+      // rental_bug_user nos dois conjuntos: com BUGS_ENABLED=false o env desliga os bugs dele.
+      const c = await bug();
+      await c.isolar(["RNT_INICIO_PASSADO"]);
+      const d = await c.hoje();
+      expect((await c.alugar(PISTA, 3, d)).status).toBe(201);
+      await c.passarMeiaNoite();
+      const r = await c.pagar();
+      if (ligado) {
+        expect(r.status, r.text).toBe(201);
+        const a = await c.rental(PISTA);
+        const agora = await c.agora();
+        expect(Math.abs(Date.parse(a.comeca_em) - agora.getTime())).toBeLessThan(5000);
+        expect(a.vence_em).toBe(brasiliaMidnight(addDays(d, 3)).toISOString());
+      } else {
+        expect(r.status, r.text).toBe(409);
+        expect(r.body.detail).toBe("A data de início de um aluguel já passou. Escolha outra.");
+        expect(r.body.carrinho.itens[0]).toMatchObject({ jogo_id: idDe(PISTA), inicio: d });
+      }
     });
 
     it(`CHK_PAGAMENTO_DUPLICADO ${rotulo}: aluguel na 2ª compra → 2 pedidos, 1 aluguel`, async () => {
@@ -168,6 +195,7 @@ function suite(nome: string, env: Record<string, string>, ligado: boolean) {
       expect((await c.pagar()).status).toBe(ligado ? 200 : 201);
       expect((await c.alugar(VALE, 7, d)).status).toBe(201);
       const b1 = await c.pagar();
+      expect(b1.status, b1.text).toBe(ligado ? 200 : 201);
       const b2 = await c.pagar();
       if (ligado) {
         expect(b2.status, b2.text).toBe(200);
