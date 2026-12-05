@@ -99,6 +99,25 @@ describe("OrderPage", () => {
     expect(screen.getByTestId("pedido-concluido")).toHaveAttribute("role", "status");
   });
 
+  test("item de aluguel e de renovação com período", async () => {
+    const [a, b] = base.itens as [Order["itens"][number], Order["itens"][number]];
+    const pedido: Order = {
+      ...base,
+      itens: [
+        { ...a, tipo: "aluguel", dias: 7, inicio: "2026-12-05", ultimo_dia: "2026-12-11", renovacao: false },
+        { ...b, tipo: "aluguel", dias: 7, inicio: null, ultimo_dia: "2026-12-14", renovacao: true },
+      ],
+    };
+    mockApi({ "GET /orders/o1": { status: 200, body: pedido } });
+    abrir();
+    expect(await screen.findByTestId("pedido-item-estrela-periodo")).toHaveTextContent(
+      "Aluguel — 7 dias, de 05/12/2026 a 11/12/2026",
+    );
+    expect(screen.getByTestId("pedido-item-farol-periodo")).toHaveTextContent(
+      "Renovação — 7 dias, até 14/12/2026",
+    );
+  });
+
   test("detalhe: preço original riscado em item em promoção e código do cupom no desconto", async () => {
     const promo: Order = {
       ...base,

@@ -5,7 +5,7 @@ import { Route, Routes } from "react-router-dom";
 import { afterEach, describe, expect, test, vi } from "vitest";
 import { ligarVariacoes, logado, renderComAuth } from "@/catalog/test-utils";
 import { cart } from "@/commerce/test-cart";
-import { APPLY_QUIET } from "@/presentation/ids";
+import { APPLY_QUIET, TOTAL_LAZY } from "@/presentation/ids";
 import { mockApi, problem, sentBody } from "@/test/api";
 import { CartPage } from "./CartPage";
 
@@ -161,5 +161,73 @@ describe("CartPage", () => {
     expect(vazio).toHaveTextContent("Seu carrinho está vazio");
     expect(within(vazio).getByRole("link", { name: "Ver os jogos" })).toHaveAttribute("href", "/jogos");
     expect(screen.queryByTestId("carrinho-finalizar")).toBeNull();
+  });
+
+  describe("aluguel", () => {
+    /** Carrinho com um aluguel de `dias` dias de A (preço do período), a partir de `inicio`. */
+    const aluguel = (dias: 3 | 7 | 14, inicio: string, ultimo: string, preco: number): Cart => {
+      const base = cart([{ ...A, preco }]);
+      return {
+        ...base,
+        itens: [{ ...base.itens[0]!, tipo: "aluguel", dias, inicio, ultimo_dia: ultimo }],
+      };
+    };
+    const hoje = (c: Cart): Cart => ({ ...c, agora: "2026-12-05T15:00:00.000Z" });
+
+    test("item de aluguel com datas, período e início", async () => {
+      mockApi({ "GET /cart": { status: 200, body: hoje(aluguel(7, "2026-12-05", "2026-12-11", 20)) } });
+      abrir();
+      const item = await screen.findByTestId("carrinho-item-estrela");
+      expect(within(item).getByText("Aluguel")).toBeInTheDocument();
+      expect(screen.getByTestId("carrinho-item-estrela-datas")).toHaveTextContent(
+        "de 05/12/2026 a 11/12/2026",
+      );
+      expect(screen.getByTestId("carrinho-item-estrela-periodo")).toHaveValue("7");
+      expect(screen.getByTestId("carrinho-item-estrela-inicio")).toHaveValue("05/12/2026");
+    });
+
+    test("trocar o período chama PATCH e atualiza o total", async () => {
+      const fetchMock = mockApi({
+        "GET /cart": { status: 200, body: hoje(aluguel(7, "2026-12-05", "2026-12-11", 20)) },
+        "PATCH /cart/items/1": { status: 200, body: hoje(aluguel(14, "2026-12-05", "2026-12-18", 30)) },
+      });
+      abrir();
+      await userEvent.selectOptions(await screen.findByTestId("carrinho-item-estrela-periodo"), "14");
+      await waitFor(() => expect(screen.getByTestId("carrinho-total")).toHaveTextContent(brl("R$ 30,00")));
+      expect(sentBody(fetchMock, 1)).toEqual({ dias: 14 });
+      expect(screen.getByTestId("carrinho-item-estrela-datas")).toHaveTextContent("a 18/12/2026");
+    });
+
+    test("com TOTAL_LAZY, o total não muda ao trocar o período", async () => {
+      ligarVariacoes(TOTAL_LAZY);
+      mockApi({
+        "GET /cart": { status: 200, body: hoje(aluguel(7, "2026-12-05", "2026-12-11", 20)) },
+        "PATCH /cart/items/1": { status: 200, body: hoje(aluguel(14, "2026-12-05", "2026-12-18", 30)) },
+      });
+      abrir();
+      await screen.findByTestId("carrinho-item-estrela");
+      await esperar(50); // as flags são lidas de forma assíncrona
+      await userEvent.selectOptions(screen.getByTestId("carrinho-item-estrela-periodo"), "14");
+      await waitFor(() =>
+        expect(screen.getByTestId("carrinho-item-estrela-datas")).toHaveTextContent("a 18/12/2026"),
+      );
+      expect(screen.getByTestId("carrinho-total")).toHaveTextContent(brl("R$ 20,00"));
+      expect(screen.getByTestId("carrinho-subtotal")).toHaveTextContent(brl("R$ 20,00"));
+    });
+
+    test("renovação sem campo de início", async () => {
+      const base = hoje(aluguel(7, "2026-12-05", "2026-12-14", 20));
+      const renovacao: Cart = {
+        ...base,
+        itens: [{ ...base.itens[0]!, inicio: null, renovacao_de: "r1" }],
+      };
+      mockApi({ "GET /cart": { status: 200, body: renovacao } });
+      abrir();
+      expect(await screen.findByTestId("carrinho-item-estrela-datas")).toHaveTextContent(
+        "Renovação — até 14/12/2026",
+      );
+      expect(screen.queryByTestId("carrinho-item-estrela-inicio")).toBeNull();
+      expect(screen.getByTestId("carrinho-item-estrela-periodo")).toBeInTheDocument();
+    });
   });
 });

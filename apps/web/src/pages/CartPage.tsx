@@ -1,12 +1,14 @@
+import { addDays, brasiliaDay, formatDayBr, type Cart, type CartItem } from "@gamebug/shared";
 import { useState, type FormEvent } from "react";
 import { Link } from "react-router-dom";
 import { errorMessage } from "@/api/errors";
 import { formatBRL, Price } from "@/catalog/Price";
 import { useCart } from "@/commerce/useCart";
+import { DateField } from "@/components/DateField";
 import { inputClass } from "@/components/Field";
 import { Button } from "@/components/ui/button";
 import { t } from "@/i18n/pt-BR";
-import { APPLY_QUIET } from "@/presentation/ids";
+import { APPLY_QUIET, TOTAL_LAZY } from "@/presentation/ids";
 import { useVariant } from "@/presentation/useVariant";
 
 function Cupom({
@@ -95,15 +97,111 @@ function Cupom({
   );
 }
 
+const PERIODOS = [3, 7, 14] as const;
+const LIMITE_INICIO = 30;
+
+/** Item de aluguel: datas, período e, fora da renovação, o início; trocar um deles chama o PATCH. */
+function ItemAluguel({
+  item,
+  hoje,
+  alterar,
+}: {
+  item: CartItem;
+  hoje: string;
+  alterar: (jogoId: number, corpo: { dias?: number; inicio?: string }) => Promise<unknown>;
+}) {
+  const renovacao = item.renovacao_de !== null || item.inicio === null;
+  const [inicio, setInicio] = useState(item.inicio ?? "");
+  const [saiu, setSaiu] = useState(false);
+  const [erro, setErro] = useState<string | null>(null);
+  const idPeriodo = `carrinho-periodo-${item.slug}`;
+
+  const enviar = async (corpo: { dias?: number; inicio?: string }) => {
+    setErro(null);
+    try {
+      await alterar(item.jogo_id, corpo);
+    } catch (e) {
+      setErro(errorMessage(e));
+    }
+  };
+
+  const erroInicio = inicio === "" && saiu ? t.carrinho.erroInicio : undefined;
+
+  return (
+    <div className="flex flex-col gap-2">
+      <span className="text-sm text-slate-200">{t.carrinho.aluguel}</span>
+      {item.ultimo_dia && (
+        <span data-testid={`carrinho-item-${item.slug}-datas`} className="text-sm text-slate-300">
+          {renovacao
+            ? t.carrinho.renovacaoAte(formatDayBr(item.ultimo_dia))
+            : t.carrinho.datas(formatDayBr(item.inicio ?? ""), formatDayBr(item.ultimo_dia))}
+        </span>
+      )}
+      <div className="flex flex-col gap-1">
+        <label htmlFor={idPeriodo} className="text-sm font-medium">
+          {t.carrinho.periodo}
+        </label>
+        <select
+          id={idPeriodo}
+          data-testid={`carrinho-item-${item.slug}-periodo`}
+          value={item.dias ?? ""}
+          onChange={(e) => void enviar({ dias: Number(e.target.value) })}
+          className={inputClass}
+        >
+          {PERIODOS.map((n) => (
+            <option key={n} value={n}>
+              {t.detalhe.dias(n)}
+            </option>
+          ))}
+        </select>
+      </div>
+      {!renovacao && (
+        <DateField
+          label={t.carrinho.inicio}
+          testId={`carrinho-item-${item.slug}-inicio`}
+          value={inicio}
+          min={hoje}
+          max={addDays(hoje, LIMITE_INICIO)}
+          error={erroInicio}
+          onBlur={() => setSaiu(true)}
+          onChange={(v) => {
+            setInicio(v);
+            setErro(null);
+            if (v !== "" && v !== item.inicio) void enviar({ inicio: v });
+          }}
+        />
+      )}
+      {erro && (
+        <p role="alert" className="text-sm text-red-300">
+          {erro}
+        </p>
+      )}
+    </div>
+  );
+}
+
+interface Totais {
+  subtotal: number;
+  desconto: number;
+  total: number;
+}
+const totaisDe = (c: Cart): Totais => ({ subtotal: c.subtotal, desconto: c.desconto_cupom, total: c.total });
+
 export function CartPage() {
   const cart = useCart();
   const [erroItem, setErroItem] = useState<string | null>(null);
   const { data } = cart;
+  const lazy = useVariant(TOTAL_LAZY);
+  // Os totais da primeira carga da página; só a variação os mantém depois de trocar o período ou o início.
+  const [carga, setCarga] = useState<Totais | null>(null);
+  if (data && carga === null) setCarga(totaisDe(data));
+  const renovarCarga = (c: Cart) => setCarga(totaisDe(c));
+  const totais = lazy && carga ? carga : data ? totaisDe(data) : null;
 
   const removerItem = async (jogoId: number) => {
     setErroItem(null);
     try {
-      await cart.remover(jogoId);
+      renovarCarga(await cart.remover(jogoId));
     } catch (e) {
       setErroItem(errorMessage(e));
     }
@@ -167,6 +265,13 @@ export function CartPage() {
                     emPromocao={item.em_promocao}
                     variacao={false}
                   />
+                  {item.tipo === "aluguel" && (
+                    <ItemAluguel
+                      item={item}
+                      hoje={brasiliaDay(new Date(data.agora))}
+                      alterar={cart.alterar}
+                    />
+                  )}
                 </div>
                 <Button
                   type="button"
@@ -189,28 +294,36 @@ export function CartPage() {
           <Cupom
             codigo={data.cupom?.codigo ?? null}
             desconto={data.desconto_cupom}
-            aplicar={cart.aplicarCupom}
-            remover={cart.removerCupom}
+            aplicar={async (c) => {
+              const r = await cart.aplicarCupom(c);
+              renovarCarga(r);
+              return r;
+            }}
+            remover={async () => {
+              const r = await cart.removerCupom();
+              renovarCarga(r);
+              return r;
+            }}
           />
 
           <dl className="flex flex-col gap-1 rounded-lg border border-slate-800 p-4 text-sm">
             <div className="flex justify-between">
               <dt className="text-slate-400">{t.carrinho.subtotal}</dt>
               <dd data-testid="carrinho-subtotal" className="text-slate-100">
-                {formatBRL(data.subtotal)}
+                {formatBRL(totais?.subtotal ?? data.subtotal)}
               </dd>
             </div>
             {data.cupom && (
               <div className="flex justify-between">
                 <dt className="text-slate-400">{t.carrinho.desconto}</dt>
                 <dd data-testid="carrinho-desconto" className="text-emerald-300">
-                  - {formatBRL(data.desconto_cupom)}
+                  - {formatBRL(totais?.desconto ?? data.desconto_cupom)}
                 </dd>
               </div>
             )}
             <div className="flex justify-between text-lg font-semibold text-white">
               <dt>{t.carrinho.total}</dt>
-              <dd data-testid="carrinho-total">{formatBRL(data.total)}</dd>
+              <dd data-testid="carrinho-total">{formatBRL(totais?.total ?? data.total)}</dd>
             </div>
           </dl>
 

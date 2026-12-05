@@ -153,6 +153,13 @@ export const t = {
     desconto: "Desconto",
     total: "Total",
     finalizar: "Finalizar compra",
+    aluguel: "Aluguel",
+    periodo: "Período",
+    inicio: "Início",
+    datas: (inicio: string, ultimo: string) => `de ${inicio} a ${ultimo}`,
+    renovacaoAte: (ultimo: string) => `Renovação — até ${ultimo}`,
+    erroInicio: "Data inválida.",
+    periodoDe: (nome: string) => `Período de ${nome}`,
   },
   checkout: {
     titulo: "Finalizar compra",
@@ -174,6 +181,8 @@ export const t = {
     parcela: (n: number, valor: string, primeira: string | null) =>
       `${n}x de ${valor} sem juros${primeira ? ` (1ª de ${primeira})` : ""}`,
     vencido: "Cartão vencido.",
+    inicioPassou: "A data de início de um aluguel já passou. Escolha outra.",
+    verCarrinho: "Ver carrinho",
     pagar: "Pagar",
     processando: "Processando...",
   },
@@ -248,6 +257,9 @@ export const t = {
     adicionando: "Adicionando...",
     renovar: "Renovar",
     renovando: "Renovando...",
+    resumo: (dias: number, inicio: string, ultimo: string) =>
+      `Aluguel — ${dias} dias, de ${inicio} a ${ultimo}`,
+    resumoRenovacao: (dias: number, ultimo: string) => `Renovação — ${dias} dias, até ${ultimo}`,
     dicaCompra: "Este jogo está no carrinho para compra.",
   },
   erroGenerico: "Algo deu errado. Tente novamente.",

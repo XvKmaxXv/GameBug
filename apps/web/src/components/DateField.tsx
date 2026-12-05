@@ -18,6 +18,7 @@ interface DateFieldProps {
   readonly error?: string | undefined;
   /** O campo de texto perdeu o foco. */
   readonly onBlur?: () => void;
+  readonly testId?: string;
 }
 
 /** `DD/MM/AAAA` → `AAAA-MM-DD`; null se não for uma data real. */
@@ -29,7 +30,7 @@ function lerBr(texto: string): string | null {
 const paraBr = (dia: string) => dia.split("-").reverse().join("/");
 
 /** Campo de data digitável (`DD/MM/AAAA`, com máscara) e botão que abre o calendário. */
-export function DateField({ label, value, onChange, min, max, error, onBlur }: DateFieldProps) {
+export function DateField({ label, value, onChange, min, max, error, onBlur, testId }: DateFieldProps) {
   const id = useId();
   const pastOpen = useVariant(DAYS_OPEN);
   const plain = useVariant(GRID_PLAIN);
@@ -62,6 +63,7 @@ export function DateField({ label, value, onChange, min, max, error, onBlur }: D
       <div className="relative flex items-start gap-2">
         <input
           id={id}
+          data-testid={testId}
           inputMode="numeric"
           autoComplete="off"
           placeholder={t.aluguel.formato}
