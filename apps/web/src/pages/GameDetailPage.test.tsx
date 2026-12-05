@@ -17,6 +17,7 @@ function detalhe(over: Partial<GameDetail> = {}): GameDetail {
     promocao_termina_em: null,
     destaque: false,
     na_biblioteca: false,
+    aluguel_atual: null,
     ...over,
   };
 }

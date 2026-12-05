@@ -81,6 +81,11 @@ describe("carrinho (qa_user)", () => {
         preco_promocional: null,
         em_promocao: false,
         preco_vigente: 79.9,
+        tipo: "compra",
+        dias: null,
+        inicio: null,
+        ultimo_dia: null,
+        renovacao_de: null,
       },
       {
         jogo_id: PISTA,
@@ -90,6 +95,11 @@ describe("carrinho (qa_user)", () => {
         preco_promocional: 39.9,
         em_promocao: true,
         preco_vigente: 39.9,
+        tipo: "compra",
+        dias: null,
+        inicio: null,
+        ultimo_dia: null,
+        renovacao_de: null,
       },
     ]);
     expect(c).toMatchObject({ quantidade: 2, subtotal: 119.8, desconto_cupom: 0, total: 119.8 });

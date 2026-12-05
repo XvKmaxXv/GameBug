@@ -17,6 +17,11 @@ export function cart(itens: Entrada[], over: Partial<Cart> = {}): Cart {
     preco_promocional: i.promo ?? null,
     em_promocao: i.promo !== undefined,
     preco_vigente: i.promo ?? i.preco,
+    tipo: "compra" as const,
+    dias: null,
+    inicio: null,
+    ultimo_dia: null,
+    renovacao_de: null,
   }));
   const subtotal = lista.reduce((a, i) => a + i.preco_vigente, 0);
   return {
