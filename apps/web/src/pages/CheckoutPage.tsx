@@ -21,6 +21,7 @@ import { useCart } from "@/commerce/useCart";
 import { Field, inputClass } from "@/components/Field";
 import { Button } from "@/components/ui/button";
 import { t } from "@/i18n/pt-BR";
+import { uuidV4 } from "@/lib/uuid";
 import { ERRORS_PLAIN, EXPIRY_LOOSE, PAY_OPEN } from "@/presentation/ids";
 import { useVariant } from "@/presentation/useVariant";
 
@@ -216,7 +217,7 @@ function Formulario({ cart, aoConcluir }: { cart: Cart; aoConcluir: () => void }
     setPendentes((n) => n + 1);
     setAviso(null);
     // Uma chave por tentativa: a mesma até chegar uma resposta de erro do servidor.
-    const key = variacaoPagar ? crypto.randomUUID() : (chave.current ??= crypto.randomUUID());
+    const key = variacaoPagar ? uuidV4() : (chave.current ??= uuidV4());
     try {
       const pedido = await checkout({ ...dados, total_esperado: cart.total }, key);
       aoConcluir();
@@ -225,9 +226,9 @@ function Formulario({ cart, aoConcluir }: { cart: Cart; aoConcluir: () => void }
       });
       for (const queryKey of [CART_KEY, LIBRARY_KEY, ORDERS_KEY]) void client.invalidateQueries({ queryKey });
     } catch (e) {
-      // Só uma resposta do servidor encerra a tentativa. Sem resposta, o pedido pode ter sido criado,
-      // e a mesma chave devolve o mesmo pedido.
-      if (e instanceof ApiError) chave.current = null;
+      // Só uma resposta 4xx do servidor encerra a tentativa. Sem resposta, ou com 5xx (ex.: 502 do proxy
+      // depois de o servidor gravar), o pedido pode ter sido criado, e a mesma chave devolve o mesmo pedido.
+      if (e instanceof ApiError && e.status >= 400 && e.status < 500) chave.current = null;
       tratarErro(e);
     } finally {
       ocupado.current = false;

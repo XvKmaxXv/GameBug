@@ -4,7 +4,7 @@ import { Link, useLocation, useParams } from "react-router-dom";
 import { ApiError } from "@/api/client";
 import { errorMessage } from "@/api/errors";
 import { useAuth } from "@/auth/AuthProvider";
-import { formatBRL } from "@/catalog/Price";
+import { formatBRL, Price } from "@/catalog/Price";
 import { confirmPix, fetchOrder, LIBRARY_KEY, ORDERS_KEY } from "@/commerce/api";
 import { Button } from "@/components/ui/button";
 import { t } from "@/i18n/pt-BR";
@@ -112,7 +112,12 @@ export function OrderPage() {
             <Link to={`/jogos/${item.slug}`} className="font-semibold text-white hover:underline">
               {item.nome}
             </Link>
-            <span className="text-slate-100">{formatBRL(item.preco_pago)}</span>
+            <Price
+              preco={item.preco_original}
+              promocional={item.preco_pago}
+              emPromocao={item.preco_original !== item.preco_pago}
+              variacao={false}
+            />
           </li>
         ))}
       </ul>
@@ -126,7 +131,9 @@ export function OrderPage() {
         </div>
         {desconto > 0 && (
           <div className="flex justify-between">
-            <dt className="text-slate-400">{t.pedidos.desconto}</dt>
+            <dt className="text-slate-400">
+              {data.cupom ? `${t.pedidos.desconto} (${data.cupom})` : t.pedidos.desconto}
+            </dt>
             <dd data-testid="pedido-desconto" className="text-emerald-300">
               - {formatBRL(desconto)}
             </dd>

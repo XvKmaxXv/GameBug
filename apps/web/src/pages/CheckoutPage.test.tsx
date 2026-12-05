@@ -392,6 +392,38 @@ describe("CheckoutPage", () => {
     expect(chave(dois![1])).toBe(chave(um![1]));
   });
 
+  test("502 do proxy: o pedido pode ter sido gravado, a nova tentativa manda a mesma chave", async () => {
+    const fetchMock = mockApi({
+      "GET /cart": { status: 200, body: cart([A]) },
+      "POST /checkout": problem(502, "Bad Gateway"),
+    });
+    abrir();
+    await preencherComprador();
+    await preencherCartao();
+    await userEvent.click(screen.getByRole("button", { name: "Pagar" }));
+    expect(await screen.findByRole("alert")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Pagar" }));
+    await waitFor(() => expect(chamadasCheckout(fetchMock)).toHaveLength(2));
+    const [um, dois] = chamadasCheckout(fetchMock);
+    expect(chave(dois![1])).toBe(chave(um![1]));
+  });
+
+  test("sem crypto.randomUUID (fora de contexto seguro): a chave sai igual, em uuid v4", async () => {
+    vi.stubGlobal("crypto", { getRandomValues: crypto.getRandomValues.bind(crypto) });
+    const fetchMock = mockApi({
+      "GET /cart": { status: 200, body: cart([A]) },
+      "POST /checkout": { status: 201, body: { id: "p6", status: "pago" } },
+    });
+    abrir();
+    await preencherComprador();
+    await preencherCartao();
+    await userEvent.click(screen.getByRole("button", { name: "Pagar" }));
+    await screen.findByText(/pedido \/pedidos\/p6/);
+    expect(chave(chamadasCheckout(fetchMock)[0]![1])).toMatch(
+      /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/,
+    );
+  });
+
   test("dados do cartão não ficam no cache nem no localStorage", async () => {
     mockApi({
       "GET /cart": { status: 200, body: cart([A]) },

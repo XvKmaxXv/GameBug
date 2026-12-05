@@ -77,6 +77,26 @@ describe("OrderPage", () => {
     expect(screen.getByTestId("pedido-concluido")).toHaveAttribute("role", "status");
   });
 
+  test("detalhe: preço original riscado em item em promoção e código do cupom no desconto", async () => {
+    const promo: Order = {
+      ...base,
+      itens: [
+        { jogo_id: 1, slug: "estrela", nome: "Jogo estrela", preco_pago: 80, preco_original: 100 },
+        { jogo_id: 2, slug: "farol", nome: "Jogo farol", preco_pago: 25, preco_original: 25 },
+      ],
+      subtotal: 105,
+      total: 100,
+    };
+    mockApi({ "GET /orders/o1": { status: 200, body: promo } });
+    abrir();
+    const estrela = await screen.findByTestId("pedido-item-estrela");
+    expect(estrela).toHaveTextContent(brl("R$ 80,00"));
+    expect(estrela.querySelector("s")).toHaveTextContent(brl("R$ 100,00"));
+    expect(screen.getByTestId("pedido-item-farol").querySelector("s")).toBeNull();
+    expect(screen.getByText("Desconto (PROMO10)")).toBeInTheDocument();
+    expect(screen.getByTestId("pedido-desconto")).toHaveTextContent(brl("R$ 5,00"));
+  });
+
   test("sem concluído no estado, não mostra a confirmação", async () => {
     mockApi({ "GET /orders/o1": { status: 200, body: base } });
     abrir({ concluido: false });
