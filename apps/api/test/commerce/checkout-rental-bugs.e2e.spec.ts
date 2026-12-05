@@ -151,7 +151,7 @@ function suite(nome: string, env: Record<string, string>, ligado: boolean) {
       await c.renovar(NOITE, 7);
       expect((await c.pagar()).status).toBe(201);
       expect((await c.rental(NOITE)).vence_em).toBe(
-        brasiliaMidnight(addDays(d, 2 + (ligado ? 6 : 7))).toISOString(),
+        brasiliaMidnight(addDays(d, ligado ? 1 + 6 : 2 + 7)).toISOString(),
       );
     });
 

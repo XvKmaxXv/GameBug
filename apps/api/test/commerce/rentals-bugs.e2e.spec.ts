@@ -57,7 +57,9 @@ function suite(nome: string, env: Record<string, string>, ligado: boolean) {
       const expirado = async (c: ReturnType<typeof cliente>) =>
         ((await c.rentals()).body as Rental[]).find((r) => r.status === "expirado")!;
       expect((await expirado(qa)).dias_restantes).toBe(0);
-      expect((await expirado(bug)).dias_restantes).toBe(ligado ? -2 : 0);
+      expect((await expirado(bug)).dias_restantes).toBe(ligado ? -4 : 0);
+      // -4 e não -2: com o pacote inteiro, RNT_VENCE_DIA_ANTES e RNT_VIRADA_UTC adiantam o vencimento inicial
+      // (21:00 do dia início + 1, e hoje é início + 5)
       // o desvio é só do GET /api/rentals: biblioteca e detalhe continuam em 0
       const daBiblioteca = ((await bug.library()).body.alugados as Rental[]).find(
         (r) => r.status === "expirado",

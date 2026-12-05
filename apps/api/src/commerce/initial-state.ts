@@ -1,10 +1,13 @@
-import { Injectable, type OnModuleInit } from "@nestjs/common";
+import { Inject, Injectable, type OnModuleInit } from "@nestjs/common";
 import { type LibraryItem, addDays, brasiliaDay, brasiliaMidnight, rentalCoverage } from "@gamebug/shared";
 import { randomUUID } from "node:crypto";
 import type { Prisma, TestSession } from "@prisma/client";
 import { now } from "../clock/clock";
+import { ENV } from "../config/env.module";
+import type { Env } from "../config/env";
 import { PrismaService } from "../prisma/prisma.service";
 import { SandboxRegistry } from "../sandbox/sandbox.registry";
+import { diasDeSoma, vencimentoDoDia } from "./rental-expiry";
 
 /**
  * Biblioteca inicial dos usuários de teste pré-cadastrados (docs/produto/05-carrinho-e-compra.md).
@@ -38,6 +41,7 @@ export class CommerceState implements OnModuleInit {
   constructor(
     private readonly prisma: PrismaService,
     private readonly sandbox: SandboxRegistry,
+    @Inject(ENV) private readonly env: Env,
   ) {}
 
   /** Reset da caixa de areia: apaga carrinho, pedidos, biblioteca, aluguéis e usos de cupom; a próxima leitura reinicializa. */
@@ -137,7 +141,14 @@ export class CommerceState implements OnModuleInit {
       if (!game) throw new Error(`Jogo do aluguel inicial não encontrado: ${slug}`);
       const dias = INITIAL_RENTAL_DAYS[i]!;
       const preco = dias === 3 ? game.aluguel3Centavos : game.aluguel7Centavos;
-      return { game, dias, preco, rentalId: randomUUID(), ...rentalCoverage(inicio, dias) };
+      // Os bugs de vencimento valem também para os aluguéis iniciais (o seed é a base dos testes de data).
+      const { ultimoDia } = rentalCoverage(inicio, dias);
+      const venceEm = vencimentoDoDia(
+        session,
+        this.env,
+        addDays(inicio, diasDeSoma(session, this.env, dias)),
+      );
+      return { game, dias, preco, rentalId: randomUUID(), ultimoDia, venceEm };
     });
     const total = linhas.reduce((s, l) => s + l.preco, 0);
     const order = await tx.order.create({

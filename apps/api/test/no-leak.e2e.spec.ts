@@ -262,7 +262,10 @@ describe("rotas do aluguel não vazam código de bug nem sintoma (rental_bug_use
 
     // Lista, detalhe, Jogar e biblioteca.
     const rentals = confere("GET /api/rentals", await auth(request(server).get("/api/rentals")), 200);
-    const lidos = (rentals.body.itens ?? rentals.body) as { id: string; slug: string }[];
+    const lidos = rentals.body as { id: string; slug: string; dias_restantes: number }[];
+    expect(Array.isArray(rentals.body)).toBe(true);
+    // Âncora: os bugs estão mesmo ligados (RNT_DIAS_RESTANTES_NEGATIVO devolve negativo em GET /api/rentals).
+    expect(lidos.some((r) => r.dias_restantes < 0)).toBe(true);
     expect(lidos.length).toBeGreaterThanOrEqual(3);
     confere("GET /api/rentals/{id}", await auth(request(server).get(`/api/rentals/${lidos[0]!.id}`)), 200);
     confere(

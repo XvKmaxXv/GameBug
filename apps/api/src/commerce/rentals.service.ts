@@ -27,6 +27,7 @@ import type { Env } from "../config/env";
 import { PrismaService } from "../prisma/prisma.service";
 import { CartService } from "./cart.service";
 import { CommerceState } from "./initial-state";
+import { diasDeSoma, vencimentoDoDia } from "./rental-expiry";
 import {
   ALUGUEL_EXPIRADO,
   ALUGUEL_EXPIROU_JOGAR,
@@ -104,21 +105,6 @@ export class RentalsService {
     }
   }
 
-  /** Vencimento (00:00 de Brasília do dia `dia`), com o desvio da virada UTC se o bug estiver ligado. */
-  private vencimento(session: TestSession, dia: string): Date {
-    const meiaNoite = brasiliaMidnight(dia);
-    // ⚠️ Bug proposital (RNT_VIRADA_UTC): o vencimento é a meia-noite UTC do dia, 3 h antes da de Brasília.
-    return isActive(session, "RNT_VIRADA_UTC", this.env)
-      ? new Date(meiaNoite.getTime() - 3 * 3_600_000)
-      : meiaNoite;
-  }
-
-  /** Dias que entram na soma do vencimento. */
-  private diasDeSoma(session: TestSession, dias: number): number {
-    // ⚠️ Bug proposital (RNT_VENCE_DIA_ANTES): o vencimento usa N − 1 dias.
-    return isActive(session, "RNT_VENCE_DIA_ANTES", this.env) ? dias - 1 : dias;
-  }
-
   /**
    * Efeitos nos aluguéis de um pedido que ficou pago: aluguel novo cria o `Rental`; renovação estende o
    * vencimento; a compra de um jogo encerra o aluguel ativo ou agendado dele. Na duplicata
@@ -167,7 +153,9 @@ export class RentalsService {
           : addDays(brasiliaDay(new Date(rental.venceEm.getTime() - 1)), 1);
         await tx.rental.update({
           where: { id: rental.id },
-          data: { venceEm: this.vencimento(session, addDays(base, this.diasDeSoma(session, dias))) },
+          data: {
+            venceEm: vencimentoDoDia(session, this.env, addDays(base, diasDeSoma(session, this.env, dias))),
+          },
         });
         await tx.rentalOrder.create({
           data: { rentalId: rental.id, orderId: order.id, tipo: "renovacao", dias },
@@ -183,7 +171,7 @@ export class RentalsService {
           gameId: i.gameId,
           inicio,
           comecaEm,
-          venceEm: this.vencimento(session, addDays(inicio, this.diasDeSoma(session, dias))),
+          venceEm: vencimentoDoDia(session, this.env, addDays(inicio, diasDeSoma(session, this.env, dias))),
         },
       });
       await tx.orderItem.update({ where: { id: i.id }, data: { rentalId: rental.id } });
