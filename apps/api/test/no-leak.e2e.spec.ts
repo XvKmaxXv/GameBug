@@ -1,10 +1,13 @@
 import type { INestApplication } from "@nestjs/common";
+import { randomUUID } from "node:crypto";
 import request from "supertest";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { CHECKOUT_BUGS } from "../src/bugs/definitions/checkout";
 import { PrismaService } from "../src/prisma/prisma.service";
 import { CurrentSessionGuard } from "../src/sessions/current-session.guard";
 import { createTestApp } from "./helpers/create-test-app";
 import { truncateAll } from "./helpers/db";
+import { login } from "./helpers/login";
 import { fakeSessionGuard } from "./helpers/session-auth";
 
 const SEGREDO = "BUG_SECRETO_X";
@@ -72,4 +75,69 @@ describe("nenhuma rota pública vaza código de bug", () => {
       semVazamento(`POST ${path}`, await request(server).post(path).send(body));
     }
   });
+});
+
+describe("rotas da compra não vazam código de bug nem sintoma (checkout_bug_user, com os 12 bugs)", () => {
+  let app: INestApplication;
+  beforeAll(async () => {
+    app = await createTestApp();
+    await truncateAll(app.get(PrismaService));
+  });
+  afterAll(async () => app.close());
+
+  it("carrinho, cupom, checkout, pedidos, Pix e biblioteca", async () => {
+    const server = app.getHttpServer();
+    const { accessToken } = await login(server, "checkout_bug_user");
+    const auth = (r: request.Test) => r.set("Authorization", `Bearer ${accessToken}`);
+    const proibidos = ["CHK_", ...CHECKOUT_BUGS.map((b) => b.code), ...CHECKOUT_BUGS.map((b) => b.symptom)];
+    const confere = (rotulo: string, r: request.Response) => {
+      const partes = [r.text ?? "", JSON.stringify(r.headers)];
+      for (const proibido of proibidos)
+        for (const parte of partes) expect(parte, `${rotulo} vazou "${proibido}"`).not.toContain(proibido);
+      return r;
+    };
+
+    confere("GET /api/cart", await auth(request(server).get("/api/cart")));
+    confere("POST /api/cart/items", await auth(request(server).post("/api/cart/items")).send({ jogo_id: 3 }));
+    confere(
+      "POST /api/cart/items 422",
+      await auth(request(server).post("/api/cart/items")).send({ jogo_id: "x" }),
+    );
+    confere(
+      "POST /api/cart/items jogo comprado",
+      await auth(request(server).post("/api/cart/items")).send({ jogo_id: 23 }),
+    );
+    confere(
+      "POST /api/cart/coupon",
+      await auth(request(server).post("/api/cart/coupon")).send({ codigo: "BEMVINDO10" }),
+    );
+    confere(
+      "POST /api/cart/coupon inválido",
+      await auth(request(server).post("/api/cart/coupon")).send({ codigo: "NAOEXISTE" }),
+    );
+    const carrinho = confere("GET /api/cart", await auth(request(server).get("/api/cart")));
+    const pagamento = {
+      tipo: "cartao",
+      numero: "4111 1111 1111 1111",
+      nome: "ANA TESTE",
+      validade: "01/20",
+      cvv: "123",
+      parcelas: 1,
+    };
+    const comprador = { nome: "Ana Teste", cpf: "529.982.247-25", email: `bug+${randomUUID()}@exemplo.test` };
+    const pedido = confere(
+      "POST /api/checkout",
+      await auth(request(server).post("/api/checkout"))
+        .set("Idempotency-Key", randomUUID())
+        .send({ comprador, pagamento, total_esperado: carrinho.body.total }),
+    );
+    confere("POST /api/checkout 422", await auth(request(server).post("/api/checkout")).send({}));
+    confere("DELETE /api/cart/coupon", await auth(request(server).delete("/api/cart/coupon")));
+    confere("DELETE /api/cart/items/3", await auth(request(server).delete("/api/cart/items/3")));
+    confere("GET /api/orders", await auth(request(server).get("/api/orders")));
+    confere("GET /api/library", await auth(request(server).get("/api/library")));
+    const id = (pedido.body.id as string | undefined) ?? randomUUID();
+    confere("GET /api/orders/{id}", await auth(request(server).get(`/api/orders/${id}`)));
+    confere("POST pix/confirm", await auth(request(server).post(`/api/orders/${id}/pix/confirm`)));
+  }, 30_000);
 });

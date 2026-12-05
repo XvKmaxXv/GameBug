@@ -131,4 +131,34 @@ describe("Swagger, ReDoc e OpenAPI", () => {
       if (protegida) expect(op!.security, `${metodo} ${rota} sem security`).toBeTruthy();
     }
   });
+  it("rotas da Etapa 3 (carrinho, checkout, pedidos, biblioteca) documentadas, com status, exemplos e security", () => {
+    type Op = {
+      tags?: string[];
+      description?: string;
+      security?: unknown[];
+      responses?: Record<string, unknown>;
+    };
+    const rotas: [string, string, string, string[]][] = [
+      ["get", "/api/cart", "Carrinho e Checkout", ["200", "401"]],
+      ["post", "/api/cart/items", "Carrinho e Checkout", ["201", "401", "404", "409", "422"]],
+      ["delete", "/api/cart/items/{jogo_id}", "Carrinho e Checkout", ["200", "401", "404", "422"]],
+      ["post", "/api/cart/coupon", "Carrinho e Checkout", ["200", "401", "409", "422"]],
+      ["delete", "/api/cart/coupon", "Carrinho e Checkout", ["200", "401"]],
+      ["post", "/api/checkout", "Carrinho e Checkout", ["201", "200", "401", "402", "409", "422"]],
+      ["get", "/api/orders", "Carrinho e Checkout", ["200", "401"]],
+      ["get", "/api/orders/{id}", "Carrinho e Checkout", ["200", "401", "404"]],
+      ["post", "/api/orders/{id}/pix/confirm", "Carrinho e Checkout", ["200", "401", "404", "409"]],
+      ["get", "/api/library", "Biblioteca", ["200", "401"]],
+    ];
+    for (const [metodo, rota, tag, status] of rotas) {
+      const op = schema.paths[rota]?.[metodo] as Op | undefined;
+      expect(op, `${metodo.toUpperCase()} ${rota} ausente`).toBeDefined();
+      expect(op!.tags, `${metodo} ${rota} na tag errada`).toEqual([tag]);
+      expect(op!.description, `${metodo} ${rota} sem descrição`).toBeTruthy();
+      expect(op!.security, `${metodo} ${rota} sem security`).toBeTruthy();
+      for (const st of status) expect(op!.responses, `${metodo} ${rota} sem status ${st}`).toHaveProperty(st);
+      const json = JSON.stringify(op);
+      expect(json, `${metodo} ${rota} sem exemplos`).toMatch(/"example(s)?"/);
+    }
+  });
 });
