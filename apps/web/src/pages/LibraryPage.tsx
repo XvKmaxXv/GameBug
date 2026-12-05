@@ -6,7 +6,7 @@ import { errorMessage } from "@/api/errors";
 import { useAuth } from "@/auth/AuthProvider";
 import { fetchGame } from "@/catalog/api";
 import { GameCover } from "@/catalog/cover";
-import { fetchLibrary, fetchRentals, LIBRARY_KEY, play, RENTALS_KEY } from "@/commerce/api";
+import { fetchLibrary, fetchRentals, LIBRARY_GAME_KEY, LIBRARY_KEY, play, RENTALS_KEY } from "@/commerce/api";
 import { RentPanel } from "@/commerce/RentPanel";
 import { Button } from "@/components/ui/button";
 import { t } from "@/i18n/pt-BR";
@@ -54,7 +54,7 @@ export function LibraryPage() {
             onClick={() => setAba(id)}
             onKeyDown={(e) => mover(e, id)}
             className={cn(
-              "-mb-px border-b-2 px-4 py-2 text-sm font-medium",
+              "-mb-px border-b-2 px-4 py-2 text-sm font-medium focus-visible:outline-2 focus-visible:outline-violet-400",
               aba === id ? "border-violet-400 text-white" : "border-transparent text-slate-400",
             )}
           >
@@ -62,9 +62,11 @@ export function LibraryPage() {
           </button>
         ))}
       </div>
-      <div role="tabpanel" id={`painel-${aba}`} aria-labelledby={`aba-${aba}`}>
-        {aba === "comprados" ? <Comprados /> : <Alugados />}
-      </div>
+      {ABAS.map((id) => (
+        <div key={id} role="tabpanel" id={`painel-${id}`} aria-labelledby={`aba-${id}`} hidden={aba !== id}>
+          {aba === id && (id === "comprados" ? <Comprados /> : <Alugados />)}
+        </div>
+      ))}
     </div>
   );
 }
@@ -232,7 +234,7 @@ function ItemAlugado({ aluguel: a, fmt }: { aluguel: Rental; fmt: (dia: string) 
 
 /** Painel de renovação: o mesmo do detalhe do jogo, que já recebe o aluguel atual. */
 function Renovacao({ slug }: { slug: string }) {
-  const query = useQuery({ queryKey: ["library-game", slug], queryFn: () => fetchGame(slug) });
+  const query = useQuery({ queryKey: [...LIBRARY_GAME_KEY, slug], queryFn: () => fetchGame(slug) });
   if (query.isError)
     return (
       <p role="alert" className="text-sm text-red-300">

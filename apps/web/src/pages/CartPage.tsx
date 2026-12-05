@@ -1,14 +1,14 @@
 import { addDays, brasiliaDay, formatDayBr, type Cart, type CartItem } from "@gamebug/shared";
 import { useState, type FormEvent } from "react";
 import { Link } from "react-router-dom";
-import { errorMessage } from "@/api/errors";
+import { errorMessage, fieldErrors } from "@/api/errors";
 import { formatBRL, Price } from "@/catalog/Price";
 import { useCart } from "@/commerce/useCart";
 import { DateField } from "@/components/DateField";
 import { inputClass } from "@/components/Field";
 import { Button } from "@/components/ui/button";
 import { t } from "@/i18n/pt-BR";
-import { APPLY_QUIET, TOTAL_LAZY } from "@/presentation/ids";
+import { APPLY_QUIET, DAYS_OPEN, TOTAL_LAZY } from "@/presentation/ids";
 import { useVariant } from "@/presentation/useVariant";
 
 function Cupom({
@@ -116,16 +116,31 @@ function ItemAluguel({
   const [erro, setErro] = useState<string | null>(null);
   const idPeriodo = `carrinho-periodo-${item.slug}`;
 
+  const passadoAberto = useVariant(DAYS_OPEN);
+  const [erroServInicio, setErroServInicio] = useState<string | null>(null);
+
   const enviar = async (corpo: { dias?: number; inicio?: string }) => {
     setErro(null);
+    setErroServInicio(null);
     try {
       await alterar(item.jogo_id, corpo);
     } catch (e) {
-      setErro(errorMessage(e));
+      const campos = fieldErrors(e);
+      if (corpo.inicio !== undefined) {
+        // O servidor recusou a data: o campo volta ao valor que está no carrinho.
+        setInicio(item.inicio ?? "");
+        setErroServInicio(campos["inicio"] ?? campos["dias"] ?? errorMessage(e));
+      } else {
+        setErro(campos["dias"] ?? campos["inicio"] ?? errorMessage(e));
+      }
     }
   };
 
-  const erroInicio = inicio === "" && saiu ? t.carrinho.erroInicio : undefined;
+  // Mesmas regras e mensagens do painel "Alugar" (início de hoje até hoje + 30).
+  let erroInicio: string | undefined;
+  if (inicio === "") erroInicio = saiu ? t.carrinho.erroInicio : undefined;
+  else if (inicio < hoje && !passadoAberto) erroInicio = t.aluguel.erroPassado;
+  else if (inicio > addDays(hoje, LIMITE_INICIO)) erroInicio = t.aluguel.erroLimite;
 
   return (
     <div className="flex flex-col gap-2">
@@ -162,12 +177,14 @@ function ItemAluguel({
           value={inicio}
           min={hoje}
           max={addDays(hoje, LIMITE_INICIO)}
-          error={erroInicio}
+          error={erroInicio ?? erroServInicio ?? undefined}
           onBlur={() => setSaiu(true)}
           onChange={(v) => {
             setInicio(v);
             setErro(null);
-            if (v !== "" && v !== item.inicio) void enviar({ inicio: v });
+            setErroServInicio(null);
+            const invalido = v < hoje ? !passadoAberto : v > addDays(hoje, LIMITE_INICIO);
+            if (v !== "" && !invalido && v !== item.inicio) void enviar({ inicio: v });
           }}
         />
       )}

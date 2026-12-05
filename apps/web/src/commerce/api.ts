@@ -16,6 +16,7 @@ export const CART_KEY = ["cart"] as const;
 export const ORDERS_KEY = ["orders"] as const;
 export const LIBRARY_KEY = ["library"] as const;
 export const RENTALS_KEY = ["rentals"] as const;
+export const LIBRARY_GAME_KEY = ["library-game"] as const;
 
 export const fetchCart = () => apiFetch<Cart>("/cart");
 export const addToCart = (jogoId: number) => apiPost<Cart>("/cart/items", { jogo_id: jogoId });

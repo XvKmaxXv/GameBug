@@ -138,6 +138,18 @@ describe("LibraryPage: alugados", () => {
     expect(comprados).toHaveAttribute("aria-selected", "true");
   });
 
+  test("aria-controls de cada aba aponta para um painel que existe; o inativo fica oculto", async () => {
+    mockApi({ "GET /library": { status: 200, body: LIB }, "GET /rentals": { status: 200, body: RENTALS } });
+    abrir();
+    await screen.findByRole("tab", { name: "Comprados" });
+    for (const aba of screen.getAllByRole("tab")) {
+      const painel = document.getElementById(aba.getAttribute("aria-controls")!);
+      expect(painel).not.toBeNull();
+      expect(painel).toHaveAttribute("role", "tabpanel");
+      expect(painel!.hidden).toBe(aba.getAttribute("aria-selected") !== "true");
+    }
+  });
+
   test("alugados com status e datas certas, na ordem da API", async () => {
     mockApi({ "GET /library": { status: 200, body: LIB }, "GET /rentals": { status: 200, body: RENTALS } });
     abrir();

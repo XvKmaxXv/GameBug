@@ -5,7 +5,7 @@ import { Route, Routes } from "react-router-dom";
 import { afterEach, describe, expect, test, vi } from "vitest";
 import { ligarVariacoes, logado, renderComAuth } from "@/catalog/test-utils";
 import { cart } from "@/commerce/test-cart";
-import { APPLY_QUIET, TOTAL_LAZY } from "@/presentation/ids";
+import { APPLY_QUIET, DAYS_OPEN, TOTAL_LAZY } from "@/presentation/ids";
 import { mockApi, problem, sentBody } from "@/test/api";
 import { CartPage } from "./CartPage";
 
@@ -213,6 +213,51 @@ describe("CartPage", () => {
       );
       expect(screen.getByTestId("carrinho-total")).toHaveTextContent(brl("R$ 20,00"));
       expect(screen.getByTestId("carrinho-subtotal")).toHaveTextContent(brl("R$ 20,00"));
+    });
+
+    test("início no passado ou além de 30 dias: erro no campo, sem PATCH", async () => {
+      const fetchMock = mockApi({
+        "GET /cart": { status: 200, body: hoje(aluguel(7, "2026-12-05", "2026-12-11", 20)) },
+      });
+      abrir();
+      const campo = await screen.findByTestId("carrinho-item-estrela-inicio");
+      await userEvent.clear(campo);
+      await userEvent.type(campo, "04122026");
+      expect(await screen.findByText("A data de início não pode ser no passado.")).toBeInTheDocument();
+      await userEvent.clear(campo);
+      await userEvent.type(campo, "05012027");
+      expect(await screen.findByText("Escolha um início em até 30 dias.")).toBeInTheDocument();
+      expect(fetchMock.mock.calls.some(([, init]) => init?.method === "PATCH")).toBe(false);
+    });
+
+    test("com DAYS_OPEN, início no passado vai ao servidor", async () => {
+      ligarVariacoes(DAYS_OPEN);
+      const fetchMock = mockApi({
+        "GET /cart": { status: 200, body: hoje(aluguel(7, "2026-12-05", "2026-12-11", 20)) },
+        "PATCH /cart/items/1": { status: 200, body: hoje(aluguel(7, "2026-12-04", "2026-12-10", 20)) },
+      });
+      abrir();
+      const campo = await screen.findByTestId("carrinho-item-estrela-inicio");
+      await esperar(50);
+      await userEvent.clear(campo);
+      await userEvent.type(campo, "04122026");
+      await waitFor(() => expect(sentBody(fetchMock, 1)).toEqual({ inicio: "2026-12-04" }));
+    });
+
+    test("422 do servidor no início: mensagem do campo e campo volta ao valor do carrinho", async () => {
+      mockApi({
+        "GET /cart": { status: 200, body: hoje(aluguel(7, "2026-12-05", "2026-12-11", 20)) },
+        "PATCH /cart/items/1": problem(422, "Dados inválidos.", [
+          { campo: "inicio", mensagem: "Escolha um início em até 30 dias." },
+        ]),
+      });
+      abrir();
+      const campo = await screen.findByTestId("carrinho-item-estrela-inicio");
+      await userEvent.clear(campo);
+      await userEvent.type(campo, "10122026");
+      expect(await screen.findByText("Escolha um início em até 30 dias.")).toBeInTheDocument();
+      expect(screen.queryByText("Os dados enviados são inválidos.")).toBeNull();
+      expect(campo).toHaveValue("05/12/2026");
     });
 
     test("renovação sem campo de início", async () => {

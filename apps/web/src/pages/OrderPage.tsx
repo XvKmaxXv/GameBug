@@ -6,7 +6,14 @@ import { ApiError } from "@/api/client";
 import { errorMessage } from "@/api/errors";
 import { useAuth } from "@/auth/AuthProvider";
 import { formatBRL, Price } from "@/catalog/Price";
-import { confirmPix, fetchOrder, LIBRARY_KEY, ORDERS_KEY, RENTALS_KEY } from "@/commerce/api";
+import {
+  confirmPix,
+  fetchOrder,
+  LIBRARY_GAME_KEY,
+  LIBRARY_KEY,
+  ORDERS_KEY,
+  RENTALS_KEY,
+} from "@/commerce/api";
 import { Button } from "@/components/ui/button";
 import { t } from "@/i18n/pt-BR";
 import { formatDateTime } from "@/lib/dates";
@@ -34,6 +41,7 @@ export function OrderPage() {
       void client.invalidateQueries({ queryKey: ORDERS_KEY });
       void client.invalidateQueries({ queryKey: LIBRARY_KEY });
       void client.invalidateQueries({ queryKey: RENTALS_KEY });
+      void client.invalidateQueries({ queryKey: LIBRARY_GAME_KEY });
     },
     onError: (e) => {
       setErroSimular(errorMessage(e));

@@ -16,7 +16,7 @@ import { Link, Navigate, useNavigate } from "react-router-dom";
 import { ApiError } from "@/api/client";
 import { errorMessage, fieldErrors } from "@/api/errors";
 import { formatBRL } from "@/catalog/Price";
-import { CART_KEY, checkout, LIBRARY_KEY, ORDERS_KEY, RENTALS_KEY } from "@/commerce/api";
+import { CART_KEY, checkout, LIBRARY_GAME_KEY, LIBRARY_KEY, ORDERS_KEY, RENTALS_KEY } from "@/commerce/api";
 import { maskCard, maskCpf, maskCvv, maskExpiry } from "@/commerce/masks";
 import { useCart } from "@/commerce/useCart";
 import { Field, inputClass } from "@/components/Field";
@@ -240,7 +240,7 @@ function Formulario({ cart, aoConcluir }: { cart: Cart; aoConcluir: () => void }
       navigate(`/pedidos/${encodeURIComponent(pedido.id)}`, {
         state: { concluido: pedido.status === "pago" },
       });
-      for (const queryKey of [CART_KEY, LIBRARY_KEY, ORDERS_KEY, RENTALS_KEY])
+      for (const queryKey of [CART_KEY, LIBRARY_KEY, LIBRARY_GAME_KEY, ORDERS_KEY, RENTALS_KEY])
         void client.invalidateQueries({ queryKey });
     } catch (e) {
       // Só uma resposta 4xx do servidor encerra a tentativa. Sem resposta, ou com 5xx (ex.: 502 do proxy
