@@ -25,7 +25,12 @@ describe("LibraryPage", () => {
     mockApi({
       "GET /library": {
         status: 200,
-        body: [{ jogo_id: 1, slug: "estrela", nome: "Estrela", comprado_em: "2026-01-10T12:00:00.000Z" }],
+        body: {
+          comprados: [
+            { jogo_id: 1, slug: "estrela", nome: "Estrela", comprado_em: "2026-01-10T12:00:00.000Z" },
+          ],
+          alugados: [],
+        },
       },
     });
     abrir();
@@ -39,14 +44,19 @@ describe("LibraryPage", () => {
     mockApi({
       "GET /library": {
         status: 200,
-        body: [{ jogo_id: 1, slug: "estrela", nome: "Estrela", comprado_em: "2026-01-10T01:30:00.000Z" }],
+        body: {
+          comprados: [
+            { jogo_id: 1, slug: "estrela", nome: "Estrela", comprado_em: "2026-01-10T01:30:00.000Z" },
+          ],
+          alugados: [],
+        },
       },
     });
     abrir();
     expect(await screen.findByRole("link", { name: /Estrela/ })).toHaveTextContent("Comprado em 09/01/2026");
     cleanup();
 
-    mockApi({ "GET /library": { status: 200, body: [] } });
+    mockApi({ "GET /library": { status: 200, body: { comprados: [], alugados: [] } } });
     abrir();
     expect(await screen.findByText("Você ainda não tem jogos")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Ver os jogos" })).toHaveAttribute("href", "/jogos");

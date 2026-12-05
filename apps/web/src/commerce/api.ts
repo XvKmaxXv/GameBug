@@ -1,4 +1,4 @@
-import type { Cart, CheckoutRequest, LibraryItem, Order, OrderSummary } from "@gamebug/shared";
+import type { Cart, CheckoutRequest, Library, LibraryItem, Order, OrderSummary } from "@gamebug/shared";
 import { apiFetch, apiPost } from "@/api/client";
 
 /** Chave do carrinho no cache: toda mutação do carrinho grava a resposta aqui. */
@@ -25,4 +25,6 @@ export const checkout = (body: CheckoutRequest, key: string) =>
 export const fetchOrders = () => apiFetch<OrderSummary[]>("/orders");
 export const fetchOrder = (id: string) => apiFetch<Order>(`/orders/${encodeURIComponent(id)}`);
 export const confirmPix = (id: string) => apiPost<Order>(`/orders/${encodeURIComponent(id)}/pix/confirm`);
-export const fetchLibrary = () => apiFetch<LibraryItem[]>("/library");
+/** Só os comprados; a aba de alugados vem numa etapa própria da interface. */
+export const fetchLibrary = async (): Promise<LibraryItem[]> =>
+  (await apiFetch<Library>("/library")).comprados;

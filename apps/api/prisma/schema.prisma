@@ -53,6 +53,7 @@ model TestSession {
   orders                 Order[]
   libraryEntries         LibraryEntry[]
   couponUses             CouponUse[]
+  rentals                Rental[]
   events                 SessionEvent[]
   refreshTokens          RefreshToken[]
 
@@ -201,6 +202,7 @@ model Game {
   cartItems          CartItem[]
   orderItems         OrderItem[]
   libraryEntries     LibraryEntry[]
+  rentals            Rental[]
 
   @@map("games")
 }
@@ -257,7 +259,14 @@ model SessionReview {
   @@map("session_reviews")
 }
 
-/// Item do carrinho da sessão. Só compra; cada jogo uma vez. O preço é calculado na leitura (relógio da sessão).
+enum ItemType {
+  compra
+  aluguel
+
+  @@map("item_type")
+}
+
+/// Item do carrinho da sessão. Compra ou aluguel; cada jogo uma vez. O preço é calculado na leitura (relógio da sessão).
 model CartItem {
   sessionId String      @map("session_id") @db.Uuid
   session   TestSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
@@ -265,6 +274,13 @@ model CartItem {
   game      Game        @relation(fields: [gameId], references: [id], onDelete: Cascade)
   /// Hora do relógio do produto da sessão.
   addedAt   DateTime    @map("added_at") @db.Timestamptz(3)
+  tipo      ItemType    @default(compra)
+  /// Só aluguel: 3, 7 ou 14.
+  dias      Int?
+  /// Só aluguel: primeiro dia (AAAA-MM-DD, Brasília).
+  inicio    String?
+  /// Só renovação: aluguel que será estendido.
+  rentalId  String?     @map("rental_id") @db.Uuid
 
   @@id([sessionId, gameId])
   @@map("cart_items")
@@ -313,6 +329,7 @@ model Order {
   items            OrderItem[]
   libraryEntries   LibraryEntry[]
   couponUses       CouponUse[]
+  rentalOrders     RentalOrder[]
 
   @@unique([sessionId, idempotencyKey])
   @@index([sessionId, createdAt])
@@ -328,6 +345,12 @@ model OrderItem {
   game                  Game   @relation(fields: [gameId], references: [id], onDelete: Cascade)
   precoPagoCentavos     Int    @map("preco_pago_centavos")
   precoOriginalCentavos Int    @map("preco_original_centavos")
+  tipo                  ItemType @default(compra)
+  dias                  Int?
+  inicio                String?
+  ultimoDia             String?  @map("ultimo_dia")
+  /// Aluguel criado ou renovado por este item.
+  rentalId              String?  @map("rental_id") @db.Uuid
 
   @@index([orderId])
   @@map("order_items")
@@ -359,4 +382,36 @@ model CouponUse {
 
   @@id([sessionId, codigo])
   @@map("coupon_uses")
+}
+
+/// Aluguel da sessão. Os instantes seguem o relógio do produto da sessão; `inicio` é o dia de Brasília (AAAA-MM-DD).
+model Rental {
+  id           String        @id @default(uuid()) @db.Uuid
+  sessionId    String        @map("session_id") @db.Uuid
+  session      TestSession   @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  gameId       Int           @map("game_id")
+  game         Game          @relation(fields: [gameId], references: [id], onDelete: Cascade)
+  inicio       String
+  comecaEm     DateTime      @map("comeca_em") @db.Timestamptz(3)
+  venceEm      DateTime      @map("vence_em") @db.Timestamptz(3)
+  encerradoEm  DateTime?     @map("encerrado_em") @db.Timestamptz(3)
+  createdAt    DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
+  rentalOrders RentalOrder[]
+
+  @@index([sessionId, gameId])
+  @@map("rentals")
+}
+
+/// Pedido que criou ou renovou um aluguel.
+model RentalOrder {
+  rentalId String @map("rental_id") @db.Uuid
+  rental   Rental @relation(fields: [rentalId], references: [id], onDelete: Cascade)
+  orderId  String @map("order_id") @db.Uuid
+  order    Order  @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  /// "aluguel" | "renovacao"
+  tipo     String
+  dias     Int
+
+  @@id([rentalId, orderId])
+  @@map("rental_orders")
 }

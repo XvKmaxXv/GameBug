@@ -59,16 +59,20 @@ describe("pedidos e Pix", () => {
     qa = cliente((await login(server, "qa_user")).accessToken);
   });
 
-  it("lista: os 2 iniciais e o novo no topo", async () => {
+  it("lista: os 3 iniciais e o novo no topo", async () => {
     const antes = await qa.get("/api/orders");
     expect(antes.status).toBe(200);
-    expect((antes.body as { numero: string }[]).map((o) => o.numero)).toEqual(["GB-0002", "GB-0001"]);
+    expect((antes.body as { numero: string }[]).map((o) => o.numero)).toEqual([
+      "GB-0003",
+      "GB-0002",
+      "GB-0001",
+    ]);
 
     await qa.add(VALE);
     const novo = (await qa.comprar(qa.cartao)).body as Order;
     const r = await qa.get("/api/orders");
     const lista = r.body as { numero: string; quantidade: number; total: number; status: string }[];
-    expect(lista.map((o) => o.numero)).toEqual([novo.numero, "GB-0002", "GB-0001"]);
+    expect(lista.map((o) => o.numero)).toEqual([novo.numero, "GB-0003", "GB-0002", "GB-0001"]);
     expect(lista[0]).toMatchObject({ quantidade: 1, total: 79.9, status: "pago" });
     for (const o of lista) expect(orderSummarySchema.safeParse(o).success).toBe(true);
     expect(lista[0]).not.toHaveProperty("desconto_cupom");
@@ -115,7 +119,7 @@ describe("pedidos e Pix", () => {
       return r.body as Order;
     };
     const biblioteca = async () =>
-      ((await qa.get("/api/library")).body as { jogo_id: number }[]).map((l) => l.jogo_id);
+      ((await qa.get("/api/library")).body.comprados as { jogo_id: number }[]).map((l) => l.jogo_id);
 
     it("confirmar: pago, biblioteca, UMAVEZ consumido e e-mail; repetir não duplica nada", async () => {
       const o = await pix();
@@ -191,7 +195,7 @@ describe("pedidos e Pix", () => {
       expect(r.status).toBe(409);
       expect(r.body.detail).toBe("Você já usou este cupom.");
       expect((await qa.get(`/api/orders/${b!.id}`)).body.status).toBe("aguardando_pagamento");
-      const lib = (await qa.get("/api/library")).body as { jogo_id: number }[];
+      const lib = (await qa.get("/api/library")).body.comprados as { jogo_id: number }[];
       expect(lib.map((l) => l.jogo_id)).toContain(VALE);
       expect(lib.map((l) => l.jogo_id)).not.toContain(NOITE);
     });
@@ -232,7 +236,7 @@ describe("pedidos e Pix", () => {
       expect(r.status).toBe(409);
       expect(r.body.detail).toBe("Você já tem este jogo.");
       const pedidos = (await qa.get("/api/orders")).body as { status: string }[];
-      expect(pedidos.filter((o) => o.status === "pago")).toHaveLength(3); // 2 iniciais + o Pix
+      expect(pedidos.filter((o) => o.status === "pago")).toHaveLength(4); // 3 iniciais + o Pix
     });
 
     it("checkout_bug_user (CHK_ACEITA_JOGO_COMPRADO): confirma e paga de novo", async () => {
@@ -253,7 +257,7 @@ describe("pedidos e Pix", () => {
     const lista = (await b.get("/api/orders")).body as { id: string }[];
     expect(lista.map((x) => x.id)).not.toContain(o.id);
     await qa.post(`/api/orders/${o.id}/pix/confirm`);
-    const lib = (await b.get("/api/library")).body as { jogo_id: number }[];
+    const lib = (await b.get("/api/library")).body.comprados as { jogo_id: number }[];
     expect(lib.map((l) => l.jogo_id)).not.toContain(VALE);
   });
 

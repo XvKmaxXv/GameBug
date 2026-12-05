@@ -1,9 +1,10 @@
 import type { INestApplication } from "@nestjs/common";
-import { libraryItemSchema } from "@gamebug/shared";
+import { libraryItemSchema, rentalSchema } from "@gamebug/shared";
+import { addDays, brasiliaDay, brasiliaMidnight, rentalCoverage } from "@gamebug/shared";
 import request from "supertest";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { hashPassword } from "../../src/auth/passwords";
-import { INITIAL_LIBRARY_SLUGS } from "../../src/commerce/initial-state";
+import { INITIAL_LIBRARY_SLUGS, INITIAL_RENTAL_SLUGS } from "../../src/commerce/initial-state";
 import { PrismaService } from "../../src/prisma/prisma.service";
 import { createTestApp } from "../helpers/create-test-app";
 import { truncateAll } from "../helpers/db";
@@ -29,23 +30,24 @@ describe("estado inicial da compra e biblioteca", () => {
   afterAll(async () => app.close());
   beforeEach(async () => truncateAll(prisma));
 
-  it("qa_user começa com os 2 jogos e 2 pedidos pagos", async () => {
+  it("qa_user começa com 2 comprados, 2 aluguéis (expirado e ativo) e 3 pedidos", async () => {
     const qa = await login(server, "qa_user");
     const r = await biblioteca(qa.accessToken);
     expect(r.status).toBe(200);
-    for (const i of r.body) expect(libraryItemSchema.safeParse(i).success).toBe(true);
+    for (const i of r.body.comprados) expect(libraryItemSchema.safeParse(i).success).toBe(true);
+    for (const i of r.body.alugados) expect(rentalSchema.safeParse(i).success).toBe(true);
     // Da compra mais nova para a mais antiga: GB-0002 (10 dias antes) e GB-0001 (30 dias antes).
-    expect((r.body as { slug: string }[]).map((i) => i.slug)).toEqual([
+    expect((r.body.comprados as { slug: string }[]).map((i) => i.slug)).toEqual([
       INITIAL_LIBRARY_SLUGS[1],
       INITIAL_LIBRARY_SLUGS[0],
     ]);
     expect(INITIAL_LIBRARY_SLUGS).toEqual(["torres-de-cristal", "arena-de-gelo"]);
-    expect(r.body[0]).toMatchObject({ nome: "Arena de Gelo" });
+    expect(r.body.comprados[0]).toMatchObject({ nome: "Arena de Gelo" });
 
     const session = await prisma.testSession.findUniqueOrThrow({ where: { id: qa.sessionId } });
     expect(session.commerceInitAt).not.toBeNull();
-    expect(session.orderSeq).toBe(2);
-    const comprado = (r.body as { comprado_em: string }[]).map((i) => Date.parse(i.comprado_em));
+    expect(session.orderSeq).toBe(3);
+    const comprado = (r.body.comprados as { comprado_em: string }[]).map((i) => Date.parse(i.comprado_em));
     expect(comprado).toEqual([
       session.startedAt.getTime() - 10 * DIA,
       session.startedAt.getTime() - 30 * DIA,
@@ -56,9 +58,9 @@ describe("estado inicial da compra e biblioteca", () => {
       include: { items: { include: { game: true } } },
       orderBy: { numero: "asc" },
     });
-    expect(pedidos).toHaveLength(2);
-    expect(pedidos.map((p) => p.numero)).toEqual(["GB-0001", "GB-0002"]);
-    for (const [i, p] of pedidos.entries()) {
+    expect(pedidos).toHaveLength(3);
+    expect(pedidos.map((p) => p.numero)).toEqual(["GB-0001", "GB-0002", "GB-0003"]);
+    for (const [i, p] of pedidos.slice(0, 2).entries()) {
       expect(p).toMatchObject({
         status: "pago",
         pagamentoTipo: "cartao",
@@ -76,9 +78,39 @@ describe("estado inicial da compra e biblioteca", () => {
     }
     expect(pedidos[0]!.createdAt.getTime()).toBe(session.startedAt.getTime() - 30 * DIA);
 
+    // GB-0003: os 2 aluguéis, pagos há 5 dias às 12:00 de Brasília.
+    const hoje = brasiliaDay(new Date());
+    const inicio = addDays(hoje, -5);
+    const g3 = pedidos[2]!;
+    expect(g3).toMatchObject({ status: "pago", cartaoFinal: "1111", parcelas: 1, cupom: null });
+    expect(g3.createdAt.getTime()).toBe(brasiliaMidnight(inicio).getTime() + 12 * 3_600_000);
+    const itens = [...g3.items].sort((a, b) => a.dias! - b.dias!);
+    expect(itens.map((i) => [i.game.slug, i.tipo, i.dias, i.inicio])).toEqual([
+      [INITIAL_RENTAL_SLUGS[0], "aluguel", 3, inicio],
+      [INITIAL_RENTAL_SLUGS[1], "aluguel", 7, inicio],
+    ]);
+    expect(itens[0]!.precoPagoCentavos).toBe(itens[0]!.game.aluguel3Centavos);
+    expect(itens[1]!.precoPagoCentavos).toBe(itens[1]!.game.aluguel7Centavos);
+    expect(g3.totalCentavos).toBe(itens[0]!.precoPagoCentavos + itens[1]!.precoPagoCentavos);
+    expect(itens[0]!.ultimoDia).toBe(addDays(inicio, 2));
+
+    const alugados = r.body.alugados as {
+      slug: string;
+      status: string;
+      dias_restantes: number;
+      pedidos: { numero: string; tipo: string; dias: number }[];
+    }[];
+    expect(alugados.map((a) => [a.slug, a.status, a.dias_restantes])).toEqual([
+      [INITIAL_RENTAL_SLUGS[1], "ativo", 2],
+      [INITIAL_RENTAL_SLUGS[0], "expirado", 0],
+    ]);
+    expect(alugados[0]!.pedidos).toEqual([{ id: g3.id, numero: "GB-0003", tipo: "aluguel", dias: 7 }]);
+    expect(await prisma.rental.count({ where: { sessionId: qa.sessionId } })).toBe(2);
+    expect(await prisma.rentalOrder.count()).toBe(2);
+
     // A 2ª leitura não recria nada.
-    expect((await biblioteca(qa.accessToken)).body).toHaveLength(2);
-    expect(await prisma.order.count({ where: { sessionId: qa.sessionId } })).toBe(2);
+    expect((await biblioteca(qa.accessToken)).body.comprados).toHaveLength(2);
+    expect(await prisma.order.count({ where: { sessionId: qa.sessionId } })).toBe(3);
   });
 
   it("conta do cadastro começa vazia", async () => {
@@ -94,24 +126,28 @@ describe("estado inicial da compra e biblioteca", () => {
     const ana = await login(server, "ana@exemplo.test", { senha: "segredo123" });
     const r = await biblioteca(ana.accessToken);
     expect(r.status).toBe(200);
-    expect(r.body).toEqual([]);
+    expect(r.body).toEqual({ comprados: [], alugados: [] });
     const session = await prisma.testSession.findUniqueOrThrow({ where: { id: ana.sessionId } });
     expect(session.commerceInitAt).not.toBeNull();
     expect(session.orderSeq).toBe(0);
     expect(await prisma.order.count({ where: { sessionId: ana.sessionId } })).toBe(0);
+    expect(await prisma.rental.count({ where: { sessionId: ana.sessionId } })).toBe(0);
   });
 
-  it("duas chamadas simultâneas à 1ª leitura não duplicam o estado inicial", async () => {
+  it("duas chamadas simultâneas à 1ª leitura não duplicam os aluguéis", async () => {
     const qa = await login(server, "qa_user");
     const rs = await Promise.all([1, 2, 3, 4].map(() => biblioteca(qa.accessToken)));
     for (const r of rs) {
       expect(r.status).toBe(200);
-      expect(r.body).toHaveLength(2);
+      expect(r.body.comprados).toHaveLength(2);
+      expect(r.body.alugados).toHaveLength(2);
     }
-    expect(await prisma.order.count({ where: { sessionId: qa.sessionId } })).toBe(2);
+    expect(await prisma.order.count({ where: { sessionId: qa.sessionId } })).toBe(3);
+    expect(await prisma.rental.count({ where: { sessionId: qa.sessionId } })).toBe(2);
+    expect(await prisma.rentalOrder.count()).toBe(2);
     expect(await prisma.libraryEntry.count({ where: { sessionId: qa.sessionId } })).toBe(2);
     const session = await prisma.testSession.findUniqueOrThrow({ where: { id: qa.sessionId } });
-    expect(session.orderSeq).toBe(2);
+    expect(session.orderSeq).toBe(3);
   });
 
   it("reset volta ao estado inicial", async () => {
@@ -125,7 +161,7 @@ describe("estado inicial da compra e biblioteca", () => {
     const extra = await prisma.order.create({
       data: {
         sessionId: sid,
-        numero: "GB-0003",
+        numero: "GB-0004",
         status: "pago",
         createdAt: new Date(),
         subtotalCentavos: jogo.precoCentavos,
@@ -152,6 +188,38 @@ describe("estado inicial da compra e biblioteca", () => {
     await prisma.libraryEntry.create({
       data: { sessionId: sid, gameId: jogo.id, compradoEm: new Date(), orderId: extra.id },
     });
+    // Um aluguel novo, uma renovação (2º RentalOrder do aluguel inicial) e um aluguel encerrado.
+    const hoje = brasiliaDay(new Date());
+    const novo = await prisma.rental.create({
+      data: {
+        sessionId: sid,
+        gameId: jogo.id,
+        inicio: hoje,
+        comecaEm: new Date(),
+        venceEm: rentalCoverage(hoje, 3).venceEm,
+      },
+    });
+    const inicial = await prisma.rental.findFirstOrThrow({ where: { sessionId: sid, id: { not: novo.id } } });
+    await prisma.rentalOrder.createMany({
+      data: [
+        { rentalId: novo.id, orderId: extra.id, tipo: "aluguel", dias: 3 },
+        { rentalId: inicial.id, orderId: extra.id, tipo: "renovacao", dias: 7 },
+      ],
+    });
+    await prisma.rental.create({
+      data: {
+        sessionId: sid,
+        gameId: jogo.id,
+        inicio: hoje,
+        comecaEm: new Date(),
+        venceEm: rentalCoverage(hoje, 7).venceEm,
+        encerradoEm: new Date(),
+      },
+    });
+    await prisma.cartItem.update({
+      where: { sessionId_gameId: { sessionId: sid, gameId: jogo.id } },
+      data: { tipo: "aluguel", dias: 7, inicio: hoje },
+    });
     await prisma.couponUse.create({ data: { sessionId: sid, codigo: "UMAVEZ", orderId: extra.id } });
     await prisma.testSession.update({
       where: { id: sid },
@@ -174,18 +242,35 @@ describe("estado inicial da compra e biblioteca", () => {
     expect(await prisma.cartItem.count({ where: { sessionId: sid } })).toBe(0);
     expect(await prisma.couponUse.count({ where: { sessionId: sid } })).toBe(0);
     expect(await prisma.order.count({ where: { sessionId: sid } })).toBe(0);
+    expect(await prisma.rental.count({ where: { sessionId: sid } })).toBe(0);
+    expect(await prisma.rentalOrder.count()).toBe(0);
 
-    // A próxima leitura reinicializa: 2 jogos, 2 pedidos, numeração seguindo de GB-0002.
+    // A próxima leitura reinicializa: 2 comprados, 2 aluguéis, 3 pedidos, numeração seguindo de GB-0003.
     const r = await biblioteca(qa.accessToken);
-    expect((r.body as { slug: string }[]).map((i) => i.slug).sort()).toEqual(
+    expect(r.body.alugados).toHaveLength(2);
+    expect((r.body.comprados as { slug: string }[]).map((i) => i.slug).sort()).toEqual(
       [...INITIAL_LIBRARY_SLUGS].sort(),
     );
     const pedidos = await prisma.order.findMany({ where: { sessionId: sid }, orderBy: { numero: "asc" } });
-    expect(pedidos.map((p) => p.numero)).toEqual(["GB-0001", "GB-0002"]);
+    expect(pedidos.map((p) => p.numero)).toEqual(["GB-0001", "GB-0002", "GB-0003"]);
     const depois = await prisma.testSession.findUniqueOrThrow({ where: { id: sid } });
-    expect(depois.orderSeq).toBe(2);
+    expect(depois.orderSeq).toBe(3);
     expect(await prisma.cartItem.count({ where: { sessionId: sid } })).toBe(0);
     expect(await prisma.couponUse.count({ where: { sessionId: sid } })).toBe(0);
+  });
+
+  it("estado inicial com o relógio avançado 10 dias antes da 1ª leitura usa o hoje do relógio", async () => {
+    const qa = await login(server, "qa_user");
+    await prisma.testSession.update({
+      where: { id: qa.sessionId },
+      data: { clockOffsetSeconds: 10 * 86400 },
+    });
+    const r = await biblioteca(qa.accessToken);
+    const alugados = r.body.alugados as { slug: string; status: string; dias_restantes: number }[];
+    expect(alugados.map((a) => [a.slug, a.status, a.dias_restantes])).toEqual([
+      [INITIAL_RENTAL_SLUGS[1], "ativo", 2],
+      [INITIAL_RENTAL_SLUGS[0], "expirado", 0],
+    ]);
   });
 
   it("sem login → 401", async () => {

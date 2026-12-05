@@ -154,8 +154,8 @@ describe("carrinho (qa_user)", () => {
           items: { create: [{ gameId, precoPagoCentavos: 7990, precoOriginalCentavos: 7990 }] },
         },
       });
-    await pedido(VALE, new Date(agora + 30 * 60_000), "GB-0003");
-    await pedido(NOITE, new Date(agora - 60_000), "GB-0004");
+    await pedido(VALE, new Date(agora + 30 * 60_000), "GB-0004");
+    await pedido(NOITE, new Date(agora - 60_000), "GB-0005");
     conflito(await add(VALE), 409, "Este jogo está num pedido aguardando pagamento.");
     expect((await add(NOITE)).status).toBe(201);
   });

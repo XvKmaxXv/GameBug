@@ -1180,27 +1180,134 @@
         ],
         "type": "object"
       },
-      "LibraryItemDto": {
+      "LibraryDto": {
         "properties": {
-          "comprado_em": {
-            "format": "date-time",
-            "type": "string"
+          "alugados": {
+            "items": {
+              "properties": {
+                "comeca_em": {
+                  "format": "date-time",
+                  "type": "string"
+                },
+                "dias_restantes": {
+                  "type": "integer"
+                },
+                "encerrado_em": {
+                  "format": "date-time",
+                  "nullable": true,
+                  "type": "string"
+                },
+                "id": {
+                  "type": "string"
+                },
+                "inicio": {
+                  "type": "string"
+                },
+                "jogo_id": {
+                  "type": "integer"
+                },
+                "nome": {
+                  "type": "string"
+                },
+                "pedidos": {
+                  "items": {
+                    "properties": {
+                      "dias": {
+                        "type": "integer"
+                      },
+                      "id": {
+                        "type": "string"
+                      },
+                      "numero": {
+                        "type": "string"
+                      },
+                      "tipo": {
+                        "enum": [
+                          "aluguel",
+                          "renovacao"
+                        ],
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "numero",
+                      "tipo",
+                      "dias"
+                    ],
+                    "type": "object"
+                  },
+                  "type": "array"
+                },
+                "slug": {
+                  "type": "string"
+                },
+                "status": {
+                  "enum": [
+                    "agendado",
+                    "ativo",
+                    "expirado",
+                    "encerrado"
+                  ],
+                  "type": "string"
+                },
+                "ultimo_dia": {
+                  "type": "string"
+                },
+                "vence_em": {
+                  "format": "date-time",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "jogo_id",
+                "slug",
+                "nome",
+                "status",
+                "inicio",
+                "ultimo_dia",
+                "comeca_em",
+                "vence_em",
+                "dias_restantes",
+                "encerrado_em",
+                "pedidos"
+              ],
+              "type": "object"
+            },
+            "type": "array"
           },
-          "jogo_id": {
-            "type": "integer"
-          },
-          "nome": {
-            "type": "string"
-          },
-          "slug": {
-            "type": "string"
+          "comprados": {
+            "items": {
+              "properties": {
+                "comprado_em": {
+                  "format": "date-time",
+                  "type": "string"
+                },
+                "jogo_id": {
+                  "type": "integer"
+                },
+                "nome": {
+                  "type": "string"
+                },
+                "slug": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "jogo_id",
+                "slug",
+                "nome",
+                "comprado_em"
+              ],
+              "type": "object"
+            },
+            "type": "array"
           }
         },
         "required": [
-          "jogo_id",
-          "slug",
-          "nome",
-          "comprado_em"
+          "comprados",
+          "alugados"
         ],
         "type": "object"
       },
@@ -4278,36 +4385,58 @@
     },
     "/api/library": {
       "get": {
-        "description": "Exige login. Lista os jogos comprados na sessão, da compra mais nova para a mais antiga. Os usuários de teste começam com 2 jogos (Torres de Cristal e Arena de Gelo, de 2 pedidos pagos antes do início da sessão); as contas do cadastro começam vazias. O reset dos dados de teste volta a esse estado.",
+        "description": "Exige login. `comprados`: jogos comprados na sessão, da compra mais nova para a mais antiga. `alugados`: aluguéis (ativos, agendados, expirados e encerrados, nessa ordem). Os usuários de teste começam com 2 jogos comprados (Torres de Cristal e Arena de Gelo) e 2 aluguéis (Reino de Quartzo, expirado, e Noite sem Lua, ativo); as contas do cadastro começam vazias. O reset dos dados de teste volta a esse estado.",
         "operationId": "LibraryController_list",
         "parameters": [],
         "responses": {
           "200": {
             "content": {
               "application/json": {
-                "example": [
-                  {
-                    "comprado_em": "2026-01-08T14:00:00.000Z",
-                    "jogo_id": 17,
-                    "nome": "Arena de Gelo",
-                    "slug": "arena-de-gelo"
-                  },
-                  {
-                    "comprado_em": "2025-12-19T14:00:00.000Z",
-                    "jogo_id": 23,
-                    "nome": "Torres de Cristal",
-                    "slug": "torres-de-cristal"
-                  }
-                ],
+                "example": {
+                  "alugados": [
+                    {
+                      "comeca_em": "2026-02-01T15:00:00.000Z",
+                      "dias_restantes": 2,
+                      "encerrado_em": null,
+                      "id": "0b7e5c52-6f0e-4c1d-9a55-3d1f2f7a9c10",
+                      "inicio": "2026-02-01",
+                      "jogo_id": 31,
+                      "nome": "Noite sem Lua",
+                      "pedidos": [
+                        {
+                          "dias": 7,
+                          "id": "6c1f6f2e-0a3b-4d7e-8f19-2b5d9e4a7c33",
+                          "numero": "GB-0003",
+                          "tipo": "aluguel"
+                        }
+                      ],
+                      "slug": "noite-sem-lua",
+                      "status": "ativo",
+                      "ultimo_dia": "2026-02-07",
+                      "vence_em": "2026-02-08T03:00:00.000Z"
+                    }
+                  ],
+                  "comprados": [
+                    {
+                      "comprado_em": "2026-01-08T14:00:00.000Z",
+                      "jogo_id": 17,
+                      "nome": "Arena de Gelo",
+                      "slug": "arena-de-gelo"
+                    },
+                    {
+                      "comprado_em": "2025-12-19T14:00:00.000Z",
+                      "jogo_id": 23,
+                      "nome": "Torres de Cristal",
+                      "slug": "torres-de-cristal"
+                    }
+                  ]
+                },
                 "schema": {
-                  "items": {
-                    "$ref": "#/components/schemas/LibraryItemDto"
-                  },
-                  "type": "array"
+                  "$ref": "#/components/schemas/LibraryDto"
                 }
               }
             },
-            "description": "Jogos comprados."
+            "description": "Jogos comprados e alugados."
           },
           "401": {
             "content": {
@@ -4331,7 +4460,7 @@
             "bearer": []
           }
         ],
-        "summary": "Jogos comprados",
+        "summary": "Biblioteca: comprados e alugados",
         "tags": [
           "Biblioteca"
         ]
