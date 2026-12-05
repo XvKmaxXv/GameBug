@@ -15,6 +15,7 @@ export const COUPONS: Readonly<Record<string, CouponRule>> = {
 export const CUPOM_INVALIDO = "Cupom inválido.";
 export const CUPOM_EXPIRADO = "Este cupom expirou.";
 export const CUPOM_SO_PROMOCAO = "Este cupom não vale para jogos em promoção.";
+export const CUPOM_SO_ALUGUEL = "Este cupom não vale para aluguéis.";
 export const CUPOM_MINIMO = "Este cupom vale para compras a partir de R$ 100,00.";
 export const CUPOM_JA_USADO = "Você já usou este cupom.";
 export const CARRINHO_VAZIO = "Seu carrinho está vazio.";

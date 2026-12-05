@@ -50,13 +50,16 @@ if ! curl -fsS -m 5 -o /dev/null -H "Authorization: Bearer ${token}" "${BASE}/ap
   exit 1
 fi
 
-# Biblioteca do qa_user: os 2 jogos iniciais.
+# Biblioteca do qa_user: 2 jogos comprados e 2 alugados (forma { comprados, alugados }).
 library=$(curl -fsS -m 5 -H "Authorization: Bearer ${token}" "${BASE}/api/library") || {
   echo "FALHOU: /api/library não respondeu 200 com o token"
   exit 1
 }
-if [ "$(grep -o '"jogo_id"' <<<"$library" | wc -l)" -ne 2 ]; then
-  echo "FALHOU: /api/library do qa_user não tem 2 itens"
+comprados=$(sed -n 's/.*"comprados":\[\(.*\)\],"alugados".*/\1/p' <<<"$library")
+alugados=$(sed -n 's/.*"alugados":\[\(.*\)\].*/\1/p' <<<"$library")
+if [ "$(grep -o '"jogo_id"' <<<"$comprados" | wc -l)" -ne 2 ] ||
+  [ "$(grep -o '"jogo_id"' <<<"$alugados" | wc -l)" -ne 2 ]; then
+  echo "FALHOU: /api/library do qa_user não tem 2 comprados e 2 alugados"
   exit 1
 fi
 

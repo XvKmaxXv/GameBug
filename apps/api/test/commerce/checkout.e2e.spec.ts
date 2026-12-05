@@ -97,7 +97,7 @@ describe("checkout (qa_user)", () => {
     expect(orderSchema.safeParse(r.body).success, r.text).toBe(true);
     const o = r.body as Order;
     expect(o).toMatchObject({
-      numero: "GB-0003",
+      numero: "GB-0004",
       status: "pago",
       itens: [
         {
@@ -120,15 +120,15 @@ describe("checkout (qa_user)", () => {
       60_000,
     );
 
-    const lib = (await auth(request(server).get("/api/library"))).body as { jogo_id: number }[];
+    const lib = (await auth(request(server).get("/api/library"))).body.comprados as { jogo_id: number }[];
     expect(lib.map((l) => l.jogo_id)).toContain(VALE);
     expect((await cart()).body).toMatchObject({ itens: [], quantidade: 0, cupom: null, total: 0 });
     const s = await prisma.testSession.findUniqueOrThrow({ where: { id: sessionId } });
-    expect(s).toMatchObject({ orderSeq: 3, cardOrdersPaid: 1, cartCoupon: null, cartHoldUntil: null });
+    expect(s).toMatchObject({ orderSeq: 4, cardOrdersPaid: 1, cartCoupon: null, cartHoldUntil: null });
 
     const mails = await inbox();
     expect(mails).toHaveLength(1);
-    expect(mails[0]!.assunto).toBe("Pedido GB-0003 confirmado");
+    expect(mails[0]!.assunto).toBe("Pedido GB-0004 confirmado");
     expect(mails[0]!.corpo_texto).toContain("Vale dos Ecos");
     expect(mails[0]!.corpo_texto).toContain("R$ 79,90");
     expect(mails[0]!.links.some((l) => l.endsWith(`/pedidos/${o.id}`))).toBe(true);
@@ -143,7 +143,7 @@ describe("checkout (qa_user)", () => {
     expect(b.status, b.text).toBe(200);
     expect(b.body.id).toBe(a.body.id);
     expect(b.body).toEqual(a.body);
-    expect(await pedidos()).toBe(3);
+    expect(await pedidos()).toBe(4);
     expect(await inbox()).toHaveLength(1);
     const s = await prisma.testSession.findUniqueOrThrow({ where: { id: sessionId } });
     expect(s.cardOrdersPaid).toBe(1);
@@ -155,7 +155,7 @@ describe("checkout (qa_user)", () => {
     const rs = await Promise.all([checkout(body, "mesma"), checkout(body, "mesma")]);
     expect(rs.map((r) => r.status).sort()).toEqual([200, 201]);
     expect(rs[0].body.id).toBe(rs[1].body.id);
-    expect(await pedidos()).toBe(3);
+    expect(await pedidos()).toBe(4);
   });
 
   it("Foco 1: envios simultâneos com chaves diferentes → 1 pedido e 409 carrinho vazio", async () => {
@@ -168,12 +168,12 @@ describe("checkout (qa_user)", () => {
       409,
       "Seu carrinho está vazio.",
     );
-    expect(await pedidos()).toBe(3);
+    expect(await pedidos()).toBe(4);
   });
 
   it("carrinho vazio → 409", async () => {
     problema(await checkout(corpo(cartao(), 0)), 409, "Seu carrinho está vazio.");
-    expect(await pedidos()).toBe(2);
+    expect(await pedidos()).toBe(3);
   });
 
   it("recusado e saldo insuficiente → 402, pedido recusado, carrinho intacto, UMAVEZ livre", async () => {
@@ -191,8 +191,8 @@ describe("checkout (qa_user)", () => {
       orderBy: { numero: "asc" },
     });
     expect(recusados.map((o) => [o.numero, o.cartaoFinal, o.cupom])).toEqual([
-      ["GB-0003", "0002", "UMAVEZ"],
-      ["GB-0004", "9995", "UMAVEZ"],
+      ["GB-0004", "0002", "UMAVEZ"],
+      ["GB-0005", "9995", "UMAVEZ"],
     ]);
     const { agora: _d, ...depois } = (await cart()).body;
     expect(depois).toEqual(antes);
@@ -205,13 +205,13 @@ describe("checkout (qa_user)", () => {
     const k2 = await pagar(cartao({ numero: "4000 0000 0000 0002" }), "recusa-1");
     problema(k, 402, "Pagamento recusado pelo emissor.");
     problema(k2, 402, "Pagamento recusado pelo emissor.");
-    expect(await pedidos()).toBe(5);
+    expect(await pedidos()).toBe(6);
 
     // Depois, com um cartão bom, paga e consome o UMAVEZ.
     const ok = await pagar();
     expect(ok.status).toBe(201);
     expect(ok.body).toMatchObject({
-      numero: "GB-0006",
+      numero: "GB-0007",
       cupom: "UMAVEZ",
       desconto_cupom: 11.99,
       total: 67.91,
@@ -236,7 +236,7 @@ describe("checkout (qa_user)", () => {
 
     // O código é determinístico pelo pedido: a releitura pela mesma chave traz o mesmo.
     const mails = await inbox();
-    expect(mails.map((m) => m.assunto)).toEqual(["Pague seu Pix: pedido GB-0003"]);
+    expect(mails.map((m) => m.assunto)).toEqual(["Pague seu Pix: pedido GB-0004"]);
     expect(mails[0]!.corpo_texto).toContain(o.pagamento.codigo);
     expect(mails[0]!.corpo_texto).toContain("30 minutos");
     expect(mails[0]!.corpo_texto).toContain("R$ 159,80");
@@ -252,7 +252,7 @@ describe("checkout (qa_user)", () => {
     problema(r, 409, "Os preços mudaram. Confira o novo total.");
     expect(r.body.carrinho).toMatchObject({ subtotal: 149.9, total: 149.9, quantidade: 1 });
     expect(r.body.carrinho.itens[0]).toMatchObject({ jogo_id: CAVALEIROS, em_promocao: false });
-    expect(await pedidos()).toBe(2);
+    expect(await pedidos()).toBe(3);
     // Com o total novo, paga.
     expect((await checkout(corpo(cartao(), 149.9))).status).toBe(201);
   });
@@ -303,7 +303,7 @@ describe("checkout (qa_user)", () => {
       await checkout({ comprador: { nome: "Ana Teste", cpf: CPF, email }, pagamento: { tipo: "pix" } }),
       "total_esperado",
     );
-    expect(await pedidos()).toBe(2);
+    expect(await pedidos()).toBe(3);
 
     // Válidos: CPF sem máscara, cartão sem espaços, validade no mês corrente, 4x num total de R$ 49,90.
     const ok = await checkout(
@@ -328,15 +328,15 @@ describe("checkout (qa_user)", () => {
 
   it("várias compras: numeração sequencial e biblioteca", async () => {
     await add(LABIRINTO);
-    expect((await pagar()).body.numero).toBe("GB-0003");
+    expect((await pagar()).body.numero).toBe("GB-0004");
     await add(ULTIMO);
     await add(DRIFT);
-    expect((await pagar({ tipo: "pix" })).body.numero).toBe("GB-0004");
+    expect((await pagar({ tipo: "pix" })).body.numero).toBe("GB-0005");
     await add(VALE);
     const c = await pagar();
-    expect(c.body.numero).toBe("GB-0005");
+    expect(c.body.numero).toBe("GB-0006");
     const s = await prisma.testSession.findUniqueOrThrow({ where: { id: sessionId } });
-    expect(s).toMatchObject({ orderSeq: 5, cardOrdersPaid: 2, cartHoldUntil: null });
+    expect(s).toMatchObject({ orderSeq: 6, cardOrdersPaid: 2, cartHoldUntil: null });
     // qa_user: a 2ª compra por cartão esvazia o carrinho na hora.
     expect((await cart()).body.quantidade).toBe(0);
     problema(await pagar(), 409, "Seu carrinho está vazio.");
@@ -448,6 +448,6 @@ describe("checkout com a caixa de e-mail fora do ar", () => {
       });
     expect(r.status, r.text).toBe(201);
     expect(r.body.status).toBe("aguardando_pagamento");
-    expect(await app.get(PrismaService).order.count({ where: { sessionId } })).toBe(3);
+    expect(await app.get(PrismaService).order.count({ where: { sessionId } })).toBe(4);
   });
 });

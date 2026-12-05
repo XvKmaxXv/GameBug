@@ -1,8 +1,13 @@
-import { Injectable, type OnModuleInit } from "@nestjs/common";
-import type { LibraryItem } from "@gamebug/shared";
-import type { TestSession } from "@prisma/client";
+import { Inject, Injectable, type OnModuleInit } from "@nestjs/common";
+import { type LibraryItem, addDays, brasiliaDay, brasiliaMidnight, rentalCoverage } from "@gamebug/shared";
+import { randomUUID } from "node:crypto";
+import type { Prisma, TestSession } from "@prisma/client";
+import { now } from "../clock/clock";
+import { ENV } from "../config/env.module";
+import type { Env } from "../config/env";
 import { PrismaService } from "../prisma/prisma.service";
 import { SandboxRegistry } from "../sandbox/sandbox.registry";
+import { diasDeSoma, vencimentoDoDia } from "./rental-expiry";
 
 /**
  * Biblioteca inicial dos usuários de teste pré-cadastrados (docs/produto/05-carrinho-e-compra.md).
@@ -13,6 +18,14 @@ export const INITIAL_LIBRARY_SLUGS = ["torres-de-cristal", "arena-de-gelo"] as c
   string,
   string,
 ];
+
+/** Aluguéis iniciais (pedido GB-0003, feito há 5 dias): o de 3 dias já expirou, o de 7 segue ativo. */
+export const INITIAL_RENTAL_SLUGS = ["reino-de-quartzo", "noite-sem-lua"] as const satisfies readonly [
+  string,
+  string,
+];
+const INITIAL_RENTAL_DAYS = [3, 7] as const;
+const INITIAL_RENTAL_AGO = 5;
 
 const DIAS_ANTES = [30, 10] as const;
 const DIA_MS = 86_400_000;
@@ -28,9 +41,10 @@ export class CommerceState implements OnModuleInit {
   constructor(
     private readonly prisma: PrismaService,
     private readonly sandbox: SandboxRegistry,
+    @Inject(ENV) private readonly env: Env,
   ) {}
 
-  /** Reset da caixa de areia: apaga carrinho, pedidos, biblioteca e usos de cupom; a próxima leitura reinicializa. */
+  /** Reset da caixa de areia: apaga carrinho, pedidos, biblioteca, aluguéis e usos de cupom; a próxima leitura reinicializa. */
   onModuleInit(): void {
     this.sandbox.register("compras", async (session) => {
       const where = { sessionId: session.id };
@@ -38,6 +52,8 @@ export class CommerceState implements OnModuleInit {
         this.prisma.cartItem.deleteMany({ where }),
         this.prisma.couponUse.deleteMany({ where }),
         this.prisma.libraryEntry.deleteMany({ where }),
+        this.prisma.rentalOrder.deleteMany({ where: { rental: where } }),
+        this.prisma.rental.deleteMany({ where }),
         this.prisma.order.deleteMany({ where }),
         this.prisma.testSession.update({
           where: { id: session.id },
@@ -101,16 +117,84 @@ export class CommerceState implements OnModuleInit {
             data: { sessionId: session.id, gameId: game.id, compradoEm: createdAt, orderId: order.id },
           });
         }
+        await this.createInitialRentals(tx, session);
       }
 
       await tx.testSession.update({
         where: { id: session.id },
         data: {
           commerceInitAt: new Date(),
-          ...(session.accountId === null ? { orderSeq: INITIAL_LIBRARY_SLUGS.length } : {}),
+          ...(session.accountId === null ? { orderSeq: INITIAL_LIBRARY_SLUGS.length + 1 } : {}),
         },
       });
     });
+  }
+
+  /** Pedido GB-0003 (2 aluguéis, pago há 5 dias às 12:00 de Brasília), com os `Rental` e os `RentalOrder`. */
+  private async createInitialRentals(tx: Prisma.TransactionClient, session: TestSession): Promise<void> {
+    const hoje = brasiliaDay(now(session));
+    const inicio = addDays(hoje, -INITIAL_RENTAL_AGO);
+    const createdAt = new Date(brasiliaMidnight(inicio).getTime() + 12 * 3_600_000);
+    const games = await tx.game.findMany({ where: { slug: { in: [...INITIAL_RENTAL_SLUGS] } } });
+    const linhas = INITIAL_RENTAL_SLUGS.map((slug, i) => {
+      const game = games.find((g) => g.slug === slug);
+      if (!game) throw new Error(`Jogo do aluguel inicial não encontrado: ${slug}`);
+      const dias = INITIAL_RENTAL_DAYS[i]!;
+      const preco = dias === 3 ? game.aluguel3Centavos : game.aluguel7Centavos;
+      // Os bugs de vencimento valem também para os aluguéis iniciais (o seed é a base dos testes de data).
+      const { ultimoDia } = rentalCoverage(inicio, dias);
+      const venceEm = vencimentoDoDia(
+        session,
+        this.env,
+        addDays(inicio, diasDeSoma(session, this.env, dias)),
+      );
+      return { game, dias, preco, rentalId: randomUUID(), ultimoDia, venceEm };
+    });
+    const total = linhas.reduce((s, l) => s + l.preco, 0);
+    const order = await tx.order.create({
+      data: {
+        sessionId: session.id,
+        numero: numeroPedido(INITIAL_LIBRARY_SLUGS.length + 1),
+        status: "pago",
+        createdAt,
+        subtotalCentavos: total,
+        cupom: null,
+        descontoCentavos: 0,
+        totalCentavos: total,
+        pagamentoTipo: "cartao",
+        cartaoFinal: "1111",
+        parcelas: 1,
+        compradorNome: "Usuário de Teste",
+        compradorEmail: `${session.username}@exemplo.test`,
+        items: {
+          create: linhas.map((l) => ({
+            gameId: l.game.id,
+            precoPagoCentavos: l.preco,
+            precoOriginalCentavos: l.preco,
+            tipo: "aluguel" as const,
+            dias: l.dias,
+            inicio,
+            ultimoDia: l.ultimoDia,
+            rentalId: l.rentalId,
+          })),
+        },
+      },
+    });
+    for (const l of linhas) {
+      await tx.rental.create({
+        data: {
+          id: l.rentalId,
+          sessionId: session.id,
+          gameId: l.game.id,
+          inicio,
+          comecaEm: createdAt,
+          venceEm: l.venceEm,
+        },
+      });
+      await tx.rentalOrder.create({
+        data: { rentalId: l.rentalId, orderId: order.id, tipo: "aluguel", dias: l.dias },
+      });
+    }
   }
 
   /** Jogos comprados na sessão, da compra mais nova para a mais antiga. */

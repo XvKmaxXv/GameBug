@@ -1,9 +1,10 @@
-// ⚠️ Os ramos CHK_VALIDADE_PASSADA e CHK_PAGAMENTO_DUPLICADO são bugs PROPOSITAIS (gabarito do treino de QA): não remova.
+// ⚠️ Os ramos CHK_VALIDADE_PASSADA, CHK_PAGAMENTO_DUPLICADO e RNT_INICIO_PASSADO são bugs PROPOSITAIS (gabarito do treino de QA): não remova.
 import { randomUUID } from "node:crypto";
 import { HttpStatus, Inject, Injectable, Logger } from "@nestjs/common";
 import {
   type Cart,
   type CheckoutRequest,
+  brasiliaDay,
   installmentOptions,
   isExpiryValid,
   type Order,
@@ -19,11 +20,20 @@ import { ENV } from "../config/env.module";
 import type { Env } from "../config/env";
 import { InboxService } from "../inbox/inbox.service";
 import { PrismaService } from "../prisma/prisma.service";
-import { type CartSnapshot, CartService, type Db, JA_NA_BIBLIOTECA } from "./cart.service";
+import {
+  type CartSnapshot,
+  CartService,
+  type Db,
+  JA_NA_BIBLIOTECA,
+  compraLine,
+  toPriced,
+} from "./cart.service";
 import { CARRINHO_VAZIO, COUPONS } from "./coupons";
 import { orderConfirmedEmail, pixPendingEmail } from "./emails";
 import { CommerceState, numeroPedido } from "./initial-state";
 import { priceCart } from "./pricing";
+import { INICIO_JA_PASSOU } from "./rental-rules";
+import { RentalsService } from "./rentals.service";
 
 export const PRECO_MUDOU = "Os preços mudaram. Confira o novo total.";
 export const RECUSADO_EMISSOR = "Pagamento recusado pelo emissor.";
@@ -71,6 +81,11 @@ export function toOrder(o: OrderWithItems, session: TestSession): Order {
       nome: i.game.nome,
       preco_pago: reais(i.precoPagoCentavos),
       preco_original: reais(i.precoOriginalCentavos),
+      tipo: i.tipo,
+      dias: i.dias,
+      inicio: i.inicio,
+      ultimo_dia: i.ultimoDia,
+      renovacao: i.tipo === "aluguel" ? i.inicio === null : null,
     })),
     subtotal: reais(o.subtotalCentavos),
     cupom: o.cupom,
@@ -120,7 +135,8 @@ const invalido = (campo: string, mensagem: string) =>
 type Resultado =
   | { readonly tipo: "pedido"; readonly order: OrderWithItems; readonly criado: boolean }
   | { readonly tipo: "recusado"; readonly motivo: string }
-  | { readonly tipo: "preco"; readonly carrinho: Cart };
+  | { readonly tipo: "preco"; readonly carrinho: Cart }
+  | { readonly tipo: "inicio_passou"; readonly carrinho: Cart };
 
 /**
  * Efeitos de um pedido que ficou pago (cartão aprovado ou Pix confirmado): os jogos entram na biblioteca
@@ -131,6 +147,7 @@ export async function applyPaidEffects(
   p: {
     readonly sessionId: string;
     readonly orderId: string;
+    /** Só os jogos comprados: o aluguel não entra na biblioteca. */
     readonly jogoIds: readonly number[];
     readonly cupom: string | null;
     readonly pagoEm: Date;
@@ -168,6 +185,7 @@ export class CheckoutService {
     private readonly cart: CartService,
     private readonly catalog: CatalogService,
     private readonly inbox: InboxService,
+    private readonly rentals: RentalsService,
   ) {}
 
   /**
@@ -189,6 +207,9 @@ export class CheckoutService {
 
     if (r.tipo === "preco") {
       throw new ProblemException(HttpStatus.CONFLICT, PRECO_MUDOU, undefined, { carrinho: r.carrinho });
+    }
+    if (r.tipo === "inicio_passou") {
+      throw new ProblemException(HttpStatus.CONFLICT, INICIO_JA_PASSOU, undefined, { carrinho: r.carrinho });
     }
     if (r.tipo === "recusado") throw new ProblemException(HttpStatus.PAYMENT_REQUIRED, r.motivo);
 
@@ -257,12 +278,33 @@ export class CheckoutService {
     // ⚠️ Bug proposital (CHK_PAGAMENTO_DUPLICADO): na janela, um cartão aprovado paga de novo o carrinho
     // do último pedido pago (mesmos itens e cupom).
     const duplicata = retido && duplicaBug && cartao !== null && recusa === null;
+    const retida = duplicata ? await this.retainedSnapshot(tx, session, vigentes) : null;
     const snap: CartSnapshot | null = duplicata
-      ? await this.retainedSnapshot(tx, session, vigentes)
+      ? (retida?.snap ?? null)
       : retido
         ? null
         : await this.cart.snapshot(session, tx, vigentes);
     if (!snap || snap.itens.length === 0) throw new ProblemException(HttpStatus.CONFLICT, CARRINHO_VAZIO);
+
+    // 3b. Os aluguéis do carrinho: início que já passou (o relógio andou) e renovação de aluguel expirado.
+    // A duplicata não aplica aluguel de novo: nada a conferir.
+    if (!duplicata) {
+      const hoje = brasiliaDay(agora);
+      // ⚠️ Bug proposital (RNT_INICIO_PASSADO): não confere se o início já passou.
+      if (
+        !isActive(session, "RNT_INICIO_PASSADO", this.env) &&
+        snap.itens.some((i) => i.tipo === "aluguel" && i.renovacaoDe === null && i.inicio! < hoje)
+      ) {
+        return { tipo: "inicio_passou", carrinho: this.cart.toCart(session, snap) };
+      }
+      await this.rentals.validarRenovacoes(
+        tx,
+        session,
+        snap.itens.map((i) => ({ rentalId: i.renovacaoDe, dias: i.dias })),
+        agora,
+        true,
+      );
+    }
 
     // Um jogo que a sessão já tem (o Pix vencido volta com o reset do relógio) não se paga de novo.
     // ⚠️ Bug proposital (CHK_ACEITA_JOGO_COMPRADO): não confere a biblioteca; o carrinho retido do
@@ -313,6 +355,12 @@ export class CheckoutService {
             gameId: i.jogoId,
             precoPagoCentavos: i.vigenteCentavos,
             precoOriginalCentavos: i.precoCentavos,
+            tipo: i.tipo,
+            dias: i.dias,
+            inicio: i.inicio,
+            ultimoDia: i.ultimoDia,
+            // Renovação: o aluguel renovado. O aluguel novo ganha o id ao ser pago. Duplicata: o aluguel do original.
+            rentalId: i.renovacaoDe,
           })),
         },
       },
@@ -343,10 +391,11 @@ export class CheckoutService {
     await applyPaidEffects(tx, {
       sessionId,
       orderId: id,
-      jogoIds: snap.itens.map((i) => i.jogoId),
+      jogoIds: snap.itens.filter((i) => i.tipo === "compra").map((i) => i.jogoId),
       cupom: snap.cupom,
       pagoEm: agora,
     });
+    await this.rentals.applyPaid(tx, session, order, order.items, agora, retida?.orderId);
 
     if (duplicata) {
       // O pedido duplicado não conta para o contador (não encadeia um terceiro) e encerra a janela.
@@ -379,7 +428,7 @@ export class CheckoutService {
     tx: Db,
     session: TestSession,
     vigentes: ReadonlyMap<number, Vigente>,
-  ): Promise<CartSnapshot | null> {
+  ): Promise<{ snap: CartSnapshot; orderId: string } | null> {
     const ultimo = await tx.order.findFirst({
       where: { sessionId: session.id, status: "pago", pagamentoTipo: "cartao" },
       orderBy: { numero: "desc" },
@@ -388,13 +437,33 @@ export class CheckoutService {
     if (!ultimo) return null;
     const itens = ultimo.items.flatMap((i) => {
       const v = vigentes.get(i.gameId);
-      return v ? [{ jogoId: i.gameId, ...v }] : [];
+      if (!v) return [];
+      if (i.tipo !== "aluguel" || i.dias === null) return [compraLine(i.gameId, v)];
+      // Aluguel do pedido original: mesmo período e datas; `renovacaoDe` leva o aluguel dele (já criado ou renovado).
+      const preco = v.aluguelCentavos[i.dias as 3 | 7 | 14];
+      return [
+        {
+          jogoId: i.gameId,
+          ...v,
+          precoCentavos: preco,
+          promoPrecoCentavos: null,
+          vigenteCentavos: preco,
+          emPromocao: false,
+          tipo: "aluguel" as const,
+          dias: i.dias,
+          inicio: i.inicio,
+          ultimoDia: i.ultimoDia,
+          renovacaoDe: i.rentalId,
+        },
+      ];
     });
     const opts = this.cart.opts(session);
     const regra = ultimo.cupom && Object.hasOwn(COUPONS, ultimo.cupom) ? COUPONS[ultimo.cupom] : undefined;
-    const comCupom = regra ? priceCart(itens, regra, opts) : null;
-    return comCupom && !comCupom.recusa
-      ? { itens, cupom: ultimo.cupom, totais: comCupom, aviso: null }
-      : { itens, cupom: null, totais: priceCart(itens, null, opts), aviso: null };
+    const comCupom = regra ? priceCart(itens.map(toPriced), regra, opts) : null;
+    const snap: CartSnapshot =
+      comCupom && !comCupom.recusa
+        ? { itens, cupom: ultimo.cupom, totais: comCupom, aviso: null }
+        : { itens, cupom: null, totais: priceCart(itens.map(toPriced), null, opts), aviso: null };
+    return { snap, orderId: ultimo.id };
   }
 }

@@ -1,6 +1,7 @@
 import {
   cartSchema,
   checkoutRequestSchema,
+  formatDayBr,
   installmentOptions,
   isExpiryValid,
   parseExpiry,
@@ -11,11 +12,11 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { useQueryClient } from "@tanstack/react-query";
 import { forwardRef, useEffect, useMemo, useRef, useState, type ComponentProps } from "react";
 import { get, useForm, type FieldErrors, type Resolver, type UseFormRegisterReturn } from "react-hook-form";
-import { Navigate, useNavigate } from "react-router-dom";
+import { Link, Navigate, useNavigate } from "react-router-dom";
 import { ApiError } from "@/api/client";
 import { errorMessage, fieldErrors } from "@/api/errors";
 import { formatBRL } from "@/catalog/Price";
-import { CART_KEY, checkout, LIBRARY_KEY, ORDERS_KEY } from "@/commerce/api";
+import { CART_KEY, checkout, LIBRARY_GAME_KEY, LIBRARY_KEY, ORDERS_KEY, RENTALS_KEY } from "@/commerce/api";
 import { maskCard, maskCpf, maskCvv, maskExpiry } from "@/commerce/masks";
 import { useCart } from "@/commerce/useCart";
 import { Field, inputClass } from "@/components/Field";
@@ -106,7 +107,16 @@ function Resumo({ cart }: { cart: Cart }) {
       <ul className="flex flex-col gap-2 text-sm">
         {cart.itens.map((item) => (
           <li key={item.jogo_id} className="flex justify-between gap-3">
-            <span className="text-slate-100">{item.nome}</span>
+            <span className="flex flex-col text-slate-100">
+              {item.nome}
+              {item.tipo === "aluguel" && item.dias !== null && item.ultimo_dia !== null && (
+                <span className="text-slate-400">
+                  {item.renovacao_de !== null || item.inicio === null
+                    ? t.aluguel.resumoRenovacao(item.dias, formatDayBr(item.ultimo_dia))
+                    : t.aluguel.resumo(item.dias, formatDayBr(item.inicio), formatDayBr(item.ultimo_dia))}
+                </span>
+              )}
+            </span>
             <span className="text-slate-100">{formatBRL(item.preco_vigente)}</span>
           </li>
         ))}
@@ -140,6 +150,7 @@ function Formulario({ cart, aoConcluir }: { cart: Cart; aoConcluir: () => void }
   const client = useQueryClient();
   const navigate = useNavigate();
   const [aviso, setAviso] = useState<string | null>(null);
+  const [linkCarrinho, setLinkCarrinho] = useState(false);
   const [pendentes, setPendentes] = useState(0);
   const ocupado = useRef(false);
   const chave = useRef<string | null>(null);
@@ -208,7 +219,11 @@ function Formulario({ cart, aoConcluir }: { cart: Cart; aoConcluir: () => void }
     const conhecidos = CAMPOS.filter((c) => porCampo[c]);
     for (const c of conhecidos) setError(c, { type: "servidor", message: porCampo[c] ?? "" });
     if (conhecidos.length > 0) focarPrimeiro((c) => conhecidos.includes(c));
-    else setAviso(errorMessage(e));
+    else {
+      const msg = errorMessage(e);
+      setAviso(msg);
+      setLinkCarrinho(e instanceof ApiError && e.status === 409 && msg === t.checkout.inicioPassou);
+    }
   };
 
   const pagar = async (dados: FormSaida) => {
@@ -216,6 +231,7 @@ function Formulario({ cart, aoConcluir }: { cart: Cart; aoConcluir: () => void }
     ocupado.current = true;
     setPendentes((n) => n + 1);
     setAviso(null);
+    setLinkCarrinho(false);
     // Uma chave por tentativa: a mesma até chegar uma resposta de erro do servidor.
     const key = variacaoPagar ? uuidV4() : (chave.current ??= uuidV4());
     try {
@@ -224,7 +240,8 @@ function Formulario({ cart, aoConcluir }: { cart: Cart; aoConcluir: () => void }
       navigate(`/pedidos/${encodeURIComponent(pedido.id)}`, {
         state: { concluido: pedido.status === "pago" },
       });
-      for (const queryKey of [CART_KEY, LIBRARY_KEY, ORDERS_KEY]) void client.invalidateQueries({ queryKey });
+      for (const queryKey of [CART_KEY, LIBRARY_KEY, LIBRARY_GAME_KEY, ORDERS_KEY, RENTALS_KEY])
+        void client.invalidateQueries({ queryKey });
     } catch (e) {
       // Só uma resposta 4xx do servidor encerra a tentativa. Sem resposta, ou com 5xx (ex.: 502 do proxy
       // depois de o servidor gravar), o pedido pode ter sido criado, e a mesma chave devolve o mesmo pedido.
@@ -375,6 +392,14 @@ function Formulario({ cart, aoConcluir }: { cart: Cart; aoConcluir: () => void }
       {aviso && (
         <p role="alert" className="text-sm text-red-300">
           {aviso}
+          {linkCarrinho && (
+            <>
+              {" "}
+              <Link to="/carrinho" className="text-violet-300 underline hover:text-violet-200">
+                {t.checkout.verCarrinho}
+              </Link>
+            </>
+          )}
         </p>
       )}
 

@@ -17,6 +17,7 @@ function detalhe(over: Partial<GameDetail> = {}): GameDetail {
     promocao_termina_em: null,
     destaque: false,
     na_biblioteca: false,
+    aluguel_atual: null,
     ...over,
   };
 }
@@ -49,6 +50,8 @@ interface Opcoes {
   agora?: string;
   /** Jogo 7 já no carrinho. */
   noCarrinho?: boolean;
+  /** Jogo 7 no carrinho como aluguel. */
+  comoAluguel?: boolean;
 }
 
 const carrinho = (ids: number[]) => cart(ids.map((id) => ({ id, slug: "farol-de-cobre", preco: 89.9 })));
@@ -60,7 +63,14 @@ function api(o: Opcoes = {}) {
   let itensCarrinho = o.noCarrinho ? [7] : [];
   const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
     const u = new URL(url, "http://x");
-    if (u.pathname === "/api/cart") return json(200, carrinho(itensCarrinho));
+    if (u.pathname === "/api/cart") {
+      const c = carrinho(itensCarrinho);
+      if (o.comoAluguel)
+        c.itens = [
+          { ...cart([{ id: 7, slug: "farol-de-cobre", preco: 22.9 }]).itens[0]!, tipo: "aluguel", dias: 7 },
+        ];
+      return json(200, c);
+    }
     if (u.pathname === "/api/cart/items" && init?.method === "POST") {
       itensCarrinho = [7];
       return json(201, carrinho(itensCarrinho));
@@ -143,7 +153,7 @@ afterEach(() => {
 });
 
 describe("GameDetailPage", () => {
-  test("mostra dados, aluguel, planos e botões desativados", async () => {
+  test("mostra dados, aluguel, planos e botões", async () => {
     api();
     abrir();
     expect(await screen.findByRole("heading", { level: 1, name: "Farol de Cobre" })).toBeInTheDocument();
@@ -157,10 +167,7 @@ describe("GameDetailPage", () => {
     expect(screen.getByText(/R\$\s22,90/)).toBeInTheDocument();
     expect(screen.getByText(/R\$\s35,90/)).toBeInTheDocument();
     expect(screen.getByText("Incluso nos planos Básico e Premium")).toBeInTheDocument();
-    const alugar = screen.getByRole("button", { name: /Alugar/ });
-    expect(alugar).toBeDisabled();
-    expect(alugar).toHaveAttribute("title", "Em breve");
-    expect(alugar).toHaveTextContent("Em breve");
+    expect(screen.getByRole("button", { name: "Alugar" })).toBeEnabled();
     expect(screen.getByRole("button", { name: "Comprar" })).toBeEnabled();
   });
 
@@ -206,6 +213,71 @@ describe("GameDetailPage", () => {
       "/jogos/farol-de-cobre",
     );
     await userEvent.click(await screen.findByRole("button", { name: "Comprar" }));
+    expect(await screen.findByTestId("local")).toHaveTextContent("/login?volta=%2Fjogos%2Ffarol-de-cobre");
+  });
+
+  test("Alugar abre o painel", async () => {
+    api();
+    abrir(logado);
+    expect(screen.queryByRole("heading", { name: "Alugar Farol de Cobre" })).toBeNull();
+    await userEvent.click(await screen.findByRole("button", { name: "Alugar" }));
+    expect(await screen.findByRole("heading", { name: "Alugar Farol de Cobre" })).toBeInTheDocument();
+    expect(screen.getByRole("radiogroup", { name: "Período" })).toBeInTheDocument();
+    expect(screen.getByRole("textbox", { name: "Início" })).toHaveValue("10/01/2026");
+  });
+
+  test("jogo comprado desativa Alugar", async () => {
+    api({ jogo: detalhe({ na_biblioteca: true }) });
+    abrir(logado);
+    const alugar = await screen.findByRole("button", { name: "Alugar" });
+    expect(alugar).toHaveAttribute("aria-disabled", "true");
+    await userEvent.click(alugar);
+    expect(screen.queryByRole("heading", { name: "Alugar Farol de Cobre" })).toBeNull();
+  });
+
+  test("no carrinho como compra desativa Alugar com a dica", async () => {
+    api({ noCarrinho: true });
+    abrir(logado);
+    const alugar = await screen.findByRole("button", { name: "Alugar" });
+    await waitFor(() => expect(alugar).toHaveAttribute("aria-disabled", "true"));
+    expect(alugar).toHaveAccessibleDescription("Este jogo está no carrinho para compra.");
+    await userEvent.click(alugar);
+    expect(screen.queryByRole("heading", { name: "Alugar Farol de Cobre" })).toBeNull();
+  });
+
+  test("no carrinho como aluguel vira No carrinho", async () => {
+    api({ comoAluguel: true });
+    abrir(logado);
+    // "Comprar" e "Alugar" mostram "No carrinho".
+    const botoes = await screen.findAllByRole("button", { name: "No carrinho" });
+    expect(botoes).toHaveLength(2);
+    expect(screen.queryByRole("button", { name: "Alugar" })).toBeNull();
+    for (const b of botoes) expect(b).toHaveAttribute("aria-disabled", "true");
+    await userEvent.click(botoes[1]!);
+    expect(screen.queryByRole("heading", { name: "Alugar Farol de Cobre" })).toBeNull();
+  });
+
+  test("aluguel ativo abre o painel em modo renovação", async () => {
+    api({
+      jogo: detalhe({ aluguel_atual: { id: "r1", status: "ativo", vence_em: "2026-01-12T03:00:00.000Z" } }),
+    });
+    abrir(logado);
+    await userEvent.click(await screen.findByRole("button", { name: "Alugar" }));
+    expect(await screen.findByText("Alugado até 11/01/2026")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Renovar" })).toBeInTheDocument();
+  });
+
+  test("anônimo vai para o login no Alugar", async () => {
+    api();
+    renderComAuth(
+      <Routes>
+        <Route path="/jogos/:slug" element={<GameDetailPage />} />
+        <Route path="/login" element={<LocalizacaoAtual />} />
+      </Routes>,
+      {},
+      "/jogos/farol-de-cobre",
+    );
+    await userEvent.click(await screen.findByRole("button", { name: "Alugar" }));
     expect(await screen.findByTestId("local")).toHaveTextContent("/login?volta=%2Fjogos%2Ffarol-de-cobre");
   });
 

@@ -1,3 +1,4 @@
+import { formatDayBr } from "@gamebug/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { Link, useLocation, useParams } from "react-router-dom";
@@ -5,7 +6,14 @@ import { ApiError } from "@/api/client";
 import { errorMessage } from "@/api/errors";
 import { useAuth } from "@/auth/AuthProvider";
 import { formatBRL, Price } from "@/catalog/Price";
-import { confirmPix, fetchOrder, LIBRARY_KEY, ORDERS_KEY } from "@/commerce/api";
+import {
+  confirmPix,
+  fetchOrder,
+  LIBRARY_GAME_KEY,
+  LIBRARY_KEY,
+  ORDERS_KEY,
+  RENTALS_KEY,
+} from "@/commerce/api";
 import { Button } from "@/components/ui/button";
 import { t } from "@/i18n/pt-BR";
 import { formatDateTime } from "@/lib/dates";
@@ -32,6 +40,8 @@ export function OrderPage() {
       client.setQueryData(key, pedido);
       void client.invalidateQueries({ queryKey: ORDERS_KEY });
       void client.invalidateQueries({ queryKey: LIBRARY_KEY });
+      void client.invalidateQueries({ queryKey: RENTALS_KEY });
+      void client.invalidateQueries({ queryKey: LIBRARY_GAME_KEY });
     },
     onError: (e) => {
       setErroSimular(errorMessage(e));
@@ -109,9 +119,20 @@ export function OrderPage() {
             data-testid={`pedido-item-${item.slug}`}
             className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-slate-800 p-4"
           >
-            <Link to={`/jogos/${item.slug}`} className="font-semibold text-white hover:underline">
-              {item.nome}
-            </Link>
+            <div className="flex flex-col gap-1">
+              <Link to={`/jogos/${item.slug}`} className="font-semibold text-white hover:underline">
+                {item.nome}
+              </Link>
+              {item.tipo === "aluguel" && item.dias !== null && item.ultimo_dia !== null && (
+                <span data-testid={`pedido-item-${item.slug}-periodo`} className="text-sm text-slate-300">
+                  {item.renovacao
+                    ? t.aluguel.resumoRenovacao(item.dias, formatDayBr(item.ultimo_dia))
+                    : item.inicio !== null
+                      ? t.aluguel.resumo(item.dias, formatDayBr(item.inicio), formatDayBr(item.ultimo_dia))
+                      : null}
+                </span>
+              )}
+            </div>
             <Price
               preco={item.preco_original}
               promocional={item.preco_pago}

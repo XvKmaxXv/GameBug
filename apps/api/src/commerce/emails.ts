@@ -1,4 +1,4 @@
-import type { Order } from "@gamebug/shared";
+import { type Order, formatDayBr } from "@gamebug/shared";
 import type { OutgoingEmail } from "../inbox/inbox.service";
 
 /** Textos dos e-mails do pedido (docs/produto/03-caixa-de-email.md). Valores em reais, como na API. */
@@ -31,10 +31,19 @@ const dataHora = (iso: string) =>
 
 const linkDo = (order: Order, ctx: OrderEmailContext) => `${ctx.origin}/pedidos/${order.id}`;
 
+/** " (Aluguel — 7 dias, de 05/12/2026 a 11/12/2026)" ou " (Renovação — 7 dias, até 14/12/2026)"; vazio na compra. */
+function descricaoAluguel(i: Order["itens"][number]): string {
+  if (i.tipo !== "aluguel" || i.dias === null || i.ultimo_dia === null) return "";
+  const ate = formatDayBr(i.ultimo_dia);
+  return i.inicio === null
+    ? ` (Renovação — ${i.dias} dias, até ${ate})`
+    : ` (Aluguel — ${i.dias} dias, de ${formatDayBr(i.inicio)} a ${ate})`;
+}
+
 /** Linhas de itens e totais, comuns aos dois e-mails. */
 function resumo(order: Order): string[] {
   return [
-    ...order.itens.map((i) => `- ${i.nome}: ${brl(i.preco_pago)}`),
+    ...order.itens.map((i) => `- ${i.nome}${descricaoAluguel(i)}: ${brl(i.preco_pago)}`),
     `Subtotal: ${brl(order.subtotal)}`,
     ...(order.cupom ? [`Cupom ${order.cupom}: - ${brl(order.desconto_cupom)}`] : []),
     `Total: ${brl(order.total)}`,

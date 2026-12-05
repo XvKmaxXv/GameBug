@@ -14,8 +14,30 @@ const base: Order = {
   criado_em: "2026-01-10T12:00:00.000Z",
   status: "pago",
   itens: [
-    { jogo_id: 1, slug: "estrela", nome: "Jogo estrela", preco_pago: 100, preco_original: 100 },
-    { jogo_id: 2, slug: "farol", nome: "Jogo farol", preco_pago: 25, preco_original: 25 },
+    {
+      jogo_id: 1,
+      slug: "estrela",
+      nome: "Jogo estrela",
+      preco_pago: 100,
+      preco_original: 100,
+      tipo: "compra",
+      dias: null,
+      inicio: null,
+      ultimo_dia: null,
+      renovacao: null,
+    },
+    {
+      jogo_id: 2,
+      slug: "farol",
+      nome: "Jogo farol",
+      preco_pago: 25,
+      preco_original: 25,
+      tipo: "compra",
+      dias: null,
+      inicio: null,
+      ultimo_dia: null,
+      renovacao: null,
+    },
   ],
   subtotal: 125,
   cupom: "PROMO10",
@@ -77,12 +99,53 @@ describe("OrderPage", () => {
     expect(screen.getByTestId("pedido-concluido")).toHaveAttribute("role", "status");
   });
 
+  test("item de aluguel e de renovação com período", async () => {
+    const [a, b] = base.itens as [Order["itens"][number], Order["itens"][number]];
+    const pedido: Order = {
+      ...base,
+      itens: [
+        { ...a, tipo: "aluguel", dias: 7, inicio: "2026-12-05", ultimo_dia: "2026-12-11", renovacao: false },
+        { ...b, tipo: "aluguel", dias: 7, inicio: null, ultimo_dia: "2026-12-14", renovacao: true },
+      ],
+    };
+    mockApi({ "GET /orders/o1": { status: 200, body: pedido } });
+    abrir();
+    expect(await screen.findByTestId("pedido-item-estrela-periodo")).toHaveTextContent(
+      "Aluguel — 7 dias, de 05/12/2026 a 11/12/2026",
+    );
+    expect(screen.getByTestId("pedido-item-farol-periodo")).toHaveTextContent(
+      "Renovação — 7 dias, até 14/12/2026",
+    );
+  });
+
   test("detalhe: preço original riscado em item em promoção e código do cupom no desconto", async () => {
     const promo: Order = {
       ...base,
       itens: [
-        { jogo_id: 1, slug: "estrela", nome: "Jogo estrela", preco_pago: 80, preco_original: 100 },
-        { jogo_id: 2, slug: "farol", nome: "Jogo farol", preco_pago: 25, preco_original: 25 },
+        {
+          jogo_id: 1,
+          slug: "estrela",
+          nome: "Jogo estrela",
+          preco_pago: 80,
+          preco_original: 100,
+          tipo: "compra",
+          dias: null,
+          inicio: null,
+          ultimo_dia: null,
+          renovacao: null,
+        },
+        {
+          jogo_id: 2,
+          slug: "farol",
+          nome: "Jogo farol",
+          preco_pago: 25,
+          preco_original: 25,
+          tipo: "compra",
+          dias: null,
+          inicio: null,
+          ultimo_dia: null,
+          renovacao: null,
+        },
       ],
       subtotal: 105,
       total: 100,

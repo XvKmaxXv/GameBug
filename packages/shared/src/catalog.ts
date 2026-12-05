@@ -86,6 +86,14 @@ export const gameDetailSchema = gameSummarySchema.extend({
   destaque: z.boolean(),
   /** Sempre false sem login. */
   na_biblioteca: z.boolean(),
+  /** Aluguel agendado ou ativo do jogo na sessão; null sem login ou sem aluguel. */
+  aluguel_atual: z
+    .object({
+      id: z.string(),
+      status: z.enum(["agendado", "ativo"]),
+      vence_em: z.string().datetime({ offset: true }),
+    })
+    .nullable(),
 });
 export type GameDetail = z.infer<typeof gameDetailSchema>;
 

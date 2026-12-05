@@ -351,6 +351,46 @@ describe("CheckoutPage", () => {
     expect(sentBody(fetchMock, ultima)).toMatchObject({ total_esperado: 120 });
   });
 
+  /** Carrinho com um aluguel de 7 dias de A. */
+  const comAluguel = (inicio: string, ultimo: string): Cart => {
+    const base = cart([{ ...A, preco: 20 }]);
+    return { ...base, itens: [{ ...base.itens[0]!, tipo: "aluguel", dias: 7, inicio, ultimo_dia: ultimo }] };
+  };
+
+  test("resumo mostra o aluguel", async () => {
+    mockApi({ "GET /cart": { status: 200, body: comAluguel("2026-12-05", "2026-12-11") } });
+    abrir();
+    const resumo = await screen.findByRole("region", { name: "Resumo do pedido" });
+    expect(within(resumo).getByText("Aluguel — 7 dias, de 05/12/2026 a 11/12/2026")).toBeInTheDocument();
+  });
+
+  test("409 de início passado atualiza o resumo e avisa", async () => {
+    mockApi({
+      "GET /cart": { status: 200, body: comAluguel("2026-12-05", "2026-12-11") },
+      "POST /checkout": {
+        status: 409,
+        body: {
+          type: "about:blank",
+          title: "Conflito",
+          status: 409,
+          detail: "A data de início de um aluguel já passou. Escolha outra.",
+          carrinho: comAluguel("2026-12-06", "2026-12-12"),
+        },
+      },
+    });
+    abrir();
+    await preencherComprador();
+    await preencherCartao();
+    await userEvent.click(screen.getByRole("button", { name: "Pagar" }));
+    const alerta = await screen.findByRole("alert");
+    expect(alerta).toHaveTextContent("A data de início de um aluguel já passou. Escolha outra.");
+    expect(within(alerta).getByRole("link", { name: "Ver carrinho" })).toHaveAttribute("href", "/carrinho");
+    const resumo = screen.getByRole("region", { name: "Resumo do pedido" });
+    await waitFor(() =>
+      expect(within(resumo).getByText("Aluguel — 7 dias, de 06/12/2026 a 12/12/2026")).toBeInTheDocument(),
+    );
+  });
+
   test("422 do servidor vai para o campo", async () => {
     mockApi({
       "GET /cart": { status: 200, body: cart([A]) },

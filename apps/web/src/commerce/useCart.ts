@@ -1,19 +1,23 @@
-import type { Cart } from "@gamebug/shared";
+import type { Cart, PatchCartItem } from "@gamebug/shared";
 import { useEffect } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "@/auth/AuthProvider";
 import {
+  addRental,
   addToCart,
   applyCoupon,
   CART_KEY,
   fetchCart,
   LIBRARY_KEY,
+  patchCartItem,
   ORDERS_KEY,
   removeCoupon,
   removeFromCart,
+  renewRental,
+  RENTALS_KEY,
 } from "./api";
 
-const RAIZES = [CART_KEY[0], ORDERS_KEY[0], LIBRARY_KEY[0]] as readonly unknown[];
+const RAIZES = [CART_KEY[0], ORDERS_KEY[0], LIBRARY_KEY[0], RENTALS_KEY[0]] as readonly unknown[];
 
 /** Descarta o que o cache guarda das compras quando a sessão deixa de valer (saída, expiração, troca de usuário). */
 export function useResetCommerce() {
@@ -45,6 +49,9 @@ export function useCart() {
   return {
     ...query,
     adicionar: (jogoId: number) => gravar(addToCart(jogoId)),
+    alugar: (jogoId: number, dias: number, inicio: string) => gravar(addRental(jogoId, dias, inicio)),
+    renovar: (id: string, dias: number) => gravar(renewRental(id, dias)),
+    alterar: (jogoId: number, corpo: PatchCartItem) => gravar(patchCartItem(jogoId, corpo)),
     remover: (jogoId: number) => gravar(removeFromCart(jogoId)),
     aplicarCupom: (codigo: string) => gravar(applyCoupon(codigo)),
     removerCupom: () => gravar(removeCoupon()),

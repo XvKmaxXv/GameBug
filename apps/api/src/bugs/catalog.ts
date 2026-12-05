@@ -10,7 +10,8 @@ export type BugType =
   | "api"
   | "validacao"
   | "acessibilidade"
-  | "resiliencia";
+  | "resiliencia"
+  | "data";
 
 export type Severity = "baixa" | "media" | "alta" | "critica";
 

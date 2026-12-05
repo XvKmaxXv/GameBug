@@ -81,6 +81,11 @@ describe("carrinho (qa_user)", () => {
         preco_promocional: null,
         em_promocao: false,
         preco_vigente: 79.9,
+        tipo: "compra",
+        dias: null,
+        inicio: null,
+        ultimo_dia: null,
+        renovacao_de: null,
       },
       {
         jogo_id: PISTA,
@@ -90,6 +95,11 @@ describe("carrinho (qa_user)", () => {
         preco_promocional: 39.9,
         em_promocao: true,
         preco_vigente: 39.9,
+        tipo: "compra",
+        dias: null,
+        inicio: null,
+        ultimo_dia: null,
+        renovacao_de: null,
       },
     ]);
     expect(c).toMatchObject({ quantidade: 2, subtotal: 119.8, desconto_cupom: 0, total: 119.8 });
@@ -144,8 +154,8 @@ describe("carrinho (qa_user)", () => {
           items: { create: [{ gameId, precoPagoCentavos: 7990, precoOriginalCentavos: 7990 }] },
         },
       });
-    await pedido(VALE, new Date(agora + 30 * 60_000), "GB-0003");
-    await pedido(NOITE, new Date(agora - 60_000), "GB-0004");
+    await pedido(VALE, new Date(agora + 30 * 60_000), "GB-0004");
+    await pedido(NOITE, new Date(agora - 60_000), "GB-0005");
     conflito(await add(VALE), 409, "Este jogo está num pedido aguardando pagamento.");
     expect((await add(NOITE)).status).toBe(201);
   });

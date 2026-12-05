@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { BRASILIA_UTC_HORAS, parseDay, RENTAL_DAYS } from "./rental-dates";
 
 const soDigitos = (v: string) => v.replace(/\D/g, "");
 
@@ -41,9 +42,6 @@ export function parseExpiry(v: string): { mes: number; ano: number } | null {
   return { mes, ano: 2000 + Number(m[2]) };
 }
 
-/** Brasília é UTC-3 o ano todo (sem horário de verão): meia-noite lá é 03:00 em UTC. */
-const BRASILIA_UTC_HORAS = 3;
-
 /** Vale até o último dia do mês, em Brasília: agora < primeiro instante do mês seguinte (00:00 BRT). */
 export function isExpiryValid(v: { mes: number; ano: number }, agora: Date): boolean {
   return agora.getTime() < Date.UTC(v.ano, v.mes, 1, BRASILIA_UTC_HORAS);
@@ -77,6 +75,13 @@ export const cartItemSchema = z.object({
   preco_promocional: z.number().nullable(),
   em_promocao: z.boolean(),
   preco_vigente: z.number(),
+  tipo: z.enum(["compra", "aluguel"]),
+  dias: z.union([z.literal(3), z.literal(7), z.literal(14)]).nullable(),
+  /** Início do aluguel (AAAA-MM-DD); null na compra e na renovação. */
+  inicio: z.string().nullable(),
+  ultimo_dia: z.string().nullable(),
+  /** Id do aluguel renovado; null fora da renovação. */
+  renovacao_de: z.string().nullable(),
 });
 export type CartItem = z.infer<typeof cartItemSchema>;
 
@@ -93,15 +98,46 @@ export const cartSchema = z.object({
 });
 export type Cart = z.infer<typeof cartSchema>;
 
-export const addCartItemSchema = z.object({
-  jogo_id: z
-    .number({
-      required_error: "jogo_id é obrigatório",
-      invalid_type_error: "jogo_id precisa ser um número inteiro",
-    })
-    .int("jogo_id precisa ser um número inteiro"),
-});
+const jogoId = z
+  .number({
+    required_error: "jogo_id é obrigatório",
+    invalid_type_error: "jogo_id precisa ser um número inteiro",
+  })
+  .int("jogo_id precisa ser um número inteiro");
+
+const diasMsg = "Escolha 3, 7 ou 14 dias.";
+const diasSchema = z
+  .number({ required_error: diasMsg, invalid_type_error: diasMsg })
+  .refine((v) => (RENTAL_DAYS as readonly number[]).includes(v), diasMsg);
+const inicioSchema = z
+  .string({ required_error: "Data inválida.", invalid_type_error: "Data inválida." })
+  .refine((v) => parseDay(v) !== null, "Data inválida.");
+
+/**
+ * Compra `{ jogo_id }` ou aluguel `{ jogo_id, tipo: "aluguel", dias, inicio }`. Um objeto só (e não uma união)
+ * para o DTO do Nest ter forma estática. A faixa do início é conferida no servidor.
+ */
+export const addCartItemSchema = z
+  .object({
+    jogo_id: jogoId,
+    tipo: z.literal("aluguel", { errorMap: () => ({ message: "Tipo inválido." }) }).optional(),
+    dias: diasSchema.optional(),
+    inicio: inicioSchema.optional(),
+  })
+  .superRefine((v, ctx) => {
+    if (v.tipo !== "aluguel") return;
+    if (v.dias === undefined) ctx.addIssue({ code: "custom", path: ["dias"], message: diasMsg });
+    if (v.inicio === undefined) ctx.addIssue({ code: "custom", path: ["inicio"], message: "Data inválida." });
+  });
 export type AddCartItem = z.infer<typeof addCartItemSchema>;
+
+export const patchCartItemSchema = z
+  .object({ dias: diasSchema.optional(), inicio: inicioSchema.optional() })
+  .refine((v) => v.dias !== undefined || v.inicio !== undefined, "Informe dias ou inicio.");
+export type PatchCartItem = z.infer<typeof patchCartItemSchema>;
+
+export const renewSchema = z.object({ dias: diasSchema });
+export type Renew = z.infer<typeof renewSchema>;
 
 export const applyCouponSchema = z.object({
   codigo: texto("codigo")
@@ -165,6 +201,12 @@ export const orderSchema = z.object({
       nome: z.string(),
       preco_pago: z.number(),
       preco_original: z.number(),
+      tipo: z.enum(["compra", "aluguel"]),
+      dias: z.number().int().nullable(),
+      inicio: z.string().nullable(),
+      ultimo_dia: z.string().nullable(),
+      /** true quando o item renova um aluguel; null nas compras. */
+      renovacao: z.boolean().nullable(),
     }),
   ),
   subtotal: z.number(),
@@ -200,3 +242,37 @@ export const libraryItemSchema = z.object({
   comprado_em: z.string().datetime({ offset: true }),
 });
 export type LibraryItem = z.infer<typeof libraryItemSchema>;
+
+export const RENTAL_STATUSES = ["agendado", "ativo", "expirado", "encerrado"] as const;
+
+export const rentalSchema = z.object({
+  id: z.string(),
+  jogo_id: z.number().int(),
+  slug: z.string(),
+  nome: z.string(),
+  status: z.enum(RENTAL_STATUSES),
+  inicio: z.string(),
+  ultimo_dia: z.string(),
+  comeca_em: z.string().datetime({ offset: true }),
+  vence_em: z.string().datetime({ offset: true }),
+  dias_restantes: z.number().int(),
+  encerrado_em: z.string().datetime({ offset: true }).nullable(),
+  pedidos: z.array(
+    z.object({
+      id: z.string(),
+      numero: z.string(),
+      tipo: z.enum(["aluguel", "renovacao"]),
+      dias: z.number().int(),
+    }),
+  ),
+});
+export type Rental = z.infer<typeof rentalSchema>;
+
+export const librarySchema = z.object({
+  comprados: z.array(libraryItemSchema),
+  alugados: z.array(rentalSchema),
+});
+export type Library = z.infer<typeof librarySchema>;
+
+export const playResponseSchema = z.object({ jogo: z.string(), iniciado_em: z.string() });
+export type PlayResponse = z.infer<typeof playResponseSchema>;

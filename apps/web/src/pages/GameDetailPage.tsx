@@ -1,6 +1,6 @@
 import type { GameDetail, MeResponse, Review } from "@gamebug/shared";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { useForm } from "react-hook-form";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { z } from "zod";
@@ -11,6 +11,7 @@ import { fetchGame, fetchReviews, postReview } from "@/catalog/api";
 import { useCoverSlug } from "@/catalog/GameCard";
 import { formatBRL, Price } from "@/catalog/Price";
 import { Stars } from "@/catalog/Stars";
+import { RentPanel } from "@/commerce/RentPanel";
 import { useCart } from "@/commerce/useCart";
 import { Gallery } from "@/components/Gallery";
 import { inputClass } from "@/components/Field";
@@ -411,6 +412,61 @@ function BotaoComprar({ jogo, logado }: { jogo: GameDetail; logado: boolean }) {
   );
 }
 
+/** "Alugar": abre o painel; fica desativado se o jogo é comprado ou está no carrinho (como compra ou como aluguel). */
+function BotaoAlugar({
+  jogo,
+  logado,
+  aberto,
+  onAlternar,
+}: {
+  jogo: GameDetail;
+  logado: boolean;
+  aberto: boolean;
+  onAlternar: () => void;
+}) {
+  const navigate = useNavigate();
+  const carrinho = useCart();
+  const dica = useId();
+
+  if (!logado) {
+    return (
+      <Button
+        type="button"
+        onClick={() => navigate(`/login?volta=${encodeURIComponent(`/jogos/${jogo.slug}`)}`)}
+      >
+        {t.detalhe.alugar}
+      </Button>
+    );
+  }
+
+  const item = carrinho.data?.itens.find((i) => i.jogo_id === jogo.id);
+  const comoCompra = item?.tipo === "compra";
+  const comoAluguel = item?.tipo === "aluguel";
+  const inativo = jogo.na_biblioteca || comoCompra || comoAluguel;
+
+  return (
+    <>
+      <Button
+        type="button"
+        aria-disabled={inativo || undefined}
+        aria-expanded={inativo ? undefined : aberto}
+        aria-describedby={comoCompra ? dica : undefined}
+        className="aria-disabled:pointer-events-none aria-disabled:opacity-50"
+        onClick={() => {
+          if (!inativo) onAlternar();
+        }}
+      >
+        {comoAluguel ? t.detalhe.noCarrinho : t.detalhe.alugar}
+      </Button>
+      {comoCompra && (
+        <p id={dica} className="self-center text-sm text-slate-300">
+          {t.aluguel.dicaCompra}
+        </p>
+      )}
+    </>
+  );
+}
+
 function Detalhe({
   jogo,
   agora,
@@ -427,6 +483,7 @@ function Detalhe({
     logado && jogo.promocao_termina_em && agora
       ? Math.max(1, Math.ceil((Date.parse(jogo.promocao_termina_em) - Date.parse(agora)) / DIA_MS))
       : null;
+  const [painel, setPainel] = useState(false);
   const planos = jogo.planos.map((p) => t.detalhe.planoNome[p]);
 
   return (
@@ -505,11 +562,18 @@ function Detalhe({
 
             <div className="mt-2 flex flex-wrap gap-3">
               <BotaoComprar jogo={jogo} logado={logado} />
-              <Button type="button" disabled title={t.detalhe.emBreve}>
-                {t.detalhe.alugar}
-                <span className="text-xs font-normal">({t.detalhe.emBreve})</span>
-              </Button>
+              <BotaoAlugar
+                jogo={jogo}
+                logado={logado}
+                aberto={painel}
+                onAlternar={() => setPainel((p) => !p)}
+              />
             </div>
+            {logado && painel && !jogo.na_biblioteca && (
+              <div className="mt-2 border-t border-slate-800 pt-4">
+                <RentPanel jogo={jogo} />
+              </div>
+            )}
           </div>
         </div>
       </div>

@@ -1,5 +1,12 @@
 import { HttpStatus, Inject, Injectable } from "@nestjs/common";
-import type { GameDetail, GamesPage, GamesQuery, GameSummary, Home } from "@gamebug/shared";
+import {
+  rentalStatus,
+  type GameDetail,
+  type GamesPage,
+  type GamesQuery,
+  type GameSummary,
+  type Home,
+} from "@gamebug/shared";
 import type { Prisma, TestSession } from "@prisma/client";
 import { isActive } from "../bugs/active";
 import { now } from "../clock/clock";
@@ -25,6 +32,8 @@ export interface Vigente {
   readonly promoPrecoCentavos: number | null;
   readonly vigenteCentavos: number;
   readonly emPromocao: boolean;
+  /** Preço de aluguel por período (sem promoção). */
+  readonly aluguelCentavos: { readonly 3: number; readonly 7: number; readonly 14: number };
 }
 
 type GameRow = Prisma.GameGetPayload<{ include: { genres: true; platforms: true; fixedReviews: true } }>;
@@ -114,6 +123,11 @@ export class CatalogService {
           promoPrecoCentavos: v.row.promoPrecoCentavos,
           vigenteCentavos: v.vigenteCentavos,
           emPromocao: v.emPromocao,
+          aluguelCentavos: {
+            3: v.row.aluguel3Centavos,
+            7: v.row.aluguel7Centavos,
+            14: v.row.aluguel14Centavos,
+          },
         },
       ]),
     );
@@ -195,7 +209,34 @@ export class CatalogService {
       promocao_termina_em: v.terminaEm?.toISOString() ?? null,
       destaque: v.row.destaque,
       na_biblioteca: await this.naBiblioteca(v.row.id, session),
+      aluguel_atual: await this.aluguelAtual(v.row.id, session),
     };
+  }
+
+  /** Com login, o aluguel `ativo` ou `agendado` do jogo (ou null). */
+  private async aluguelAtual(
+    gameId: number,
+    session: TestSession | undefined,
+  ): Promise<GameDetail["aluguel_atual"]> {
+    if (!session) return null;
+    await this.commerce.ensureInitialized(session);
+    const agora = now(session);
+    const rows = await this.prisma.rental.findMany({
+      where: { sessionId: session.id, gameId },
+      orderBy: [{ comecaEm: "asc" }, { id: "asc" }],
+    });
+    const abertos = rows
+      .map((r) => ({ r, status: rentalStatus(r, agora) }))
+      .filter(
+        (x): x is { r: (typeof rows)[number]; status: "ativo" | "agendado" } =>
+          x.status === "ativo" || x.status === "agendado",
+      );
+    // Prefere o ativo; senão o agendado que começa primeiro.
+    const escolhido = abertos.find((x) => x.status === "ativo") ?? abertos[0];
+    if (escolhido) {
+      return { id: escolhido.r.id, status: escolhido.status, vence_em: escolhido.r.venceEm.toISOString() };
+    }
+    return null;
   }
 
   /** Com login, se o jogo está na biblioteca da sessão (cria o estado inicial da compra, se faltar). */
