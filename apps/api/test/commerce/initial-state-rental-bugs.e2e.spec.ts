@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import type { INestApplication } from "@nestjs/common";
 import { addDays, brasiliaDay, brasiliaMidnight } from "@gamebug/shared";
 import request from "supertest";
@@ -74,17 +75,61 @@ function suite(nome: string, env: Record<string, string>, ligado: boolean) {
     it(`reset do rental_bug_user ${ligado ? "ligado" : "desligado"}: as datas iniciais do pacote voltam`, async () => {
       const l = await login(server, "rental_bug_user");
       const auth = (r: request.Test) => r.set("Authorization", `Bearer ${l.accessToken}`);
-      const lerNoite = async () => {
+      const lerAlugados = async () => {
         const r = await auth(request(server).get("/api/library"));
-        const a = r.body.alugados as { slug: string; vence_em: string; inicio: string }[];
-        const n = a.find((x) => x.slug === "noite-sem-lua")!;
+        return r.body.alugados as { slug: string; vence_em: string; inicio: string }[];
+      };
+      const lerNoite = async () => {
+        const n = (await lerAlugados()).find((x) => x.slug === "noite-sem-lua")!;
         return { vence: Date.parse(n.vence_em), inicio: n.inicio };
       };
       const antes = await lerNoite();
+      expect(antes.vence).toBe(certo(antes.inicio, ligado ? 6 : 7) - (ligado ? 3 * HORA : 0));
+      expect(await lerAlugados()).toHaveLength(2);
+
+      // Muda o estado: renova noite-sem-lua (carrinho + checkout) e aluga outro jogo.
+      const idDe = async (slug: string) => (await prisma.game.findUniqueOrThrow({ where: { slug } })).id;
+      const lib = await auth(request(server).get("/api/library"));
+      const noiteId = (lib.body.alugados as { slug: string; id: string }[]).find(
+        (x) => x.slug === "noite-sem-lua",
+      )!.id;
+      expect(
+        (await auth(request(server).post(`/api/rentals/${noiteId}/renew`)).send({ dias: 7 })).status,
+      ).toBe(201);
+      expect(
+        (
+          await auth(request(server).post("/api/cart/items")).send({
+            jogo_id: await idDe("pista-neon"),
+            tipo: "aluguel",
+            dias: 3,
+            inicio: brasiliaDay(
+              new Date((await auth(request(server).get("/api/cart"))).body.agora as string),
+            ),
+          })
+        ).status,
+      ).toBe(201);
+      const carrinho = await auth(request(server).get("/api/cart"));
+      const pago = await auth(request(server).post("/api/checkout"))
+        .set("Idempotency-Key", randomUUID())
+        .send({
+          comprador: { nome: "Ana Teste", cpf: "529.982.247-25", email: "ana@exemplo.test" },
+          pagamento: {
+            tipo: "cartao",
+            numero: "4111 1111 1111 1111",
+            nome: "ANA TESTE",
+            validade: "12/30",
+            cvv: "123",
+            parcelas: 1,
+          },
+          total_esperado: carrinho.body.total as number,
+        });
+      expect(pago.status, pago.text).toBe(201);
+      expect((await lerNoite()).vence).not.toBe(antes.vence);
+      expect(await lerAlugados()).toHaveLength(3);
+
       expect((await auth(request(server).post("/api/test/reset"))).status).toBe(200);
-      const depois = await lerNoite();
-      expect(depois).toEqual(antes);
-      expect(depois.vence).toBe(certo(depois.inicio, ligado ? 6 : 7) - (ligado ? 3 * HORA : 0));
+      expect(await lerAlugados()).toHaveLength(2);
+      expect(await lerNoite()).toEqual(antes);
     });
   });
 }
