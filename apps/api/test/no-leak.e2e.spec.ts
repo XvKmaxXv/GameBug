@@ -116,6 +116,9 @@ describe("rotas da compra não vazam código de bug nem sintoma (checkout_bug_us
       await auth(request(server).post("/api/cart/coupon")).send({ codigo: "NAOEXISTE" }),
     );
     const carrinho = confere("GET /api/cart", await auth(request(server).get("/api/cart")));
+    expect(carrinho.status).toBe(200);
+    // O jogo 23 já é da biblioteca: com o CHK_ACEITA_JOGO_COMPRADO, entra no carrinho.
+    expect((carrinho.body.itens as { jogo_id: number }[]).map((i) => i.jogo_id)).toEqual([3, 23]);
     const pagamento = {
       tipo: "cartao",
       numero: "4111 1111 1111 1111",
@@ -131,13 +134,17 @@ describe("rotas da compra não vazam código de bug nem sintoma (checkout_bug_us
         .set("Idempotency-Key", randomUUID())
         .send({ comprador, pagamento, total_esperado: carrinho.body.total }),
     );
+    // 200 e não 201: o checkout_bug_user também tem o CHK_STATUS_201_VIRA_200.
+    expect(pedido.status).toBe(200);
+    expect(pedido.body.id).toEqual(expect.any(String));
     confere("POST /api/checkout 422", await auth(request(server).post("/api/checkout")).send({}));
     confere("DELETE /api/cart/coupon", await auth(request(server).delete("/api/cart/coupon")));
     confere("DELETE /api/cart/items/3", await auth(request(server).delete("/api/cart/items/3")));
     confere("GET /api/orders", await auth(request(server).get("/api/orders")));
     confere("GET /api/library", await auth(request(server).get("/api/library")));
-    const id = (pedido.body.id as string | undefined) ?? randomUUID();
-    confere("GET /api/orders/{id}", await auth(request(server).get(`/api/orders/${id}`)));
+    const id = pedido.body.id as string;
+    const detalhe = confere("GET /api/orders/{id}", await auth(request(server).get(`/api/orders/${id}`)));
+    expect(detalhe.status).toBe(200);
     confere("POST pix/confirm", await auth(request(server).post(`/api/orders/${id}/pix/confirm`)));
   }, 30_000);
 });

@@ -41,9 +41,12 @@ export function parseExpiry(v: string): { mes: number; ano: number } | null {
   return { mes, ano: 2000 + Number(m[2]) };
 }
 
-/** Vale até o último dia do mês, em UTC: agora < primeiro instante do mês seguinte. */
+/** Brasília é UTC-3 o ano todo (sem horário de verão): meia-noite lá é 03:00 em UTC. */
+const BRASILIA_UTC_HORAS = 3;
+
+/** Vale até o último dia do mês, em Brasília: agora < primeiro instante do mês seguinte (00:00 BRT). */
 export function isExpiryValid(v: { mes: number; ano: number }, agora: Date): boolean {
-  return agora.getTime() < Date.UTC(v.ano, v.mes, 1);
+  return agora.getTime() < Date.UTC(v.ano, v.mes, 1, BRASILIA_UTC_HORAS);
 }
 
 export interface InstallmentOption {

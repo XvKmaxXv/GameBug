@@ -38,12 +38,17 @@ describe("parseExpiry / isExpiryValid", () => {
     expect(parseExpiry("12/30")).toEqual({ mes: 12, ano: 2030 });
     for (const v of ["13/30", "00/30", "1/30", "12/2030"]) expect(parseExpiry(v)).toBeNull();
   });
-  it("vale até o fim do mês, em UTC", () => {
+  it("vale até o fim do mês, em Brasília", () => {
     const agora = new Date("2026-11-30T23:59:00Z");
     expect(isExpiryValid({ mes: 11, ano: 2026 }, agora)).toBe(true);
     expect(isExpiryValid({ mes: 10, ano: 2026 }, agora)).toBe(false);
     expect(isExpiryValid({ mes: 12, ano: 2026 }, new Date("2026-12-31T23:59:59Z"))).toBe(true);
-    expect(isExpiryValid({ mes: 12, ano: 2026 }, new Date("2027-01-01T00:00:00Z"))).toBe(false);
+    expect(isExpiryValid({ mes: 12, ano: 2026 }, new Date("2027-01-01T00:00:00Z"))).toBe(true);
+    expect(isExpiryValid({ mes: 12, ano: 2026 }, new Date("2027-01-01T02:59:59Z"))).toBe(true);
+    expect(isExpiryValid({ mes: 12, ano: 2026 }, new Date("2027-01-01T03:00:00Z"))).toBe(false);
+    // 31/01 22:30 em Brasília já é 01/02 em UTC: o cartão 01/26 ainda vale.
+    expect(isExpiryValid({ mes: 1, ano: 2026 }, new Date("2026-02-01T01:30:00Z"))).toBe(true);
+    expect(isExpiryValid({ mes: 1, ano: 2026 }, new Date("2026-02-01T03:00:00Z"))).toBe(false);
   });
 });
 

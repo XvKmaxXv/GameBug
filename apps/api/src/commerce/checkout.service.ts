@@ -19,7 +19,7 @@ import { ENV } from "../config/env.module";
 import type { Env } from "../config/env";
 import { InboxService } from "../inbox/inbox.service";
 import { PrismaService } from "../prisma/prisma.service";
-import { type CartSnapshot, CartService, type Db } from "./cart.service";
+import { type CartSnapshot, CartService, type Db, JA_NA_BIBLIOTECA } from "./cart.service";
 import { CARRINHO_VAZIO, COUPONS } from "./coupons";
 import { orderConfirmedEmail, pixPendingEmail } from "./emails";
 import { CommerceState, numeroPedido } from "./initial-state";
@@ -263,6 +263,16 @@ export class CheckoutService {
         ? null
         : await this.cart.snapshot(session, tx, vigentes);
     if (!snap || snap.itens.length === 0) throw new ProblemException(HttpStatus.CONFLICT, CARRINHO_VAZIO);
+
+    // Um jogo que a sessão já tem (o Pix vencido volta com o reset do relógio) não se paga de novo.
+    // ⚠️ Bug proposital (CHK_ACEITA_JOGO_COMPRADO): não confere a biblioteca; o carrinho retido do
+    // CHK_PAGAMENTO_DUPLICADO também paga jogos que já estão nela.
+    if (!duplicata && !isActive(session, "CHK_ACEITA_JOGO_COMPRADO", this.env)) {
+      const ja = await tx.libraryEntry.count({
+        where: { sessionId, gameId: { in: snap.itens.map((i) => i.jogoId) } },
+      });
+      if (ja > 0) throw new ProblemException(HttpStatus.CONFLICT, JA_NA_BIBLIOTECA);
+    }
 
     // 4. O total que a tela mostrou. O 409 sai depois do commit: o cupom que deixou de valer sai de vez.
     if (Math.round(body.total_esperado * 100) !== snap.totais.total) {

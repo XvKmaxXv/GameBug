@@ -204,6 +204,46 @@ describe("pedidos e Pix", () => {
     });
   });
 
+  describe("jogo que o Pix vencido já tem na biblioteca", () => {
+    /** Pix de VALE, vence (31 min), VALE volta ao carrinho (o Pix vencido não segura o jogo). */
+    const pixVencido = async (c: ReturnType<typeof cliente>) => {
+      await c.add(VALE);
+      const pix = (await c.comprar({ tipo: "pix" })).body as Order;
+      await c.avancar(31);
+      expect((await c.add(VALE)).status).toBe(201);
+      return pix;
+    };
+
+    it("qa_user: o relógio volta, o jogo já foi pago por cartão e o Pix não confirma (409)", async () => {
+      const pix = await pixVencido(qa);
+      expect((await qa.comprar(qa.cartao)).status).toBe(201);
+      await qa.post("/api/test/clock/reset");
+      const r = await qa.post(`/api/orders/${pix.id}/pix/confirm`);
+      expect(r.status).toBe(409);
+      expect(r.body.detail).toBe("Você já tem este jogo.");
+      expect((await qa.get(`/api/orders/${pix.id}`)).body.status).toBe("aguardando_pagamento");
+    });
+
+    it("qa_user: o Pix volta e é confirmado, e o carrinho com o mesmo jogo não paga de novo (409)", async () => {
+      const pix = await pixVencido(qa);
+      await qa.post("/api/test/clock/reset");
+      expect((await qa.post(`/api/orders/${pix.id}/pix/confirm`)).status).toBe(200);
+      const r = await qa.comprar(qa.cartao);
+      expect(r.status).toBe(409);
+      expect(r.body.detail).toBe("Você já tem este jogo.");
+      const pedidos = (await qa.get("/api/orders")).body as { status: string }[];
+      expect(pedidos.filter((o) => o.status === "pago")).toHaveLength(3); // 2 iniciais + o Pix
+    });
+
+    it("checkout_bug_user (CHK_ACEITA_JOGO_COMPRADO): confirma e paga de novo", async () => {
+      const bug = cliente((await login(server, "checkout_bug_user")).accessToken);
+      const pix = await pixVencido(bug);
+      expect((await bug.comprar(bug.cartao)).status).toBeLessThan(300);
+      await bug.post("/api/test/clock/reset");
+      expect((await bug.post(`/api/orders/${pix.id}/pix/confirm`)).status).toBe(200);
+    });
+  });
+
   it("isolamento: a sessão B não vê o pedido da A e tem biblioteca própria", async () => {
     await qa.add(VALE);
     const o = (await qa.comprar({ tipo: "pix" })).body as Order;

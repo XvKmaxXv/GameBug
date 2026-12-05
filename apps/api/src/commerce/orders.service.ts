@@ -8,6 +8,7 @@ import { ENV } from "../config/env.module";
 import type { Env } from "../config/env";
 import { PrismaService } from "../prisma/prisma.service";
 import { CUPOM_JA_USADO } from "./coupons";
+import { JA_NA_BIBLIOTECA } from "./cart.service";
 import { applyPaidEffects, CheckoutService, INCLUDE, toOrder } from "./checkout.service";
 import { CommerceState } from "./initial-state";
 
@@ -96,6 +97,15 @@ export class OrdersService {
           where: { sessionId_codigo: { sessionId: session.id, codigo: order.cupom } },
         });
         if (uso && uso.orderId !== id) throw new ProblemException(HttpStatus.CONFLICT, CUPOM_JA_USADO);
+      }
+
+      // O relógio pode ter voltado (reset): o Pix reabre, mas o jogo que a sessão já tem não se paga de novo.
+      // ⚠️ Bug proposital (CHK_ACEITA_JOGO_COMPRADO): não confere a biblioteca (o mesmo desvio do checkout).
+      if (!isActive(session, "CHK_ACEITA_JOGO_COMPRADO", this.env)) {
+        const ja = await tx.libraryEntry.count({
+          where: { sessionId: session.id, gameId: { in: order.items.map((i) => i.gameId) } },
+        });
+        if (ja > 0) throw new ProblemException(HttpStatus.CONFLICT, JA_NA_BIBLIOTECA);
       }
 
       await tx.order.update({ where: { id }, data: { status: "pago" } });
