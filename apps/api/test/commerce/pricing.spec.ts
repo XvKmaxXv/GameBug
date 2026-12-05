@@ -3,8 +3,13 @@ import { COUPONS, CUPOM_MINIMO, CUPOM_SO_PROMOCAO, CUPOM_EXPIRADO } from "../../
 import { priceCart } from "../../src/commerce/pricing";
 import { GAMES } from "../../src/catalog/data/games";
 
-const CERTO = { acumulaPromo: false, truncaPorItem: false };
-const item = (vigenteCentavos: number, emPromocao = false) => ({ vigenteCentavos, emPromocao });
+const CERTO = { acumulaPromo: false, truncaPorItem: false, cupomNoAluguel: false };
+const item = (vigenteCentavos: number, emPromocao = false) => ({
+  vigenteCentavos,
+  emPromocao,
+  aluguel: false,
+});
+const aluguel = (vigenteCentavos: number) => ({ vigenteCentavos, emPromocao: false, aluguel: true });
 const preco = (slug: string) => GAMES.find((g) => g.slug === slug)!.precoCentavos;
 
 describe("priceCart", () => {
@@ -99,5 +104,35 @@ describe("priceCart", () => {
     expect(
       priceCart([item(10000)], { tipo: "fixo", centavos: 50000, minimoCentavos: 0 }, CERTO),
     ).toMatchObject({ desconto: 10000, total: 0 });
+  });
+
+  it("só aluguéis + cupom: recusa de aluguéis; com cupomNoAluguel, desconto sobre os aluguéis", () => {
+    const itens = [aluguel(1990), aluguel(2990)];
+    const certo = priceCart(itens, COUPONS["BEMVINDO10"]!, CERTO);
+    expect(certo).toMatchObject({ desconto: 0, total: 4980, recusa: "Este cupom não vale para aluguéis." });
+    const bug = priceCart(itens, COUPONS["BEMVINDO10"]!, { ...CERTO, cupomNoAluguel: true });
+    expect(bug).toEqual({ subtotal: 4980, base: 4980, desconto: 498, total: 4482, recusa: null });
+  });
+
+  it("compra de 7990 sem promoção + aluguel: o aluguel fica fora da base", () => {
+    expect(priceCart([item(7990), aluguel(2990)], COUPONS["BEMVINDO10"]!, CERTO)).toEqual({
+      subtotal: 10980,
+      base: 7990,
+      desconto: 799,
+      total: 10181,
+      recusa: null,
+    });
+  });
+
+  it("compra só em promoção + aluguel: recusa da Etapa 3", () => {
+    expect(priceCart([item(3990, true), aluguel(2990)], COUPONS["BEMVINDO10"]!, CERTO).recusa).toBe(
+      CUPOM_SO_PROMOCAO,
+    );
+  });
+
+  it("truncaPorItem só mexe nas compras", () => {
+    const bug = { ...CERTO, truncaPorItem: true };
+    // compra 1999 -> floor(199,9) = 199; o aluguel fica fora da base
+    expect(priceCart([item(1999), aluguel(2999)], COUPONS["BEMVINDO10"]!, bug).desconto).toBe(199);
   });
 });

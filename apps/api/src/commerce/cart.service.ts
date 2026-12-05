@@ -1,5 +1,14 @@
 import { HttpStatus, Inject, Injectable } from "@nestjs/common";
-import type { Cart } from "@gamebug/shared";
+import {
+  type AddCartItem,
+  type Cart,
+  type PatchCartItem,
+  addDays,
+  brasiliaDay,
+  diffDays,
+  rentalCoverage,
+  rentalStatus,
+} from "@gamebug/shared";
 import type { Prisma, TestSession } from "@prisma/client";
 import { isActive } from "../bugs/active";
 import { JOGO_NAO_ENCONTRADO, CatalogService, type Vigente } from "../catalog/catalog.service";
@@ -19,7 +28,18 @@ import {
   type CouponRule,
 } from "./coupons";
 import { CommerceState } from "./initial-state";
-import { type PriceResult, priceCart } from "./pricing";
+import { type PriceResult, type PricedItem, priceCart } from "./pricing";
+import {
+  INICIO_LONGE,
+  INICIO_MAX_DIAS,
+  INICIO_NO_PASSADO,
+  JA_ALUGA,
+  LIMITE_RENOVACAO,
+  RENOVACAO_MAX_DIAS,
+  RENOVACAO_SEM_INICIO,
+  SO_ALUGUEL_TEM_PERIODO,
+  ultimoDiaCoberto,
+} from "./rental-rules";
 
 export const MAX_ITENS = 10;
 export const JA_NO_CARRINHO = "Este jogo já está no carrinho.";
@@ -35,10 +55,42 @@ const reais = (centavos: number) => centavos / 100;
 /** O cliente do banco, ou o da transação em andamento (o checkout lê o carrinho com a sessão travada). */
 export type Db = Prisma.TransactionClient;
 
-/** Item do carrinho com o preço vigente no relógio da sessão. */
+/**
+ * Item do carrinho com o preço vigente no relógio da sessão. No aluguel, `precoCentavos` e `vigenteCentavos`
+ * são o preço do período (sem promoção). `ultimoDia` é o certo, sem os bugs de data (eles agem ao gravar).
+ */
 export interface CartLine extends Vigente {
   readonly jogoId: number;
+  readonly tipo: "compra" | "aluguel";
+  readonly dias: number | null;
+  readonly inicio: string | null;
+  readonly ultimoDia: string | null;
+  /** Id do aluguel renovado. */
+  readonly renovacaoDe: string | null;
 }
+
+/** Linha de compra para um jogo (sem aluguel). */
+export const compraLine = (jogoId: number, v: Vigente): CartLine => ({
+  jogoId,
+  ...v,
+  tipo: "compra",
+  dias: null,
+  inicio: null,
+  ultimoDia: null,
+  renovacaoDe: null,
+});
+
+/** O que o cálculo do carrinho precisa de cada linha. */
+export const toPriced = (l: CartLine): PricedItem => ({
+  vigenteCentavos: l.vigenteCentavos,
+  emPromocao: l.emPromocao,
+  aluguel: l.tipo === "aluguel",
+});
+
+const invalido = (campo: string, mensagem: string) =>
+  new ProblemException(HttpStatus.UNPROCESSABLE_ENTITY, "Os dados enviados são inválidos.", [
+    { campo, mensagem },
+  ]);
 
 /** O carrinho calculado no servidor, em centavos. `cupom` é o código que vale (já reavaliado). */
 export interface CartSnapshot {
@@ -52,7 +104,7 @@ export interface CartSnapshot {
 const regra = (codigo: string): CouponRule | undefined =>
   Object.hasOwn(COUPONS, codigo) ? COUPONS[codigo] : undefined;
 
-/** Carrinho da sessão (só compra), na caixa de areia. Totais e cupom sempre calculados aqui. */
+/** Carrinho da sessão (compras e aluguéis), na caixa de areia. Totais e cupom sempre calculados aqui. */
 @Injectable()
 export class CartService {
   constructor(
@@ -74,8 +126,10 @@ export class CartService {
     return this.toCart(session, await this.snapshot(session));
   }
 
-  async add(session: TestSession, jogoId: number): Promise<Cart> {
+  async add(session: TestSession, body: AddCartItem): Promise<Cart> {
     await this.state.ensureInitialized(session);
+    const jogoId = body.jogo_id;
+    const aluguel = body.tipo === "aluguel";
     if (!(await this.catalog.vigentes(session)).has(jogoId)) {
       throw new ProblemException(HttpStatus.NOT_FOUND, JOGO_NAO_ENCONTRADO);
     }
@@ -88,12 +142,19 @@ export class CartService {
       if (await tx.cartItem.findUnique({ where: { sessionId_gameId: { ...where, gameId: jogoId } } })) {
         throw new ProblemException(HttpStatus.CONFLICT, JA_NO_CARRINHO);
       }
-      // ⚠️ Bug proposital (CHK_ACEITA_JOGO_COMPRADO): não confere a biblioteca.
+      // ⚠️ Bug proposital (CHK_ACEITA_JOGO_COMPRADO): não confere a biblioteca (só na compra).
       if (
-        !isActive(session, "CHK_ACEITA_JOGO_COMPRADO", this.env) &&
+        (aluguel || !isActive(session, "CHK_ACEITA_JOGO_COMPRADO", this.env)) &&
         (await tx.libraryEntry.findUnique({ where: { sessionId_gameId: { ...where, gameId: jogoId } } }))
       ) {
         throw new ProblemException(HttpStatus.CONFLICT, JA_NA_BIBLIOTECA);
+      }
+      if (aluguel) {
+        const agora = now(session);
+        const alugueis = await tx.rental.findMany({ where: { ...where, gameId: jogoId } });
+        if (alugueis.some((r) => ["ativo", "agendado"].includes(rentalStatus(r, agora)))) {
+          throw new ProblemException(HttpStatus.CONFLICT, JA_ALUGA);
+        }
       }
       const pix = await tx.order.findFirst({
         where: {
@@ -107,9 +168,104 @@ export class CartService {
       if ((await tx.cartItem.count({ where })) >= MAX_ITENS) {
         throw new ProblemException(HttpStatus.CONFLICT, CARRINHO_CHEIO);
       }
-      await tx.cartItem.create({ data: { ...where, gameId: jogoId, addedAt: now(session) } });
+      if (aluguel) {
+        this.validarInicio(session, body.inicio!);
+        await tx.cartItem.create({
+          data: {
+            ...where,
+            gameId: jogoId,
+            addedAt: now(session),
+            tipo: "aluguel",
+            dias: body.dias!,
+            inicio: body.inicio!,
+          },
+        });
+      } else {
+        await tx.cartItem.create({ data: { ...where, gameId: jogoId, addedAt: now(session) } });
+      }
     });
     return this.read(session);
+  }
+
+  /** Troca `dias` e/ou `inicio` de um aluguel do carrinho. */
+  async patch(session: TestSession, jogoId: number, body: PatchCartItem): Promise<Cart> {
+    await this.state.ensureInitialized(session);
+    const where = { sessionId: session.id };
+    await this.prisma.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT id FROM test_sessions WHERE id = ${session.id}::uuid FOR UPDATE`;
+      await this.releaseExpiredHold(session, tx);
+      const item =
+        Number.isSafeInteger(jogoId) && jogoId <= MAX_INT
+          ? await tx.cartItem.findUnique({ where: { sessionId_gameId: { ...where, gameId: jogoId } } })
+          : null;
+      if (!item) throw new ProblemException(HttpStatus.NOT_FOUND, FORA_DO_CARRINHO);
+      if (item.tipo !== "aluguel") {
+        throw new ProblemException(HttpStatus.CONFLICT, SO_ALUGUEL_TEM_PERIODO);
+      }
+      if (item.rentalId && body.inicio !== undefined) {
+        throw new ProblemException(HttpStatus.CONFLICT, RENOVACAO_SEM_INICIO);
+      }
+      if (body.inicio !== undefined) this.validarInicio(session, body.inicio);
+      if (item.rentalId && body.dias !== undefined) {
+        const rental = await tx.rental.findUnique({ where: { id: item.rentalId } });
+        if (rental) this.conferirLimiteRenovacao(session, rental.venceEm, body.dias);
+      }
+      await tx.cartItem.update({
+        where: { sessionId_gameId: { ...where, gameId: jogoId } },
+        data: {
+          ...(body.dias !== undefined ? { dias: body.dias } : {}),
+          ...(body.inicio !== undefined ? { inicio: body.inicio } : {}),
+        },
+      });
+    });
+    return this.read(session);
+  }
+
+  /**
+   * Põe a renovação de um aluguel no carrinho (chamada por `RentalsService.renew`, que já conferiu o aluguel
+   * e o limite). Trava a sessão, como a adição, para o limite de itens valer.
+   */
+  async addRenewal(session: TestSession, rentalId: string, jogoId: number, dias: number): Promise<Cart> {
+    const where = { sessionId: session.id };
+    await this.prisma.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT id FROM test_sessions WHERE id = ${session.id}::uuid FOR UPDATE`;
+      await this.releaseExpiredHold(session, tx);
+      if (await tx.cartItem.findUnique({ where: { sessionId_gameId: { ...where, gameId: jogoId } } })) {
+        throw new ProblemException(HttpStatus.CONFLICT, JA_NO_CARRINHO);
+      }
+      if ((await tx.cartItem.count({ where })) >= MAX_ITENS) {
+        throw new ProblemException(HttpStatus.CONFLICT, CARRINHO_CHEIO);
+      }
+      await tx.cartItem.create({
+        data: { ...where, gameId: jogoId, addedAt: now(session), tipo: "aluguel", dias, rentalId },
+      });
+    });
+    return this.read(session);
+  }
+
+  /** Início de aluguel novo: de hoje até hoje + 30 (422 no campo `inicio`). */
+  private validarInicio(session: TestSession, inicio: string): void {
+    const hoje = brasiliaDay(now(session));
+    // ⚠️ Bug proposital (RNT_INICIO_PASSADO): aceita início antes de hoje (o limite de 30 dias continua).
+    if (diffDays(inicio, hoje) < 0 && !isActive(session, "RNT_INICIO_PASSADO", this.env)) {
+      throw invalido("inicio", INICIO_NO_PASSADO);
+    }
+    if (diffDays(inicio, hoje) > INICIO_MAX_DIAS) throw invalido("inicio", INICIO_LONGE);
+  }
+
+  /**
+   * O último dia coberto depois de renovar `dias` não passa de hoje + 60 (409). Conta a partir do último
+   * dia atual do aluguel.
+   */
+  conferirLimiteRenovacao(session: TestSession, venceEm: Date, dias: number): void {
+    const hoje = brasiliaDay(now(session));
+    // ⚠️ Bug proposital (RNT_RENOVA_DE_HOJE): conta a renovação a partir de hoje, não do último dia atual.
+    const novoUltimo = isActive(session, "RNT_RENOVA_DE_HOJE", this.env)
+      ? addDays(hoje, dias - 1)
+      : addDays(ultimoDiaCoberto(venceEm), dias);
+    if (diffDays(novoUltimo, hoje) > RENOVACAO_MAX_DIAS) {
+      throw new ProblemException(HttpStatus.CONFLICT, LIMITE_RENOVACAO);
+    }
   }
 
   async remove(session: TestSession, jogoId: number): Promise<Cart> {
@@ -140,7 +296,7 @@ export class CartService {
     }
     // Só os itens: reavaliar aqui poderia tirar o cupom anterior sem aviso, mesmo com o novo recusado.
     const itens = await this.lines(session);
-    const { recusa } = priceCart(itens, cupom, this.opts(session));
+    const { recusa } = priceCart(itens.map(toPriced), cupom, this.opts(session));
     if (recusa) {
       const status = recusa === CARRINHO_VAZIO ? HttpStatus.CONFLICT : HttpStatus.UNPROCESSABLE_ENTITY;
       throw new ProblemException(status, recusa);
@@ -174,10 +330,11 @@ export class CartService {
       select: { cartCoupon: true },
     });
     const opts = this.opts(session);
-    if (!cartCoupon) return { itens, cupom: null, totais: priceCart(itens, null, opts), aviso: null };
+    if (!cartCoupon)
+      return { itens, cupom: null, totais: priceCart(itens.map(toPriced), null, opts), aviso: null };
 
     const cupom = regra(cartCoupon);
-    const totais = cupom ? priceCart(itens, cupom, opts) : null;
+    const totais = cupom ? priceCart(itens.map(toPriced), cupom, opts) : null;
     let recusa = totais ? totais.recusa : CUPOM_INVALIDO;
     if (!recusa && cupom && (await this.jaUsado(session, cartCoupon, cupom, db))) recusa = CUPOM_JA_USADO;
     if (!recusa && totais) return { itens, cupom: cartCoupon, totais, aviso: null };
@@ -186,7 +343,12 @@ export class CartService {
       where: { id: session.id, cartCoupon },
       data: { cartCoupon: null },
     });
-    return { itens, cupom: null, totais: priceCart(itens, null, opts), aviso: count > 0 ? recusa : null };
+    return {
+      itens,
+      cupom: null,
+      totais: priceCart(itens.map(toPriced), null, opts),
+      aviso: count > 0 ? recusa : null,
+    };
   }
 
   /**
@@ -206,7 +368,38 @@ export class CartService {
       }),
       vigentes ?? this.catalog.vigentes(session),
     ]);
-    return rows.map((r) => ({ jogoId: r.gameId, ...precos.get(r.gameId)! }));
+    const rentalIds = rows.flatMap((r) => (r.rentalId ? [r.rentalId] : []));
+    const renovados =
+      rentalIds.length > 0 ? await db.rental.findMany({ where: { id: { in: rentalIds } } }) : [];
+    return rows.map((r): CartLine => {
+      const v = precos.get(r.gameId)!;
+      if (r.tipo !== "aluguel" || r.dias === null) return compraLine(r.gameId, v);
+      // ⚠️ Bug proposital (RNT_PRECO_PERIODO): o aluguel de 14 dias é cobrado pelo preço de 7.
+      const periodo = r.dias === 14 && isActive(session, "RNT_PRECO_PERIODO", this.env) ? 7 : r.dias;
+      const preco = v.aluguelCentavos[periodo as 3 | 7 | 14];
+      const rental = r.rentalId ? renovados.find((x) => x.id === r.rentalId) : undefined;
+      // Renovação: o último dia depois de pagar. Aluguel novo: de `inicio` por `dias`.
+      const ultimoDia = r.rentalId
+        ? rental
+          ? addDays(ultimoDiaCoberto(rental.venceEm), r.dias)
+          : null
+        : r.inicio
+          ? rentalCoverage(r.inicio, r.dias).ultimoDia
+          : null;
+      return {
+        jogoId: r.gameId,
+        ...v,
+        precoCentavos: preco,
+        promoPrecoCentavos: null,
+        vigenteCentavos: preco,
+        emPromocao: false,
+        tipo: "aluguel",
+        dias: r.dias,
+        inicio: r.rentalId ? null : r.inicio,
+        ultimoDia,
+        renovacaoDe: r.rentalId,
+      };
+    });
   }
 
   /**
@@ -253,6 +446,7 @@ export class CartService {
     return {
       acumulaPromo: isActive(session, "CHK_CUPOM_ACUMULA_PROMO", this.env),
       truncaPorItem: isActive(session, "CHK_TOTAL_CENTAVO", this.env),
+      cupomNoAluguel: isActive(session, "RNT_CUPOM_NO_ALUGUEL", this.env),
     };
   }
 
@@ -267,11 +461,11 @@ export class CartService {
         preco_promocional: i.promoPrecoCentavos === null ? null : reais(i.promoPrecoCentavos),
         em_promocao: i.emPromocao,
         preco_vigente: reais(i.vigenteCentavos),
-        tipo: "compra" as const,
-        dias: null,
-        inicio: null,
-        ultimo_dia: null,
-        renovacao_de: null,
+        tipo: i.tipo,
+        dias: i.dias as 3 | 7 | 14 | null,
+        inicio: i.inicio,
+        ultimo_dia: i.ultimoDia,
+        renovacao_de: i.renovacaoDe,
       })),
       quantidade: s.itens.length,
       subtotal: reais(s.totais.subtotal),

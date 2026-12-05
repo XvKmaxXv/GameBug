@@ -1,4 +1,15 @@
-import { Body, Controller, Delete, Get, HttpCode, HttpStatus, Param, Post, UseGuards } from "@nestjs/common";
+import {
+  Body,
+  Controller,
+  Delete,
+  Get,
+  HttpCode,
+  HttpStatus,
+  Param,
+  Patch,
+  Post,
+  UseGuards,
+} from "@nestjs/common";
 import {
   ApiBearerAuth,
   ApiBody,
@@ -12,7 +23,13 @@ import {
   ApiUnauthorizedResponse,
   ApiUnprocessableEntityResponse,
 } from "@nestjs/swagger";
-import { addCartItemSchema, applyCouponSchema, type Cart, cartSchema } from "@gamebug/shared";
+import {
+  addCartItemSchema,
+  applyCouponSchema,
+  type Cart,
+  cartSchema,
+  patchCartItemSchema,
+} from "@gamebug/shared";
 import type { TestSession } from "@prisma/client";
 import { createZodDto } from "nestjs-zod";
 import { JOGO_NAO_ENCONTRADO } from "../catalog/catalog.service";
@@ -29,16 +46,26 @@ import {
   JA_NO_CARRINHO,
 } from "./cart.service";
 import {
+  INICIO_LONGE,
+  INICIO_NO_PASSADO,
+  JA_ALUGA,
+  LIMITE_RENOVACAO,
+  RENOVACAO_SEM_INICIO,
+  SO_ALUGUEL_TEM_PERIODO,
+} from "./rental-rules";
+import {
   CARRINHO_VAZIO,
   CUPOM_EXPIRADO,
   CUPOM_INVALIDO,
   CUPOM_JA_USADO,
   CUPOM_MINIMO,
+  CUPOM_SO_ALUGUEL,
   CUPOM_SO_PROMOCAO,
 } from "./coupons";
 
 class CartDto extends createZodDto(cartSchema) {}
 class AddCartItemDto extends createZodDto(addCartItemSchema) {}
+class PatchCartItemDto extends createZodDto(patchCartItemSchema) {}
 class ApplyCouponDto extends createZodDto(applyCouponSchema) {}
 
 const EXEMPLO: Cart = {
@@ -98,6 +125,38 @@ const VALIDACAO = {
     errors: [{ campo: "jogo_id", mensagem: "jogo_id precisa ser um número inteiro" }],
   },
 };
+const invalidoCampo = (campo: string, mensagem: string) => ({
+  summary: mensagem,
+  value: {
+    type: "about:blank",
+    title: "Dados inválidos",
+    status: 422,
+    detail: "Os dados enviados são inválidos.",
+    errors: [{ campo, mensagem }],
+  },
+});
+const ALUGUEL: Cart = {
+  ...SEM_CUPOM,
+  itens: [
+    {
+      jogo_id: 3,
+      slug: "vale-dos-ecos",
+      nome: "Vale dos Ecos",
+      preco: 19.9,
+      preco_promocional: null,
+      em_promocao: false,
+      preco_vigente: 19.9,
+      tipo: "aluguel",
+      dias: 7,
+      inicio: "2026-12-07",
+      ultimo_dia: "2026-12-13",
+      renovacao_de: null,
+    },
+  ],
+  quantidade: 1,
+  subtotal: 19.9,
+  total: 19.9,
+};
 
 const unauthorized = ApiUnauthorizedResponse({
   description: "Sem sessão válida.",
@@ -151,16 +210,28 @@ export class CartController {
   @Post("items")
   @HttpCode(HttpStatus.CREATED)
   @ApiOperation({
-    summary: "Adicionar um jogo",
+    summary: "Adicionar um jogo (compra ou aluguel)",
     description:
-      "Exige login. Cada jogo entra uma vez só, e o carrinho aceita no máximo 10. Jogo da biblioteca ou de um " +
-      "Pix aguardando pagamento não entra.",
+      'Exige login. Compra: `{ jogo_id }`. Aluguel: `{ jogo_id, tipo: "aluguel", dias, inicio }`, com `dias` ' +
+      "3, 7 ou 14 e `inicio` (AAAA-MM-DD, dia de Brasília) de hoje até hoje + 30; cobre de `inicio` até " +
+      "`inicio + dias - 1` (`ultimo_dia`) e custa o preço do período, mesmo com o jogo em promoção. Cada jogo " +
+      "entra uma vez só, como compra ou aluguel, e o carrinho aceita no máximo 10. Jogo da biblioteca, com " +
+      "aluguel ativo ou agendado (use a renovação) ou de um Pix aguardando pagamento não entra.",
   })
-  @ApiBody({ type: AddCartItemDto, examples: { jogo: { value: { jogo_id: 3 } } } })
+  @ApiBody({
+    type: AddCartItemDto,
+    examples: {
+      compra: { value: { jogo_id: 3 } },
+      aluguel: { value: { jogo_id: 3, tipo: "aluguel", dias: 7, inicio: "2026-12-07" } },
+    },
+  })
   @ApiCreatedResponse({
     description: "Jogo adicionado; devolve o carrinho.",
     type: CartDto,
-    example: SEM_CUPOM,
+    examples: {
+      compra: { summary: "Compra", value: SEM_CUPOM },
+      aluguel: { summary: "Aluguel", value: ALUGUEL },
+    },
   })
   @ApiNotFoundResponse({
     description: "Jogo inexistente.",
@@ -168,23 +239,84 @@ export class CartController {
     example: problema(404, "Não encontrado", JOGO_NAO_ENCONTRADO).value,
   })
   @ApiConflictResponse({
-    description: "Jogo já no carrinho, já na biblioteca, num Pix aguardando ou carrinho cheio.",
+    description:
+      "Jogo já no carrinho, já na biblioteca, já alugado (ativo ou agendado), num Pix aguardando ou carrinho cheio.",
     type: ProblemDetailsDto,
     examples: {
       noCarrinho: conflito(JA_NO_CARRINHO),
       naBiblioteca: conflito(JA_NA_BIBLIOTECA),
+      jaAluga: conflito(JA_ALUGA),
       pixAguardando: conflito(EM_PIX_AGUARDANDO),
       cheio: conflito(CARRINHO_CHEIO),
     },
   })
   @ApiUnprocessableEntityResponse({
-    description: "`jogo_id` ausente ou não inteiro.",
+    description: "`jogo_id` ausente ou não inteiro; no aluguel, `dias` ou `inicio` inválidos.",
     type: ProblemDetailsDto,
-    examples: { validacao: VALIDACAO },
+    examples: {
+      validacao: VALIDACAO,
+      dias: invalidoCampo("dias", "Escolha 3, 7 ou 14 dias."),
+      inicioPassado: invalidoCampo("inicio", INICIO_NO_PASSADO),
+      inicioLonge: invalidoCampo("inicio", INICIO_LONGE),
+      inicioFormato: invalidoCampo("inicio", "Data inválida."),
+    },
   })
   @unauthorized
   add(@Body() body: AddCartItemDto, @CurrentSession() session: TestSession): Promise<Cart> {
-    return this.cart.add(session, body.jogo_id);
+    return this.cart.add(session, body);
+  }
+
+  @Patch("items/:jogo_id")
+  @ApiOperation({
+    summary: "Trocar o período ou o início de um aluguel",
+    description:
+      "Exige login. Troca `dias` e/ou `inicio` de um aluguel que está no carrinho (as mesmas regras e mensagens " +
+      "da adição) e recalcula o total. Numa renovação só `dias` muda (mandar `inicio` é 409) e o limite de " +
+      "hoje + 60 dias vale de novo. Item de compra → 409.",
+  })
+  @ApiParam({ name: "jogo_id", example: 3, description: "Id numérico do jogo." })
+  @ApiBody({
+    type: PatchCartItemDto,
+    examples: { periodo: { value: { dias: 14 } }, inicio: { value: { dias: 3, inicio: "2026-12-10" } } },
+  })
+  @ApiOkResponse({ description: "Aluguel alterado; devolve o carrinho.", type: CartDto, example: ALUGUEL })
+  @ApiNotFoundResponse({
+    description: "O jogo não está no carrinho.",
+    type: ProblemDetailsDto,
+    example: problema(404, "Não encontrado", FORA_DO_CARRINHO).value,
+  })
+  @ApiConflictResponse({
+    description: "Item de compra, `inicio` numa renovação ou renovação além do limite de 60 dias.",
+    type: ProblemDetailsDto,
+    examples: {
+      compra: conflito(SO_ALUGUEL_TEM_PERIODO),
+      renovacao: conflito(RENOVACAO_SEM_INICIO),
+      limite: conflito(LIMITE_RENOVACAO),
+    },
+  })
+  @ApiUnprocessableEntityResponse({
+    description: "`dias` ou `inicio` inválidos, ou corpo sem nenhum dos dois (campo `(corpo)`).",
+    type: ProblemDetailsDto,
+    examples: {
+      dias: invalidoCampo("dias", "Escolha 3, 7 ou 14 dias."),
+      inicioPassado: invalidoCampo("inicio", INICIO_NO_PASSADO),
+      inicioLonge: invalidoCampo("inicio", INICIO_LONGE),
+      vazio: invalidoCampo("(corpo)", "Informe dias ou inicio."),
+      idInvalido: VALIDACAO,
+    },
+  })
+  @unauthorized
+  patch(
+    @Param("jogo_id") jogoId: string,
+    @Body() body: PatchCartItemDto,
+    @CurrentSession() session: TestSession,
+  ): Promise<Cart> {
+    if (!/^\d+$/.test(jogoId)) {
+      throw new ProblemException(HttpStatus.UNPROCESSABLE_ENTITY, "Os dados enviados são inválidos.", [
+        { campo: "jogo_id", mensagem: "jogo_id precisa ser um número inteiro" },
+      ]);
+    }
+    return this.cart.patch(session, Number(jogoId), body);
   }
 
   @Delete("items/:jogo_id")
@@ -219,7 +351,7 @@ export class CartController {
       "Exige login. Um cupom por carrinho: aplicar outro troca o anterior (se o novo for recusado, o anterior " +
       "fica). O código vale sem diferenciar maiúsculas e ignorando espaços nas pontas. Cupons: `BEMVINDO10` " +
       "(10%), `MENOS20` (R$ 20,00 com base de R$ 100,00 ou mais), `VERAO2025` (expirado) e `UMAVEZ` (15%, um " +
-      "pedido pago por sessão). A base do cupom é a soma dos itens sem promoção; o percentual é calculado uma " +
+      "pedido pago por sessão). A base do cupom é a soma dos itens de compra sem promoção (aluguéis ficam fora; carrinho só de aluguéis é recusado); o percentual é calculado uma " +
       "vez sobre a base, arredondado para o centavo mais próximo.",
   })
   @ApiBody({ type: ApplyCouponDto, examples: { cupom: { value: { codigo: "BEMVINDO10" } } } })
@@ -236,6 +368,7 @@ export class CartController {
       invalido: invalido(CUPOM_INVALIDO),
       expirado: invalido(CUPOM_EXPIRADO),
       soPromocao: invalido(CUPOM_SO_PROMOCAO),
+      soAluguel: invalido(CUPOM_SO_ALUGUEL),
       minimo: invalido(CUPOM_MINIMO),
     },
   })

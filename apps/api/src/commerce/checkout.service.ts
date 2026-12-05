@@ -19,7 +19,14 @@ import { ENV } from "../config/env.module";
 import type { Env } from "../config/env";
 import { InboxService } from "../inbox/inbox.service";
 import { PrismaService } from "../prisma/prisma.service";
-import { type CartSnapshot, CartService, type Db, JA_NA_BIBLIOTECA } from "./cart.service";
+import {
+  type CartSnapshot,
+  CartService,
+  type Db,
+  JA_NA_BIBLIOTECA,
+  compraLine,
+  toPriced,
+} from "./cart.service";
 import { CARRINHO_VAZIO, COUPONS } from "./coupons";
 import { orderConfirmedEmail, pixPendingEmail } from "./emails";
 import { CommerceState, numeroPedido } from "./initial-state";
@@ -393,13 +400,13 @@ export class CheckoutService {
     if (!ultimo) return null;
     const itens = ultimo.items.flatMap((i) => {
       const v = vigentes.get(i.gameId);
-      return v ? [{ jogoId: i.gameId, ...v }] : [];
+      return v ? [compraLine(i.gameId, v)] : [];
     });
     const opts = this.cart.opts(session);
     const regra = ultimo.cupom && Object.hasOwn(COUPONS, ultimo.cupom) ? COUPONS[ultimo.cupom] : undefined;
-    const comCupom = regra ? priceCart(itens, regra, opts) : null;
+    const comCupom = regra ? priceCart(itens.map(toPriced), regra, opts) : null;
     return comCupom && !comCupom.recusa
       ? { itens, cupom: ultimo.cupom, totais: comCupom, aviso: null }
-      : { itens, cupom: null, totais: priceCart(itens, null, opts), aviso: null };
+      : { itens, cupom: null, totais: priceCart(itens.map(toPriced), null, opts), aviso: null };
   }
 }

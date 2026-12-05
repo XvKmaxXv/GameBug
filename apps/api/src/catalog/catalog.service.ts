@@ -25,6 +25,8 @@ export interface Vigente {
   readonly promoPrecoCentavos: number | null;
   readonly vigenteCentavos: number;
   readonly emPromocao: boolean;
+  /** Preço de aluguel por período (sem promoção). */
+  readonly aluguelCentavos: { readonly 3: number; readonly 7: number; readonly 14: number };
 }
 
 type GameRow = Prisma.GameGetPayload<{ include: { genres: true; platforms: true; fixedReviews: true } }>;
@@ -114,6 +116,11 @@ export class CatalogService {
           promoPrecoCentavos: v.row.promoPrecoCentavos,
           vigenteCentavos: v.vigenteCentavos,
           emPromocao: v.emPromocao,
+          aluguelCentavos: {
+            3: v.row.aluguel3Centavos,
+            7: v.row.aluguel7Centavos,
+            14: v.row.aluguel14Centavos,
+          },
         },
       ]),
     );

@@ -1637,6 +1637,17 @@
         ],
         "type": "object"
       },
+      "PatchCartItemDto": {
+        "properties": {
+          "dias": {
+            "type": "number"
+          },
+          "inicio": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
       "ProblemDetailsDto": {
         "properties": {
           "detail": {
@@ -1703,6 +1714,17 @@
           "nome",
           "email",
           "senha"
+        ],
+        "type": "object"
+      },
+      "RenewDto": {
+        "properties": {
+          "dias": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "dias"
         ],
         "type": "object"
       },
@@ -2611,7 +2633,7 @@
         ]
       },
       "post": {
-        "description": "Exige login. Um cupom por carrinho: aplicar outro troca o anterior (se o novo for recusado, o anterior fica). O código vale sem diferenciar maiúsculas e ignorando espaços nas pontas. Cupons: `BEMVINDO10` (10%), `MENOS20` (R$ 20,00 com base de R$ 100,00 ou mais), `VERAO2025` (expirado) e `UMAVEZ` (15%, um pedido pago por sessão). A base do cupom é a soma dos itens sem promoção; o percentual é calculado uma vez sobre a base, arredondado para o centavo mais próximo.",
+        "description": "Exige login. Um cupom por carrinho: aplicar outro troca o anterior (se o novo for recusado, o anterior fica). O código vale sem diferenciar maiúsculas e ignorando espaços nas pontas. Cupons: `BEMVINDO10` (10%), `MENOS20` (R$ 20,00 com base de R$ 100,00 ou mais), `VERAO2025` (expirado) e `UMAVEZ` (15%, um pedido pago por sessão). A base do cupom é a soma dos itens de compra sem promoção (aluguéis ficam fora; carrinho só de aluguéis é recusado); o percentual é calculado uma vez sobre a base, arredondado para o centavo mais próximo.",
         "operationId": "CartController_applyCoupon",
         "parameters": [],
         "requestBody": {
@@ -2761,6 +2783,15 @@
                       "type": "about:blank"
                     }
                   },
+                  "soAluguel": {
+                    "summary": "Este cupom não vale para aluguéis.",
+                    "value": {
+                      "detail": "Este cupom não vale para aluguéis.",
+                      "status": 422,
+                      "title": "Dados inválidos",
+                      "type": "about:blank"
+                    }
+                  },
                   "soPromocao": {
                     "summary": "Este cupom não vale para jogos em promoção.",
                     "value": {
@@ -2792,14 +2823,22 @@
     },
     "/api/cart/items": {
       "post": {
-        "description": "Exige login. Cada jogo entra uma vez só, e o carrinho aceita no máximo 10. Jogo da biblioteca ou de um Pix aguardando pagamento não entra.",
+        "description": "Exige login. Compra: `{ jogo_id }`. Aluguel: `{ jogo_id, tipo: \"aluguel\", dias, inicio }`, com `dias` 3, 7 ou 14 e `inicio` (AAAA-MM-DD, dia de Brasília) de hoje até hoje + 30; cobre de `inicio` até `inicio + dias - 1` (`ultimo_dia`) e custa o preço do período, mesmo com o jogo em promoção. Cada jogo entra uma vez só, como compra ou aluguel, e o carrinho aceita no máximo 10. Jogo da biblioteca, com aluguel ativo ou agendado (use a renovação) ou de um Pix aguardando pagamento não entra.",
         "operationId": "CartController_add",
         "parameters": [],
         "requestBody": {
           "content": {
             "application/json": {
               "examples": {
-                "jogo": {
+                "aluguel": {
+                  "value": {
+                    "dias": 7,
+                    "inicio": "2026-12-07",
+                    "jogo_id": 3,
+                    "tipo": "aluguel"
+                  }
+                },
+                "compra": {
                   "value": {
                     "jogo_id": 3
                   }
@@ -2816,44 +2855,77 @@
           "201": {
             "content": {
               "application/json": {
-                "example": {
-                  "agora": "2026-11-29T15:00:00.000Z",
-                  "aviso_cupom": null,
-                  "cupom": null,
-                  "desconto_cupom": 0,
-                  "itens": [
-                    {
-                      "dias": null,
-                      "em_promocao": false,
-                      "inicio": null,
-                      "jogo_id": 3,
-                      "nome": "Vale dos Ecos",
-                      "preco": 79.9,
-                      "preco_promocional": null,
-                      "preco_vigente": 79.9,
-                      "renovacao_de": null,
-                      "slug": "vale-dos-ecos",
-                      "tipo": "compra",
-                      "ultimo_dia": null
-                    },
-                    {
-                      "dias": null,
-                      "em_promocao": true,
-                      "inicio": null,
-                      "jogo_id": 11,
-                      "nome": "Pista Neon",
-                      "preco": 59.9,
-                      "preco_promocional": 39.9,
-                      "preco_vigente": 39.9,
-                      "renovacao_de": null,
-                      "slug": "pista-neon",
-                      "tipo": "compra",
-                      "ultimo_dia": null
+                "examples": {
+                  "aluguel": {
+                    "summary": "Aluguel",
+                    "value": {
+                      "agora": "2026-11-29T15:00:00.000Z",
+                      "aviso_cupom": null,
+                      "cupom": null,
+                      "desconto_cupom": 0,
+                      "itens": [
+                        {
+                          "dias": 7,
+                          "em_promocao": false,
+                          "inicio": "2026-12-07",
+                          "jogo_id": 3,
+                          "nome": "Vale dos Ecos",
+                          "preco": 19.9,
+                          "preco_promocional": null,
+                          "preco_vigente": 19.9,
+                          "renovacao_de": null,
+                          "slug": "vale-dos-ecos",
+                          "tipo": "aluguel",
+                          "ultimo_dia": "2026-12-13"
+                        }
+                      ],
+                      "quantidade": 1,
+                      "subtotal": 19.9,
+                      "total": 19.9
                     }
-                  ],
-                  "quantidade": 2,
-                  "subtotal": 119.8,
-                  "total": 119.8
+                  },
+                  "compra": {
+                    "summary": "Compra",
+                    "value": {
+                      "agora": "2026-11-29T15:00:00.000Z",
+                      "aviso_cupom": null,
+                      "cupom": null,
+                      "desconto_cupom": 0,
+                      "itens": [
+                        {
+                          "dias": null,
+                          "em_promocao": false,
+                          "inicio": null,
+                          "jogo_id": 3,
+                          "nome": "Vale dos Ecos",
+                          "preco": 79.9,
+                          "preco_promocional": null,
+                          "preco_vigente": 79.9,
+                          "renovacao_de": null,
+                          "slug": "vale-dos-ecos",
+                          "tipo": "compra",
+                          "ultimo_dia": null
+                        },
+                        {
+                          "dias": null,
+                          "em_promocao": true,
+                          "inicio": null,
+                          "jogo_id": 11,
+                          "nome": "Pista Neon",
+                          "preco": 59.9,
+                          "preco_promocional": 39.9,
+                          "preco_vigente": 39.9,
+                          "renovacao_de": null,
+                          "slug": "pista-neon",
+                          "tipo": "compra",
+                          "ultimo_dia": null
+                        }
+                      ],
+                      "quantidade": 2,
+                      "subtotal": 119.8,
+                      "total": 119.8
+                    }
+                  }
                 },
                 "schema": {
                   "$ref": "#/components/schemas/CartDto"
@@ -2907,6 +2979,15 @@
                       "type": "about:blank"
                     }
                   },
+                  "jaAluga": {
+                    "summary": "Você já aluga este jogo. Use a renovação.",
+                    "value": {
+                      "detail": "Você já aluga este jogo. Use a renovação.",
+                      "status": 409,
+                      "title": "Conflito",
+                      "type": "about:blank"
+                    }
+                  },
                   "naBiblioteca": {
                     "summary": "Você já tem este jogo.",
                     "value": {
@@ -2940,12 +3021,72 @@
                 }
               }
             },
-            "description": "Jogo já no carrinho, já na biblioteca, num Pix aguardando ou carrinho cheio."
+            "description": "Jogo já no carrinho, já na biblioteca, já alugado (ativo ou agendado), num Pix aguardando ou carrinho cheio."
           },
           "422": {
             "content": {
               "application/json": {
                 "examples": {
+                  "dias": {
+                    "summary": "Escolha 3, 7 ou 14 dias.",
+                    "value": {
+                      "detail": "Os dados enviados são inválidos.",
+                      "errors": [
+                        {
+                          "campo": "dias",
+                          "mensagem": "Escolha 3, 7 ou 14 dias."
+                        }
+                      ],
+                      "status": 422,
+                      "title": "Dados inválidos",
+                      "type": "about:blank"
+                    }
+                  },
+                  "inicioFormato": {
+                    "summary": "Data inválida.",
+                    "value": {
+                      "detail": "Os dados enviados são inválidos.",
+                      "errors": [
+                        {
+                          "campo": "inicio",
+                          "mensagem": "Data inválida."
+                        }
+                      ],
+                      "status": 422,
+                      "title": "Dados inválidos",
+                      "type": "about:blank"
+                    }
+                  },
+                  "inicioLonge": {
+                    "summary": "Escolha um início em até 30 dias.",
+                    "value": {
+                      "detail": "Os dados enviados são inválidos.",
+                      "errors": [
+                        {
+                          "campo": "inicio",
+                          "mensagem": "Escolha um início em até 30 dias."
+                        }
+                      ],
+                      "status": 422,
+                      "title": "Dados inválidos",
+                      "type": "about:blank"
+                    }
+                  },
+                  "inicioPassado": {
+                    "summary": "A data de início não pode ser no passado.",
+                    "value": {
+                      "detail": "Os dados enviados são inválidos.",
+                      "errors": [
+                        {
+                          "campo": "inicio",
+                          "mensagem": "A data de início não pode ser no passado."
+                        }
+                      ],
+                      "status": 422,
+                      "title": "Dados inválidos",
+                      "type": "about:blank"
+                    }
+                  },
                   "validacao": {
                     "summary": "Corpo ou parâmetro inválido",
                     "value": {
@@ -2967,7 +3108,7 @@
                 }
               }
             },
-            "description": "`jogo_id` ausente ou não inteiro."
+            "description": "`jogo_id` ausente ou não inteiro; no aluguel, `dias` ou `inicio` inválidos."
           }
         },
         "security": [
@@ -2975,7 +3116,7 @@
             "bearer": []
           }
         ],
-        "summary": "Adicionar um jogo",
+        "summary": "Adicionar um jogo (compra ou aluguel)",
         "tags": [
           "Carrinho e Checkout"
         ]
@@ -3113,6 +3254,249 @@
           }
         ],
         "summary": "Remover um jogo",
+        "tags": [
+          "Carrinho e Checkout"
+        ]
+      },
+      "patch": {
+        "description": "Exige login. Troca `dias` e/ou `inicio` de um aluguel que está no carrinho (as mesmas regras e mensagens da adição) e recalcula o total. Numa renovação só `dias` muda (mandar `inicio` é 409) e o limite de hoje + 60 dias vale de novo. Item de compra → 409.",
+        "operationId": "CartController_patch",
+        "parameters": [
+          {
+            "description": "Id numérico do jogo.",
+            "in": "path",
+            "name": "jogo_id",
+            "required": true,
+            "schema": {
+              "example": 3,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "examples": {
+                "inicio": {
+                  "value": {
+                    "dias": 3,
+                    "inicio": "2026-12-10"
+                  }
+                },
+                "periodo": {
+                  "value": {
+                    "dias": 14
+                  }
+                }
+              },
+              "schema": {
+                "$ref": "#/components/schemas/PatchCartItemDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "agora": "2026-11-29T15:00:00.000Z",
+                  "aviso_cupom": null,
+                  "cupom": null,
+                  "desconto_cupom": 0,
+                  "itens": [
+                    {
+                      "dias": 7,
+                      "em_promocao": false,
+                      "inicio": "2026-12-07",
+                      "jogo_id": 3,
+                      "nome": "Vale dos Ecos",
+                      "preco": 19.9,
+                      "preco_promocional": null,
+                      "preco_vigente": 19.9,
+                      "renovacao_de": null,
+                      "slug": "vale-dos-ecos",
+                      "tipo": "aluguel",
+                      "ultimo_dia": "2026-12-13"
+                    }
+                  ],
+                  "quantidade": 1,
+                  "subtotal": 19.9,
+                  "total": 19.9
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/CartDto"
+                }
+              }
+            },
+            "description": "Aluguel alterado; devolve o carrinho."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "Sessão expirada ou inválida.",
+                  "status": 401,
+                  "title": "Não autenticado",
+                  "type": "about:blank"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "Sem sessão válida."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "Este jogo não está no carrinho.",
+                  "status": 404,
+                  "title": "Não encontrado",
+                  "type": "about:blank"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "O jogo não está no carrinho."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "examples": {
+                  "compra": {
+                    "summary": "Só aluguéis têm período.",
+                    "value": {
+                      "detail": "Só aluguéis têm período.",
+                      "status": 409,
+                      "title": "Conflito",
+                      "type": "about:blank"
+                    }
+                  },
+                  "limite": {
+                    "summary": "A renovação passaria do limite de 60 dias.",
+                    "value": {
+                      "detail": "A renovação passaria do limite de 60 dias.",
+                      "status": 409,
+                      "title": "Conflito",
+                      "type": "about:blank"
+                    }
+                  },
+                  "renovacao": {
+                    "summary": "A renovação não tem data de início.",
+                    "value": {
+                      "detail": "A renovação não tem data de início.",
+                      "status": 409,
+                      "title": "Conflito",
+                      "type": "about:blank"
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "Item de compra, `inicio` numa renovação ou renovação além do limite de 60 dias."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "examples": {
+                  "dias": {
+                    "summary": "Escolha 3, 7 ou 14 dias.",
+                    "value": {
+                      "detail": "Os dados enviados são inválidos.",
+                      "errors": [
+                        {
+                          "campo": "dias",
+                          "mensagem": "Escolha 3, 7 ou 14 dias."
+                        }
+                      ],
+                      "status": 422,
+                      "title": "Dados inválidos",
+                      "type": "about:blank"
+                    }
+                  },
+                  "idInvalido": {
+                    "summary": "Corpo ou parâmetro inválido",
+                    "value": {
+                      "detail": "Os dados enviados são inválidos.",
+                      "errors": [
+                        {
+                          "campo": "jogo_id",
+                          "mensagem": "jogo_id precisa ser um número inteiro"
+                        }
+                      ],
+                      "status": 422,
+                      "title": "Dados inválidos",
+                      "type": "about:blank"
+                    }
+                  },
+                  "inicioLonge": {
+                    "summary": "Escolha um início em até 30 dias.",
+                    "value": {
+                      "detail": "Os dados enviados são inválidos.",
+                      "errors": [
+                        {
+                          "campo": "inicio",
+                          "mensagem": "Escolha um início em até 30 dias."
+                        }
+                      ],
+                      "status": 422,
+                      "title": "Dados inválidos",
+                      "type": "about:blank"
+                    }
+                  },
+                  "inicioPassado": {
+                    "summary": "A data de início não pode ser no passado.",
+                    "value": {
+                      "detail": "Os dados enviados são inválidos.",
+                      "errors": [
+                        {
+                          "campo": "inicio",
+                          "mensagem": "A data de início não pode ser no passado."
+                        }
+                      ],
+                      "status": 422,
+                      "title": "Dados inválidos",
+                      "type": "about:blank"
+                    }
+                  },
+                  "vazio": {
+                    "summary": "Informe dias ou inicio.",
+                    "value": {
+                      "detail": "Os dados enviados são inválidos.",
+                      "errors": [
+                        {
+                          "campo": "(corpo)",
+                          "mensagem": "Informe dias ou inicio."
+                        }
+                      ],
+                      "status": 422,
+                      "title": "Dados inválidos",
+                      "type": "about:blank"
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "`dias` ou `inicio` inválidos, ou corpo sem nenhum dos dois (campo `(corpo)`)."
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Trocar o período ou o início de um aluguel",
         "tags": [
           "Carrinho e Checkout"
         ]
@@ -4832,6 +5216,189 @@
         "summary": "Plataformas",
         "tags": [
           "Catálogo"
+        ]
+      }
+    },
+    "/api/rentals/{id}/renew": {
+      "post": {
+        "description": "Exige login. Põe no carrinho a renovação do aluguel (`ativo` ou `agendado`) por 3, 7 ou 14 dias, com o preço do período; ela é paga no checkout como qualquer item. O novo período começa no fim do atual: o último dia coberto depois da renovação é o último dia atual + `dias`, e não pode passar de hoje + 60 dias. Aluguel `expirado` ou `encerrado` não se renova (alugue de novo).",
+        "operationId": "RentalsController_renew",
+        "parameters": [
+          {
+            "description": "Id do aluguel (`GET /api/library`).",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "example": "0b7e5c52-6f0e-4c1d-9a55-3d1f2f7a9c10",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "examples": {
+                "sete": {
+                  "value": {
+                    "dias": 7
+                  }
+                }
+              },
+              "schema": {
+                "$ref": "#/components/schemas/RenewDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "agora": "2026-12-07T15:00:00.000Z",
+                  "aviso_cupom": null,
+                  "cupom": null,
+                  "desconto_cupom": 0,
+                  "itens": [
+                    {
+                      "dias": 7,
+                      "em_promocao": false,
+                      "inicio": null,
+                      "jogo_id": 20,
+                      "nome": "Noite sem Lua",
+                      "preco": 19.9,
+                      "preco_promocional": null,
+                      "preco_vigente": 19.9,
+                      "renovacao_de": "0b7e5c52-6f0e-4c1d-9a55-3d1f2f7a9c10",
+                      "slug": "noite-sem-lua",
+                      "tipo": "aluguel",
+                      "ultimo_dia": "2026-12-14"
+                    }
+                  ],
+                  "quantidade": 1,
+                  "subtotal": 19.9,
+                  "total": 19.9
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/CartDto"
+                }
+              }
+            },
+            "description": "Renovação no carrinho; devolve o carrinho."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "Sessão expirada ou inválida.",
+                  "status": 401,
+                  "title": "Não autenticado",
+                  "type": "about:blank"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "Sem sessão válida."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "Aluguel não encontrado.",
+                  "status": 404,
+                  "title": "Não encontrado",
+                  "type": "about:blank"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "Aluguel inexistente ou de outra sessão."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "examples": {
+                  "cheio": {
+                    "summary": "O carrinho aceita no máximo 10 jogos.",
+                    "value": {
+                      "detail": "O carrinho aceita no máximo 10 jogos.",
+                      "status": 409,
+                      "title": "Conflito",
+                      "type": "about:blank"
+                    }
+                  },
+                  "expirado": {
+                    "summary": "Este aluguel expirou. Alugue de novo.",
+                    "value": {
+                      "detail": "Este aluguel expirou. Alugue de novo.",
+                      "status": 409,
+                      "title": "Conflito",
+                      "type": "about:blank"
+                    }
+                  },
+                  "limite": {
+                    "summary": "A renovação passaria do limite de 60 dias.",
+                    "value": {
+                      "detail": "A renovação passaria do limite de 60 dias.",
+                      "status": 409,
+                      "title": "Conflito",
+                      "type": "about:blank"
+                    }
+                  },
+                  "noCarrinho": {
+                    "summary": "Este jogo já está no carrinho.",
+                    "value": {
+                      "detail": "Este jogo já está no carrinho.",
+                      "status": 409,
+                      "title": "Conflito",
+                      "type": "about:blank"
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "Aluguel expirado ou encerrado, limite de 60 dias, jogo já no carrinho ou carrinho cheio."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "Os dados enviados são inválidos.",
+                  "errors": [
+                    {
+                      "campo": "dias",
+                      "mensagem": "Escolha 3, 7 ou 14 dias."
+                    }
+                  ],
+                  "status": 422,
+                  "title": "Dados inválidos",
+                  "type": "about:blank"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "`dias` fora de 3, 7 ou 14."
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Renovar um aluguel",
+        "tags": [
+          "Aluguel"
         ]
       }
     },
