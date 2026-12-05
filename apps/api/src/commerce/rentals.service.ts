@@ -182,7 +182,7 @@ export class RentalsService {
   }
 
   /**
-   * Aluguéis da sessão: ativos (vence primeiro o mais próximo), agendados, expirados e encerrados.
+   * Aluguéis da sessão: ativos (vence primeiro o mais próximo), agendados (início mais próximo), expirados e encerrados.
    * `rotaRentals`: só o GET /api/rentals passa `true` (a biblioteca também usa a lista), e só nele valem
    * RNT_LISTA_LENTA e RNT_DIAS_RESTANTES_NEGATIVO.
    */
@@ -203,7 +203,9 @@ export class RentalsService {
           GRUPO[a.status] - GRUPO[b.status] ||
           (a.status === "expirado" || a.status === "encerrado"
             ? Date.parse(b.vence_em) - Date.parse(a.vence_em)
-            : Date.parse(a.vence_em) - Date.parse(b.vence_em)) ||
+            : a.status === "agendado"
+              ? Date.parse(a.comeca_em) - Date.parse(b.comeca_em)
+              : Date.parse(a.vence_em) - Date.parse(b.vence_em)) ||
           a.jogo_id - b.jogo_id,
       );
   }

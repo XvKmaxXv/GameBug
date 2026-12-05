@@ -5755,6 +5755,15 @@
                       "title": "Conflito",
                       "type": "about:blank"
                     }
+                  },
+                  "pixAguardando": {
+                    "summary": "Este jogo está num pedido aguardando pagamento.",
+                    "value": {
+                      "detail": "Este jogo está num pedido aguardando pagamento.",
+                      "status": 409,
+                      "title": "Conflito",
+                      "type": "about:blank"
+                    }
                   }
                 },
                 "schema": {
@@ -5762,7 +5771,7 @@
                 }
               }
             },
-            "description": "Aluguel expirado ou encerrado, limite de 60 dias, jogo já no carrinho ou carrinho cheio."
+            "description": "Aluguel expirado ou encerrado, limite de 60 dias, jogo já no carrinho, jogo em Pix aguardando ou carrinho cheio."
           },
           "422": {
             "content": {

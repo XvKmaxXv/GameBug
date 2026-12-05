@@ -21,6 +21,8 @@ import { CommerceState } from "./initial-state";
 import { RentalsService } from "./rentals.service";
 import { ALUGUEL_EXPIROU_JOGAR, SEM_ACESSO, aluguelComecaEm } from "./rental-rules";
 
+const MAX_INT = 2_147_483_647;
+
 class LibraryDto extends createZodDto(librarySchema) {}
 class PlayDto extends createZodDto(playResponseSchema) {}
 
@@ -138,6 +140,11 @@ export class LibraryController {
         { campo: "jogo_id", mensagem: "jogo_id precisa ser um número inteiro" },
       ]);
     }
-    return this.rentals.play(session, Number(jogoId));
+    const id = Number(jogoId);
+    // Fora do Int do banco o jogo não existe (e o Prisma recusaria a consulta).
+    if (!Number.isSafeInteger(id) || id > MAX_INT) {
+      throw new ProblemException(HttpStatus.NOT_FOUND, SEM_ACESSO);
+    }
+    return this.rentals.play(session, id);
   }
 }

@@ -25,14 +25,14 @@ A caixa é **por destinatário**. Para suítes paralelas não pegarem e-mails um
 
 ## E-mails desta área
 
-| Assunto                              | Quando chega                              | Conteúdo                                                                                                       |
-| ------------------------------------ | ----------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
-| **Confirme seu cadastro no GameBug** | Depois do cadastro                        | Código de 6 dígitos e link para `/confirmar?token=…`. "Válido por 24 horas."                                   |
-| **Seu novo código de confirmação**   | Ao pedir "Reenviar código"                | Novo código e novo link. O anterior deixa de valer. "Válido por 24 horas."                                     |
-| **Redefinição de senha**             | Ao pedir a recuperação de uma conta ativa | Código de 6 dígitos e link para `/redefinir-senha?token=…`. "Válido por 15 minutos."                           |
-| **Sua senha foi alterada**           | Depois de redefinir a senha               | Aviso de que a senha foi trocada e de que as sessões abertas foram encerradas                                  |
-| **Pedido GB-XXXX confirmado**        | Pedido pago (cartão ou Pix)               | Itens (os aluguéis com período e datas de início e vencimento), total, forma de pagamento e link para o pedido |
-| **Pague seu Pix: pedido GB-XXXX**    | Pedido Pix criado                         | Código copia e cola, total, prazo de 30 minutos e link para o pedido                                           |
+| Assunto                              | Quando chega                              | Conteúdo                                                                                                                                                                                                       |
+| ------------------------------------ | ----------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Confirme seu cadastro no GameBug** | Depois do cadastro                        | Código de 6 dígitos e link para `/confirmar?token=…`. "Válido por 24 horas."                                                                                                                                   |
+| **Seu novo código de confirmação**   | Ao pedir "Reenviar código"                | Novo código e novo link. O anterior deixa de valer. "Válido por 24 horas."                                                                                                                                     |
+| **Redefinição de senha**             | Ao pedir a recuperação de uma conta ativa | Código de 6 dígitos e link para `/redefinir-senha?token=…`. "Válido por 15 minutos."                                                                                                                           |
+| **Sua senha foi alterada**           | Depois de redefinir a senha               | Aviso de que a senha foi trocada e de que as sessões abertas foram encerradas                                                                                                                                  |
+| **Pedido GB-XXXX confirmado**        | Pedido pago (cartão ou Pix)               | Itens (aluguel novo como "Aluguel — N dias, de DD/MM/AAAA a DD/MM/AAAA", do início ao último dia coberto; renovação como "Renovação — N dias, até DD/MM/AAAA"), total, forma de pagamento e link para o pedido |
+| **Pague seu Pix: pedido GB-XXXX**    | Pedido Pix criado                         | Código copia e cola, total, prazo de 30 minutos e link para o pedido                                                                                                                                           |
 
 - O remetente é sempre `GameBug <nao-responda@gamebug.test>`.
 - A data de cada e-mail segue o relógio da conta destinatária. Nos e-mails do pedido, o destinatário é o e-mail digitado no checkout e a data segue o relógio da sessão.

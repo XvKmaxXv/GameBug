@@ -129,6 +129,64 @@ describe("aluguéis, Jogar e detalhe (qa_user)", () => {
     expect(r.body.errors).toEqual([{ campo: "jogo_id", mensagem: "jogo_id precisa ser um número inteiro" }]);
   });
 
+  it("Jogar com jogo_id enorme: 404 sem acesso (não 500)", async () => {
+    const r = await jogar(99999999999);
+    expect(r.status, r.text).toBe(404);
+    expect(r.body.detail).toBe("Este jogo não está na sua biblioteca.");
+  });
+
+  it("renovação com Pix aguardando do mesmo jogo: 409; e a renovação paga por Pix bloqueia outra", async () => {
+    const noite = ((await lista()).body as Rental[]).find((r) => r.jogo_id === NOITE)!;
+    const renovar = (dias: number) =>
+      auth(request(server).post(`/api/rentals/${noite.id}/renew`)).send({ dias });
+    const primeira = await renovar(3);
+    expect(primeira.status, primeira.text).toBe(201);
+    const gerado = await auth(request(server).post("/api/checkout"))
+      .set("Idempotency-Key", randomUUID())
+      .send({
+        comprador: { nome: "Ana Teste", cpf: "529.982.247-25", email: "ana@example.com" },
+        pagamento: { tipo: "pix" },
+        total_esperado: primeira.body.total,
+      });
+    expect(gerado.status, gerado.text).toBe(201);
+    const segunda = await renovar(7);
+    expect(segunda.status, segunda.text).toBe(409);
+    expect(segunda.body.detail).toBe("Este jogo está num pedido aguardando pagamento.");
+  });
+
+  it("renovação de jogo alugado que está num Pix de compra aguardando: 409", async () => {
+    const noite = ((await lista()).body as Rental[]).find((r) => r.jogo_id === NOITE)!;
+    const add = await auth(request(server).post("/api/cart/items")).send({ jogo_id: NOITE });
+    expect(add.status, add.text).toBe(201);
+    const gerado = await auth(request(server).post("/api/checkout"))
+      .set("Idempotency-Key", randomUUID())
+      .send({
+        comprador: { nome: "Ana Teste", cpf: "529.982.247-25", email: "ana@example.com" },
+        pagamento: { tipo: "pix" },
+        total_esperado: add.body.total,
+      });
+    expect(gerado.status, gerado.text).toBe(201);
+    const r = await auth(request(server).post(`/api/rentals/${noite.id}/renew`)).send({ dias: 3 });
+    expect(r.status, r.text).toBe(409);
+    expect(r.body.detail).toBe("Este jogo está num pedido aguardando pagamento.");
+  });
+
+  it("agendados ordenados pelo início, não pelo vencimento", async () => {
+    const hoje = brasiliaDay(await agora());
+    const por = (jogo_id: number, dias: number, inicio: string) =>
+      auth(request(server).post("/api/cart/items")).send({ jogo_id, tipo: "aluguel", dias, inicio });
+    const GAME_A = 1;
+    const GAME_B = 2;
+    // A começa antes, mas dura mais: vence depois de B.
+    expect((await por(GAME_A, 14, addDays(hoje, 5))).status).toBe(201);
+    const b = await por(GAME_B, 3, addDays(hoje, 6));
+    expect(b.status, b.text).toBe(201);
+    const pago = await pagar(b.body.total as number);
+    expect(pago.status, pago.text).toBe(201);
+    const agendados = ((await lista()).body as Rental[]).filter((r) => r.status === "agendado");
+    expect(agendados.map((r) => r.jogo_id)).toEqual([GAME_A, GAME_B]);
+  });
+
   it("exige login", async () => {
     expect((await request(server).get("/api/rentals")).status).toBe(401);
     expect((await request(server).post(`/api/library/${NOITE}/play`)).status).toBe(401);

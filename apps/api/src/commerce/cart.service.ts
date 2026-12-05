@@ -233,6 +233,15 @@ export class CartService {
       if (await tx.cartItem.findUnique({ where: { sessionId_gameId: { ...where, gameId: jogoId } } })) {
         throw new ProblemException(HttpStatus.CONFLICT, JA_NO_CARRINHO);
       }
+      const pix = await tx.order.findFirst({
+        where: {
+          ...where,
+          status: "aguardando_pagamento",
+          pixExpiraEm: { gt: now(session) },
+          items: { some: { gameId: jogoId } },
+        },
+      });
+      if (pix) throw new ProblemException(HttpStatus.CONFLICT, EM_PIX_AGUARDANDO);
       if ((await tx.cartItem.count({ where })) >= MAX_ITENS) {
         throw new ProblemException(HttpStatus.CONFLICT, CARRINHO_CHEIO);
       }
