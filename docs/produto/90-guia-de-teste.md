@@ -6,18 +6,18 @@ Este guia explica as **ferramentas de teste** do GameBug: os usuários disponív
 
 Todos usam a mesma senha: **`gamebug123`**.
 
-| Usuário                 | Para que serve                                                        |
-| ----------------------- | --------------------------------------------------------------------- |
-| `qa_user`               | **Referência, sem bugs.** Sempre se comporta conforme a documentação  |
-| `auth_bug_user`         | Bugs de login e sessão                                                |
-| `checkout_bug_user`     | Bugs de carrinho, cupom, checkout e pedidos (a partir da Etapa 3)     |
-| `rental_bug_user`       | Bugs de aluguel (a partir da Etapa 4)                                 |
-| `subscription_bug_user` | Bugs de assinatura (a partir da Etapa 5)                              |
-| `visual_bug_user`       | Bugs visuais (no catálogo, a partir da Etapa 2)                       |
-| `slow_user`             | Lentidão e carregamentos demorados (no catálogo, a partir da Etapa 2) |
-| `flaky_user`            | Falhas intermitentes (no catálogo, a partir da Etapa 2)               |
-| `unstable_user`         | Incidentes de surpresa (a partir da Etapa 7)                          |
-| `chaos_user`            | Bugs sorteados a cada login, a partir de uma seed                     |
+| Usuário                 | Para que serve                                                                |
+| ----------------------- | ----------------------------------------------------------------------------- |
+| `qa_user`               | **Referência, sem bugs.** Sempre se comporta conforme a documentação          |
+| `auth_bug_user`         | Bugs de login e sessão                                                        |
+| `checkout_bug_user`     | Bugs de carrinho, cupom, checkout e pedidos (a partir da Etapa 3)             |
+| `rental_bug_user`       | Bugs de aluguel: datas, vencimento, calendário, renovação e "Jogar" (Etapa 4) |
+| `subscription_bug_user` | Bugs de assinatura (a partir da Etapa 5)                                      |
+| `visual_bug_user`       | Bugs visuais (no catálogo, a partir da Etapa 2)                               |
+| `slow_user`             | Lentidão e carregamentos demorados (no catálogo, a partir da Etapa 2)         |
+| `flaky_user`            | Falhas intermitentes (no catálogo, a partir da Etapa 2)                       |
+| `unstable_user`         | Incidentes de surpresa (a partir da Etapa 7)                                  |
+| `chaos_user`            | Bugs sorteados a cada login, a partir de uma seed                             |
 
 - Usuários de teste entram pelo nome de usuário e não têm e-mail.
 - Vários testes podem usar o mesmo usuário ao mesmo tempo: cada login tem a sua própria sessão.
@@ -34,7 +34,7 @@ Todos usam a mesma senha: **`gamebug123`**.
 - A cada login, o `chaos_user` recebe um conjunto de bugs sorteado a partir de uma **seed**.
 - Informe a seed no login (campo **"Seed (só chaos_user)"** em "Opções de teste", ou `seed` na API) para repetir exatamente o mesmo conjunto. Sem seed, o site gera uma, que aparece em `GET /api/auth/me`.
 
-> A seed vale para uma **versão do catálogo de bugs**. Quando uma etapa nova acrescenta bugs (como os de carrinho e compra da Etapa 3), a mesma seed passa a sortear outro conjunto. Para repetir um cenário antigo, anote também a versão (etapa) em que ele foi gravado.
+> A seed vale para uma **versão do catálogo de bugs**. Quando uma etapa nova acrescenta bugs (como os de carrinho e compra da Etapa 3 e os de aluguel da Etapa 4), a mesma seed passa a sortear outro conjunto. Com a Etapa 4, o sorteio do `chaos_user` passa a ter **38 bugs** (eram 26). Para repetir um cenário antigo, anote também a versão (etapa) em que ele foi gravado.
 
 ## Caixa de areia e reset
 
@@ -43,10 +43,30 @@ Todos usam a mesma senha: **`gamebug123`**.
 
 ## Biblioteca inicial
 
-- Todo usuário de teste começa com **2 jogos comprados**, a **biblioteca inicial**: **Torres de Cristal** (`torres-de-cristal`) e **Arena de Gelo** (`arena-de-gelo`), com 2 pedidos pagos no histórico: **GB-0001** (Torres de Cristal) e **GB-0002** (Arena de Gelo), cartão final 1111, 1x, e-mail `<username>@exemplo.test`. O próximo pedido é o **GB-0003**. Nenhum dos dois jogos está em promoção.
+- Todo usuário de teste começa com **2 jogos comprados**, a **biblioteca inicial**: **Torres de Cristal** (`torres-de-cristal`) e **Arena de Gelo** (`arena-de-gelo`), com 2 pedidos pagos no histórico: **GB-0001** (Torres de Cristal) e **GB-0002** (Arena de Gelo), cartão final 1111, 1x, e-mail `<username>@exemplo.test`. O próximo pedido é o **GB-0004** (o GB-0003 é dos aluguéis iniciais, abaixo). Nenhum dos dois jogos está em promoção.
 - Contas do cadastro começam com a biblioteca vazia e sem pedidos: o primeiro pedido é o **GB-0001**.
 - Um pedido recusado também consome um número de pedido.
 - O reset volta a este estado e esvazia o carrinho.
+
+## Aluguéis iniciais
+
+- Todo usuário de teste também começa com **2 aluguéis**, vindos do pedido pago **GB-0003** (feito 5 dias antes do dia de hoje da sessão, cartão final 1111, 1x):
+  - **Reino de Quartzo** (`reino-de-quartzo`), 3 dias, **aluguel expirado** (venceu há 2 dias): serve para testar "Jogar" sem acesso, "Alugar de novo" e `dias_restantes` 0;
+  - **Noite sem Lua** (`noite-sem-lua`), 7 dias, **ativo**, vence em 2 dias: serve para "Jogar", "Renovar" e para ver o vencimento chegar.
+- Contas do cadastro começam sem aluguéis. O reset volta aos dois aluguéis, com as datas recalculadas pelo relógio da sessão.
+- **Mudança de resposta:** `GET /api/library` passou de uma lista a `{ comprados, alugados }`. Quem usava a forma antiga precisa atualizar.
+
+## Aluguel e o relógio
+
+Toda data de aluguel segue o **horário de Brasília** (UTC−3 fixo, sem horário de verão) e o relógio do produto da sessão. O aluguel de N dias com início no dia D vale de D a D + N − 1 e vence às 00:00 de D + N. Use o relógio para chegar nos momentos que importam, sem esperar:
+
+- **Virar o dia:** avance até pouco depois das 00:00 (horário de Brasília) para ver um aluguel agendado começar ou um ativo vencer. Veja a hora atual em `GET /api/test/clock`.
+- **Aluguel expirado:** avance `{ "dias": 3 }` (ou até depois das 00:00 do dia do vencimento) e leia o aluguel: o status vira `expirado`, `dias_restantes` vale 0 e "Jogar" responde 403 "Seu aluguel expirou.".
+- **Agendado para ativo:** alugue com início futuro, leia o status `agendado` e avance até o dia de início.
+- **Início que passou:** com um aluguel de início hoje no carrinho, avance 1 dia e tente pagar: 409 "A data de início de um aluguel já passou. Escolha outra.".
+- **Fim de mês e de ano:** o calendário do painel vai até hoje + 30 dias, então avance o relógio até perto da virada e alugue com início nos últimos dias do mês para conferir o vencimento no mês seguinte.
+- O relógio só anda para frente. `POST /api/test/clock/reset` volta ao horário real, e `POST /api/test/reset` volta os dados.
+- O `rental_bug_user` já tem um aluguel ativo e um expirado ao entrar, para os bugs de vencimento e de "Jogar" aparecerem sem preparar nada.
 
 ## Cartões mágicos
 

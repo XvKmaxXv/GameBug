@@ -74,4 +74,17 @@ describe("DocsPage", () => {
     expect(md).toContain("e-mail único");
     expect(md).toContain("biblioteca inicial");
   });
+
+  test("o índice lista Aluguel", () => {
+    renderDocs();
+    expect(within(screen.getByRole("navigation")).getByRole("link", { name: "Aluguel" })).toBeInTheDocument();
+  });
+
+  test("o guia cobre o rental_bug_user, os aluguéis iniciais e o relógio", () => {
+    const md = DOC_PAGES.find((p) => p.slug === "90-guia-de-teste")!.markdown;
+    expect(md).toContain("rental_bug_user");
+    expect(md).toContain("GB-0004");
+    expect(md).toContain("aluguel expirado");
+    expect(md).toContain("horário de Brasília");
+  });
 });
