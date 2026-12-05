@@ -53,7 +53,7 @@ Todos usam a mesma senha: **`gamebug123`**.
 - Todo usuário de teste também começa com **2 aluguéis**, vindos do pedido pago **GB-0003** (feito 5 dias antes do dia de hoje da sessão, cartão final 1111, 1x):
   - **Reino de Quartzo** (`reino-de-quartzo`), 3 dias, **aluguel expirado** (venceu há 2 dias): serve para testar "Jogar" sem acesso, "Alugar de novo" e `dias_restantes` 0;
   - **Noite sem Lua** (`noite-sem-lua`), 7 dias, **ativo**, vence em 2 dias: serve para "Jogar", "Renovar" e para ver o vencimento chegar.
-  - No `rental_bug_user` (e no sorteio do `chaos_user`), os bugs de vencimento valem também para esses dois aluguéis: as datas iniciais saem adiantadas, para os bugs de data aparecerem sem preparar nada.
+  - Os aluguéis iniciais acima são o comportamento documentado (o do `qa_user`). Se um usuário com bugs estiver sem aluguel ativo, alugue um jogo para ter um.
 - Contas do cadastro começam sem aluguéis. O reset volta aos dois aluguéis, com as datas recalculadas pelo relógio da sessão.
 - **Mudança de resposta:** `GET /api/library` passou de uma lista a `{ comprados, alugados }`. Quem usava a forma antiga precisa atualizar.
 

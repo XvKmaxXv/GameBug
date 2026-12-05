@@ -70,6 +70,22 @@ function suite(nome: string, env: Record<string, string>, ligado: boolean) {
       expect(r.noite).toBe(certo(r.inicio, ligado ? 6 : 7) - (ligado ? 3 * HORA : 0));
       if (ligado) expect(brasiliaDay(new Date(r.noite))).toBe(addDays(r.inicio, 5));
     });
+
+    it(`reset do rental_bug_user ${ligado ? "ligado" : "desligado"}: as datas iniciais do pacote voltam`, async () => {
+      const l = await login(server, "rental_bug_user");
+      const auth = (r: request.Test) => r.set("Authorization", `Bearer ${l.accessToken}`);
+      const lerNoite = async () => {
+        const r = await auth(request(server).get("/api/library"));
+        const a = r.body.alugados as { slug: string; vence_em: string; inicio: string }[];
+        const n = a.find((x) => x.slug === "noite-sem-lua")!;
+        return { vence: Date.parse(n.vence_em), inicio: n.inicio };
+      };
+      const antes = await lerNoite();
+      expect((await auth(request(server).post("/api/test/reset"))).status).toBe(200);
+      const depois = await lerNoite();
+      expect(depois).toEqual(antes);
+      expect(depois.vence).toBe(certo(depois.inicio, ligado ? 6 : 7) - (ligado ? 3 * HORA : 0));
+    });
   });
 }
 
