@@ -1,8 +1,12 @@
 import type { INestApplication } from "@nestjs/common";
 import { randomUUID } from "node:crypto";
+import { addDays, brasiliaDay } from "@gamebug/shared";
 import request from "supertest";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { CHECKOUT_BUGS } from "../src/bugs/definitions/checkout";
+import { RENTAL_BUGS } from "../src/bugs/definitions/rental";
+import { SLEEP } from "../src/common/sleep";
+import { GAMES } from "../src/catalog/data/games";
 import { PrismaService } from "../src/prisma/prisma.service";
 import { CurrentSessionGuard } from "../src/sessions/current-session.guard";
 import { createTestApp } from "./helpers/create-test-app";
@@ -146,5 +150,142 @@ describe("rotas da compra não vazam código de bug nem sintoma (checkout_bug_us
     const detalhe = confere("GET /api/orders/{id}", await auth(request(server).get(`/api/orders/${id}`)));
     expect(detalhe.status).toBe(200);
     confere("POST pix/confirm", await auth(request(server).post(`/api/orders/${id}/pix/confirm`)));
+  }, 30_000);
+});
+
+describe("rotas do aluguel não vazam código de bug nem sintoma (rental_bug_user, com os 12 bugs)", () => {
+  let app: INestApplication;
+  const sleep = async () => {};
+  beforeAll(async () => {
+    // O SLEEP é trocado: o RNT_LISTA_LENTA ficaria 6 s em GET /api/rentals.
+    app = await createTestApp({ configure: (b) => b.overrideProvider(SLEEP).useValue(sleep) });
+    await truncateAll(app.get(PrismaService));
+  });
+  afterAll(async () => app.close());
+
+  it("alugar, trocar o período, renovar, checkout, lista, Jogar e biblioteca", async () => {
+    const server = app.getHttpServer();
+    const { accessToken } = await login(server, "rental_bug_user");
+    const auth = (r: request.Test) => r.set("Authorization", `Bearer ${accessToken}`);
+    const proibidos = ["RNT_", ...RENTAL_BUGS.map((b) => b.code), ...RENTAL_BUGS.map((b) => b.symptom)];
+    const confere = (rotulo: string, r: request.Response, status: number) => {
+      expect(r.status, `${rotulo} respondeu ${r.status}: ${r.text}`).toBe(status);
+      const partes = [r.text ?? "", JSON.stringify(r.headers)];
+      for (const proibido of proibidos)
+        for (const parte of partes) expect(parte, `${rotulo} vazou "${proibido}"`).not.toContain(proibido);
+      return r;
+    };
+    const idDe = (slug: string) => GAMES.findIndex((g) => g.slug === slug) + 1;
+    const hoje = brasiliaDay(new Date((await auth(request(server).get("/api/cart"))).body.agora as string));
+
+    // Alugar (início de ontem: aceito com o RNT_INICIO_PASSADO) e comprar um jogo.
+    confere(
+      "POST /api/cart/items aluguel",
+      await auth(request(server).post("/api/cart/items")).send({
+        jogo_id: idDe("vale-dos-ecos"),
+        tipo: "aluguel",
+        dias: 14,
+        inicio: addDays(hoje, -1),
+      }),
+      201,
+    );
+    confere(
+      "POST /api/cart/items compra",
+      await auth(request(server).post("/api/cart/items")).send({ jogo_id: idDe("pista-neon") }),
+      201,
+    );
+    confere(
+      "POST /api/cart/items 422",
+      await auth(request(server).post("/api/cart/items")).send({
+        jogo_id: idDe("estrela-de-ferro"),
+        tipo: "aluguel",
+      }),
+      422,
+    );
+    confere(
+      "PATCH /api/cart/items/{jogo_id}",
+      await auth(request(server).patch(`/api/cart/items/${idDe("vale-dos-ecos")}`)).send({ dias: 7 }),
+      200,
+    );
+    confere(
+      "PATCH /api/cart/items/{jogo_id} 404",
+      await auth(request(server).patch("/api/cart/items/9999")).send({ dias: 7 }),
+      404,
+    );
+
+    // Renovar o aluguel ativo inicial.
+    const lista = confere("GET /api/library", await auth(request(server).get("/api/library")), 200);
+    const alugados = lista.body.alugados as { id: string; slug: string }[];
+    const noite = alugados.find((r) => r.slug === "noite-sem-lua")!;
+    confere(
+      "POST /api/rentals/{id}/renew",
+      await auth(request(server).post(`/api/rentals/${noite.id}/renew`)).send({ dias: 7 }),
+      201,
+    );
+    confere(
+      "POST /api/rentals/{id}/renew 404",
+      await auth(request(server).post(`/api/rentals/${randomUUID()}/renew`)).send({ dias: 7 }),
+      404,
+    );
+    confere(
+      "POST /api/rentals/{id}/renew 422",
+      await auth(request(server).post(`/api/rentals/${noite.id}/renew`)).send({ dias: 5 }),
+      422,
+    );
+    confere(
+      "POST /api/cart/coupon",
+      await auth(request(server).post("/api/cart/coupon")).send({ codigo: "BEMVINDO10" }),
+      200,
+    );
+
+    // Checkout.
+    const carrinho = confere("GET /api/cart", await auth(request(server).get("/api/cart")), 200);
+    const pedido = confere(
+      "POST /api/checkout",
+      await auth(request(server).post("/api/checkout"))
+        .set("Idempotency-Key", randomUUID())
+        .send({
+          comprador: { nome: "Ana Teste", cpf: "529.982.247-25", email: `bug+${randomUUID()}@exemplo.test` },
+          pagamento: {
+            tipo: "cartao",
+            numero: "4111 1111 1111 1111",
+            nome: "ANA TESTE",
+            validade: "12/30",
+            cvv: "123",
+            parcelas: 1,
+          },
+          total_esperado: carrinho.body.total,
+        }),
+      201,
+    );
+    confere("GET /api/orders/{id}", await auth(request(server).get(`/api/orders/${pedido.body.id}`)), 200);
+
+    // Lista, detalhe, Jogar e biblioteca.
+    const rentals = confere("GET /api/rentals", await auth(request(server).get("/api/rentals")), 200);
+    const lidos = (rentals.body.itens ?? rentals.body) as { id: string; slug: string }[];
+    expect(lidos.length).toBeGreaterThanOrEqual(3);
+    confere("GET /api/rentals/{id}", await auth(request(server).get(`/api/rentals/${lidos[0]!.id}`)), 200);
+    confere(
+      "GET /api/rentals/{id} 404",
+      await auth(request(server).get(`/api/rentals/${randomUUID()}`)),
+      404,
+    );
+    // O aluguel expirado joga (RNT_EXPIRADO_JOGA); jogo sem acesso dá 404.
+    confere(
+      "POST /api/library/{jogo_id}/play expirado",
+      await auth(request(server).post(`/api/library/${idDe("reino-de-quartzo")}/play`)),
+      200,
+    );
+    confere(
+      "POST /api/library/{jogo_id}/play sem acesso",
+      await auth(request(server).post(`/api/library/${idDe("estrela-de-ferro")}/play`)),
+      404,
+    );
+    confere("GET /api/library", await auth(request(server).get("/api/library")), 200);
+    confere(
+      "GET /api/games/{id}",
+      await auth(request(server).get(`/api/games/${idDe("noite-sem-lua")}`)),
+      200,
+    );
   }, 30_000);
 });

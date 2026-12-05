@@ -34,6 +34,7 @@ Todos os usuários de teste usam a senha `gamebug123`. O `qa_user` é a referên
 | Lista de usuários e ferramentas (seed, relógios, reset) | [Guia de teste](docs/produto/90-guia-de-teste.md), também em `/docs/90-guia-de-teste` no site        |
 | Caixa de e-mail simulada                                | http://localhost:8080/inbox (o site nunca envia e-mail de verdade)                                   |
 | Carrinho e compra                                       | http://localhost:8080/carrinho (regras em [Carrinho e compra](docs/produto/05-carrinho-e-compra.md)) |
+| Aluguel                                                 | http://localhost:8080/biblioteca (regras em [Aluguel](docs/produto/06-aluguel.md))                   |
 | Catálogo de jogos                                       | http://localhost:8080/jogos (regras em [Catálogo](docs/produto/04-catalogo.md))                      |
 
 ## Documentos

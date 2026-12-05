@@ -161,4 +161,31 @@ describe("Swagger, ReDoc e OpenAPI", () => {
       expect(json, `${metodo} ${rota} sem exemplos`).toMatch(/"example(s)?"/);
     }
   });
+  it("rotas do aluguel (Etapa 4) documentadas, com status, exemplos e security", () => {
+    type Op = {
+      tags?: string[];
+      description?: string;
+      security?: unknown[];
+      responses?: Record<string, unknown>;
+    };
+    const rotas: [string, string, string, string[]][] = [
+      ["post", "/api/cart/items", "Carrinho e Checkout", ["201", "401", "404", "409", "422"]],
+      ["patch", "/api/cart/items/{jogo_id}", "Carrinho e Checkout", ["200", "401", "404", "409", "422"]],
+      ["get", "/api/rentals", "Aluguel", ["200", "401"]],
+      ["get", "/api/rentals/{id}", "Aluguel", ["200", "401", "404"]],
+      ["post", "/api/rentals/{id}/renew", "Aluguel", ["201", "401", "404", "409", "422"]],
+      ["get", "/api/library", "Biblioteca", ["200", "401"]],
+      ["post", "/api/library/{jogo_id}/play", "Biblioteca", ["200", "401", "403", "404", "422"]],
+      ["get", "/api/games/{id}", "Catálogo", ["200", "401", "404"]],
+    ];
+    for (const [metodo, rota, tag, status] of rotas) {
+      const op = schema.paths[rota]?.[metodo] as Op | undefined;
+      expect(op, `${metodo.toUpperCase()} ${rota} ausente`).toBeDefined();
+      expect(op!.tags, `${metodo} ${rota} na tag errada`).toEqual([tag]);
+      expect(op!.description, `${metodo} ${rota} sem descrição`).toBeTruthy();
+      expect(op!.security, `${metodo} ${rota} sem security`).toBeTruthy();
+      for (const st of status) expect(op!.responses, `${metodo} ${rota} sem status ${st}`).toHaveProperty(st);
+      expect(JSON.stringify(op), `${metodo} ${rota} sem exemplos`).toMatch(/"example(s)?"/);
+    }
+  });
 });
