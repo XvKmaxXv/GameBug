@@ -66,7 +66,7 @@ Toda data de aluguel segue o **horário de Brasília** (UTC−3 fixo, sem horár
 - **Início que passou:** com um aluguel de início hoje no carrinho, avance 1 dia e tente pagar: 409 "A data de início de um aluguel já passou. Escolha outra.".
 - **Fim de mês e de ano:** o calendário do painel vai até hoje + 30 dias, então avance o relógio até perto da virada e alugue com início nos últimos dias do mês para conferir o vencimento no mês seguinte.
 - O relógio só anda para frente. `POST /api/test/clock/reset` volta ao horário real, e `POST /api/test/reset` volta os dados.
-- O `rental_bug_user` já tem um aluguel ativo e um expirado ao entrar, para os bugs de vencimento e de "Jogar" aparecerem sem preparar nada.
+- **Todo usuário de teste** (`qa_user` e os demais, não só o `rental_bug_user`) já tem um aluguel ativo e um expirado ao entrar, o que deixa os bugs de vencimento e de "Jogar" prontos para aparecer no `rental_bug_user` sem preparar nada.
 
 ## Cartões mágicos
 

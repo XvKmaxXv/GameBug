@@ -12,7 +12,7 @@ Esta página define o aluguel de jogos: período, dia de início, vencimento, st
 
 - **Períodos:** **3, 7 ou 14 dias**, com o preço de aluguel do jogo para o período (`aluguel.dias_3`, `dias_7`, `dias_14` no catálogo).
 - **Dia de início:** de **hoje** até **hoje + 30 dias**.
-- **Cobertura:** um aluguel de N dias com início no dia D vale de D até D + N − 1, inclusive. Ele **vence às 00:00 do dia D + N** (horário de Brasília).
+- **Cobertura:** um aluguel de N dias com início no dia D vale de D até D + N − 1, inclusive. Ele **vence às 00:00 do dia D + N** (horário de Brasília): a partir dessa hora, em ponto, o aluguel já está `expirado`. Do mesmo modo, às 00:00 do dia de início um aluguel agendado já está `ativo`.
 
 | Início | Dias | Dias cobertos      | Vence          |
 | ------ | ---- | ------------------ | -------------- |
@@ -33,12 +33,12 @@ Esta página define o aluguel de jogos: período, dia de início, vencimento, st
 
 ## Status do aluguel
 
-| Status      | Quando                                 | "Jogar"                                  |
-| ----------- | -------------------------------------- | ---------------------------------------- |
-| `agendado`  | Pago, antes das 00:00 do dia de início | Não: "Seu aluguel começa em DD/MM/AAAA." |
-| `ativo`     | Entre o início e o vencimento          | Sim                                      |
-| `expirado`  | Depois do vencimento                   | Não: "Seu aluguel expirou."              |
-| `encerrado` | O jogo foi comprado durante o aluguel  | Pelo jogo comprado                       |
+| Status      | Quando                                                                               | "Jogar"                                  |
+| ----------- | ------------------------------------------------------------------------------------ | ---------------------------------------- |
+| `agendado`  | Pago, antes das 00:00 do dia de início (às 00:00 em ponto já é `ativo`)              | Não: "Seu aluguel começa em DD/MM/AAAA." |
+| `ativo`     | Das 00:00 do dia de início (ou do pagamento, se início hoje) até antes do vencimento | Sim                                      |
+| `expirado`  | **A partir do vencimento**: às 00:00 do dia D + N em ponto já é `expirado`           | Não: "Seu aluguel expirou."              |
+| `encerrado` | O jogo foi comprado durante o aluguel                                                | Pelo jogo comprado                       |
 
 - O status é **calculado a cada leitura**, pelo relógio da sessão. Avançar o relógio passa um aluguel de `agendado` a `ativo` e de `ativo` a `expirado`, sem tarefa agendada.
 - **`dias_restantes`**, só no `ativo`: quantos **dias de calendário** faltam, contando hoje. No último dia vale **1**. Nos outros status vale **0**, nunca negativo. Não conta horas: um aluguel pago às 15:00 do dia de início tem os mesmos dias restantes que um que começou às 00:00.
@@ -122,7 +122,7 @@ O botão **"Alugar"** abre um painel na própria página, com:
   - `encerrado`: "Comprado em DD/MM/AAAA".
 - **Ordem:** ativos (vencimento mais próximo primeiro), agendados, expirados, encerrados.
 - **Botões:** "Jogar", "Renovar" (ativo e agendado), "Alugar de novo" (expirado).
-- A aba mostra um indicador de carregamento enquanto a lista não chega.
+- Enquanto a lista não chega, a aba mostra o texto **"Carregando..."** (nunca o estado vazio).
 - Aba vazia: "Você ainda não alugou jogos" e link para `/jogos`.
 - **"Jogar"** (também nos comprados) pede acesso à API. Com acesso, mostra o aviso "Iniciando <nome do jogo>..." (simulado). Sem acesso, mostra a mensagem do status e o botão fica desativado na lista.
   - Tem acesso quem **comprou** o jogo ou tem aluguel **ativo** dele.

@@ -90,7 +90,7 @@ Em radio: "Cartão de crédito" ou "Pix".
 - **Erros do formulário** aparecem ao lado de cada campo e são anunciados ao leitor de tela. O primeiro campo com erro recebe o foco ao tentar pagar.
 - **"Pagar"** fica desativado e mostra "Processando..." enquanto o pedido é enviado.
 - **Preço mudou:** a tela envia o total que mostrou (`total_esperado`). Se o servidor calcular outro (por exemplo, uma promoção venceu no relógio), responde **409** "Os preços mudaram. Confira o novo total." com os totais novos. A tela atualiza o resumo e **não cria pedido**.
-- **Cartão aprovado:** o pedido fica **pago**, o carrinho esvazia, as compras entram na biblioteca e os aluguéis são criados e a tela vai para `/pedidos/{id}` com "Compra concluída".
+- **Cartão aprovado:** o pedido fica **pago**, o carrinho esvazia, as compras entram na biblioteca e os aluguéis são criados, e a tela vai para `/pedidos/{id}` com "Compra concluída".
 - **Cartão recusado:** **402** com a mensagem do cartão. O pedido fica **recusado** no histórico, o carrinho **continua igual** e a tela mostra o erro para tentar de novo.
 - **Pix:** o pedido fica **aguardando pagamento**, o carrinho esvazia e a tela vai para `/pedidos/{id}`.
 - **Renovação no meio do checkout:** se o token expirar durante o pagamento, o site renova sozinho e a compra conclui **uma vez só**.
@@ -98,7 +98,7 @@ Em radio: "Cartão de crédito" ou "Pix".
 ## Pix
 
 - O pedido mostra um **código Pix "copia e cola" fictício**, com o botão "Copiar", e o prazo: **30 minutos** no relógio da sessão.
-- O botão **"Simular pagamento"** confirma o Pix: o pedido fica **pago**, os jogos entram na biblioteca e o `UMAVEZ`, se usado, é consumido.
+- O botão **"Simular pagamento"** confirma o Pix: o pedido fica **pago**, as compras entram na biblioteca, os aluguéis são criados e o `UMAVEZ`, se usado, é consumido.
 - Passado o prazo, o pedido vira **expirado** (calculado na leitura, pelo relógio da sessão). Simular o pagamento de um Pix expirado é recusado.
 - Enquanto um Pix aguarda, os jogos dele **não podem entrar em outro carrinho**.
 - Confirmar o Pix de um pedido pago com cartão é recusado.
@@ -110,12 +110,12 @@ Em radio: "Cartão de crédito" ou "Pix".
 - **Lista:** número do pedido, data, quantidade de itens, total e status, do mais novo para o mais antigo.
 - **Detalhe:** itens com o preço pago (e o original, se havia promoção; o item de aluguel mostra "Aluguel — 7 dias, de DD/MM/AAAA a DD/MM/AAAA"), subtotal, cupom e desconto, total, forma de pagamento (cartão com os 4 últimos dígitos e as parcelas, ou Pix) e status.
 
-| Status                 | Significado                                      |
-| ---------------------- | ------------------------------------------------ |
-| `pago`                 | Pagamento aprovado; os jogos estão na biblioteca |
-| `aguardando_pagamento` | Pix criado e dentro do prazo                     |
-| `recusado`             | Cartão recusado                                  |
-| `expirado`             | Pix vencido sem pagamento                        |
+| Status                 | Significado                                                              |
+| ---------------------- | ------------------------------------------------------------------------ |
+| `pago`                 | Pagamento aprovado; as compras estão na biblioteca e os aluguéis criados |
+| `aguardando_pagamento` | Pix criado e dentro do prazo                                             |
+| `recusado`             | Cartão recusado                                                          |
+| `expirado`             | Pix vencido sem pagamento                                                |
 
 - O **número do pedido** é legível e sequencial na sessão, como `GB-0003`. O `id` da API é outro (uuid).
 - Pedido de outra sessão → **404**, como se não existisse.
@@ -124,7 +124,7 @@ Em radio: "Cartão de crédito" ou "Pix".
 
 - A página tem duas abas: **"Comprados"** e **"Alugados"** (descrita em [Aluguel](06-aluguel)).
 - **Comprados:** capa, nome e data da compra, do mais novo para o mais antigo. Cada jogo leva ao detalhe.
-- Vazia: "Você ainda não tem jogos" e um link para `/jogos`.
+- Aba "Comprados" vazia: "Você ainda não tem jogos" e um link para `/jogos`.
 
 ## E-mails
 
@@ -179,7 +179,7 @@ Dados inválidos do formulário (nome, CPF, e-mail, número, nome no cartão, va
 ## Critérios de aceite
 
 - **Dado** o login com o `qa_user`, **quando** abro `/biblioteca`, **então** vejo Torres de Cristal e Arena de Gelo.
-- **Dado** uma conta nova do cadastro, **quando** abro `/biblioteca`, **então** vejo "Você ainda não tem jogos".
+- **Dado** uma conta nova do cadastro, **quando** abro a aba "Comprados" da `/biblioteca`, **então** vejo "Você ainda não tem jogos".
 - **Dado** um jogo que já está no carrinho, **quando** tento adicioná-lo de novo, **então** recebo 409 "Este jogo já está no carrinho.".
 - **Dado** um jogo da biblioteca, **quando** tento adicioná-lo ao carrinho, **então** recebo 409 "Você já tem este jogo." e o detalhe mostra "Na sua biblioteca".
 - **Dado** um carrinho com 10 jogos, **quando** adiciono o 11º, **então** recebo 409 "O carrinho aceita no máximo 10 jogos.".
@@ -192,7 +192,7 @@ Dados inválidos do formulário (nome, CPF, e-mail, número, nome no cartão, va
 - **Dado** um pedido recusado com `UMAVEZ`, **quando** aplico `UMAVEZ` de novo, **então** o cupom é aceito.
 - **Dado** o total R$ 100,00 em 3x, **quando** vejo as parcelas, **então** são R$ 33,34, R$ 33,33 e R$ 33,33.
 - **Dado** um total de R$ 25,00, **quando** abro as parcelas, **então** só aparecem 1x e 2x.
-- **Dado** o cartão `4111 1111 1111 1111` válido, **quando** pago, **então** o pedido fica `pago`, o carrinho esvazia e os jogos entram na biblioteca.
+- **Dado** o cartão `4111 1111 1111 1111` válido, **quando** pago, **então** o pedido fica `pago`, o carrinho esvazia, as compras entram na biblioteca e os aluguéis são criados.
 - **Dado** o cartão `4000 0000 0000 0002`, **quando** pago, **então** recebo 402 "Pagamento recusado pelo emissor.", o pedido fica `recusado` e o carrinho continua igual.
 - **Dado** o cartão `4000 0000 0000 9995`, **quando** pago, **então** recebo 402 "Saldo insuficiente.".
 - **Dado** um cartão com validade no mês atual do relógio da sessão, **quando** pago, **então** o cartão vale; com validade do mês anterior, recebo 422 "Cartão vencido." no campo `pagamento.validade`.
@@ -201,7 +201,7 @@ Dados inválidos do formulário (nome, CPF, e-mail, número, nome no cartão, va
 - **Dado** um checkout sem `Idempotency-Key`, **quando** envio, **então** recebo 422.
 - **Dado** o pagamento por Pix, **quando** o pedido é criado, **então** ele fica `aguardando_pagamento`, o carrinho esvazia e chega o e-mail "Pague seu Pix: pedido GB-XXXX".
 - **Dado** um Pix aguardando, **quando** adiciono um dos seus jogos ao carrinho, **então** recebo 409 "Este jogo está num pedido aguardando pagamento.".
-- **Dado** um Pix aguardando, **quando** clico em "Simular pagamento", **então** o pedido fica `pago`, os jogos entram na biblioteca e chega o e-mail "Pedido GB-XXXX confirmado".
+- **Dado** um Pix aguardando, **quando** clico em "Simular pagamento", **então** o pedido fica `pago`, as compras entram na biblioteca, os aluguéis são criados e chega o e-mail "Pedido GB-XXXX confirmado".
 - **Dado** um Pix aguardando e o relógio avançado 31 minutos, **quando** abro o pedido, **então** o status é `expirado`, e "Simular pagamento" responde 409 "Este Pix expirou.".
 - **Dado** dois Pix aguardando com `UMAVEZ`, **quando** confirmo o primeiro e depois o segundo, **então** o primeiro fica `pago` e o segundo responde 409 "Você já usou este cupom." e continua `aguardando_pagamento`.
 - **Dado** um pedido pago com cartão, **quando** tento confirmar o Pix dele, **então** recebo 409 "Este pedido não é Pix.".
