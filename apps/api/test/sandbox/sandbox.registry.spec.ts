@@ -35,14 +35,14 @@ describe("SandboxRegistry", () => {
     const session = await sessions.create("qa_user");
     const nomes = await registry.reset(session);
 
-    // "avaliacoes" é registrado pelo catálogo na subida; os do teste vêm depois, na ordem de registro.
-    expect(nomes).toEqual(["avaliacoes", "carrinho", "biblioteca"]);
+    // "compras" (estado da compra, importado pelo catálogo) e "avaliacoes" (catálogo) são registrados na subida; os do teste vêm depois, na ordem de registro.
+    expect(nomes).toEqual(["compras", "avaliacoes", "carrinho", "biblioteca"]);
     expect(chamadas).toEqual(["carrinho:qa_user", "biblioteca:qa_user"]);
     const eventos = await prisma.sessionEvent.findMany({ where: { sessionId: session.id } });
     expect(eventos).toHaveLength(1);
     expect(eventos[0]).toMatchObject({
       kind: "sandbox_reset",
-      data: { handlers: ["avaliacoes", "carrinho", "biblioteca"] },
+      data: { handlers: ["compras", "avaliacoes", "carrinho", "biblioteca"] },
     });
   });
 
@@ -62,7 +62,7 @@ describe("SandboxRegistry só com os handlers das áreas", () => {
 
   it("reset devolve os handlers registrados pelas áreas e grava o evento", async () => {
     const session = await app.get(SessionsService).create("qa_user");
-    expect(await app.get(SandboxRegistry).reset(session)).toEqual(["avaliacoes"]);
+    expect(await app.get(SandboxRegistry).reset(session)).toEqual(["compras", "avaliacoes"]);
     const eventos = await app.get(PrismaService).sessionEvent.findMany({ where: { sessionId: session.id } });
     expect(eventos.map((e) => e.kind)).toEqual(["sandbox_reset"]);
   });

@@ -93,7 +93,10 @@ export class CatalogController {
   @Get("games/:id")
   @ApiOperation({
     summary: "Detalhe de um jogo",
-    description: "Aceita o id numérico ou o slug." + SESSAO_OPCIONAL,
+    description:
+      "Aceita o id numérico ou o slug. `na_biblioteca` é `true` quando o jogo está na biblioteca da sessão " +
+      "(sempre `false` sem login)." +
+      SESSAO_OPCIONAL,
   })
   @ApiParam({ name: "id", example: "estrela-de-ferro" })
   @ApiOkResponse({
@@ -107,6 +110,7 @@ export class CatalogController {
       planos: [],
       promocao_termina_em: null,
       destaque: false,
+      na_biblioteca: false,
     },
   })
   @ApiNotFoundResponse({

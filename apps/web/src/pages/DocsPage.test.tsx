@@ -59,4 +59,19 @@ describe("DocsPage", () => {
     expect(md).toContain("Sem login não há bugs");
     expect(md).toContain("versão do catálogo");
   });
+
+  test("o índice lista Carrinho e compra", () => {
+    renderDocs();
+    expect(
+      within(screen.getByRole("navigation")).getByRole("link", { name: "Carrinho e compra" }),
+    ).toBeInTheDocument();
+  });
+
+  test("o guia cobre o checkout_bug_user, os cartões mágicos e o e-mail único", () => {
+    const md = DOC_PAGES.find((p) => p.slug === "90-guia-de-teste")!.markdown;
+    expect(md).toContain("checkout_bug_user");
+    expect(md).toContain("4000 0000 0000 0002");
+    expect(md).toContain("e-mail único");
+    expect(md).toContain("biblioteca inicial");
+  });
 });

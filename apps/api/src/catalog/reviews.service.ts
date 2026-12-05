@@ -40,7 +40,7 @@ export class ReviewsService implements OnModuleInit {
     tamanho: number,
     session: TestSession | undefined,
   ): Promise<ReviewsPage> {
-    const { id } = await this.catalog.detail(idOrSlug, session);
+    const id = await this.catalog.resolveId(idOrSlug);
     // ⚠️ Bug proposital (CAT_AVALIACOES_LENTAS): as avaliações demoram 6 s.
     if (session && isActive(session, "CAT_AVALIACOES_LENTAS", this.env)) await this.sleep(6000);
 
@@ -80,7 +80,7 @@ export class ReviewsService implements OnModuleInit {
   }
 
   async create(idOrSlug: string, body: CreateReview, session: TestSession): Promise<Review> {
-    const { id } = await this.catalog.detail(idOrSlug, session);
+    const id = await this.catalog.resolveId(idOrSlug);
     if (await this.prisma.sessionReview.findFirst({ where: { sessionId: session.id, gameId: id } })) {
       throw new ProblemException(HttpStatus.CONFLICT, JA_AVALIOU);
     }

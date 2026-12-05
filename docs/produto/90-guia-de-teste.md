@@ -10,7 +10,7 @@ Todos usam a mesma senha: **`gamebug123`**.
 | ----------------------- | --------------------------------------------------------------------- |
 | `qa_user`               | **Referência, sem bugs.** Sempre se comporta conforme a documentação  |
 | `auth_bug_user`         | Bugs de login e sessão                                                |
-| `checkout_bug_user`     | Bugs de carrinho, cupom e pagamento (a partir da Etapa 3)             |
+| `checkout_bug_user`     | Bugs de carrinho, cupom, checkout e pedidos (a partir da Etapa 3)     |
 | `rental_bug_user`       | Bugs de aluguel (a partir da Etapa 4)                                 |
 | `subscription_bug_user` | Bugs de assinatura (a partir da Etapa 5)                              |
 | `visual_bug_user`       | Bugs visuais (no catálogo, a partir da Etapa 2)                       |
@@ -27,23 +27,45 @@ Todos usam a mesma senha: **`gamebug123`**.
 
 - Contas criadas em **"Criar conta"** não têm bugs, como o `qa_user`.
 - **Exceção:** contas com e-mail terminado em **`@auth-bug.test`** (ex.: `ana@auth-bug.test`) têm os bugs de login, sessão, cadastro e recuperação de senha. Use-as para treinar esses fluxos com bugs.
-- Use e-mails únicos por teste, como `qa+<algo-único>@exemplo.test`.
+- Use um **e-mail único** por teste, como `qa+<algo-único>@exemplo.test`: a caixa de e-mail é por destinatário, e os e-mails do pedido vão para o e-mail digitado no checkout.
 
 ## Seed do `chaos_user`
 
 - A cada login, o `chaos_user` recebe um conjunto de bugs sorteado a partir de uma **seed**.
 - Informe a seed no login (campo **"Seed (só chaos_user)"** em "Opções de teste", ou `seed` na API) para repetir exatamente o mesmo conjunto. Sem seed, o site gera uma, que aparece em `GET /api/auth/me`.
 
-> A seed vale para uma **versão do catálogo de bugs**. Quando uma etapa nova acrescenta bugs, a mesma seed passa a sortear outro conjunto. Para repetir um cenário antigo, anote também a versão (etapa) em que ele foi gravado.
+> A seed vale para uma **versão do catálogo de bugs**. Quando uma etapa nova acrescenta bugs (como os de carrinho e compra da Etapa 3), a mesma seed passa a sortear outro conjunto. Para repetir um cenário antigo, anote também a versão (etapa) em que ele foi gravado.
 
 ## Caixa de areia e reset
 
 - Cada login tem os seus próprios dados de teste (carrinho, biblioteca, aluguéis...), que começam num estado inicial conhecido.
 - `POST /api/test/reset` (ou **"Resetar dados de teste"** em "Minha sessão") volta os dados da sessão ao estado inicial.
 
+## Biblioteca inicial
+
+- Todo usuário de teste começa com **2 jogos comprados**, a **biblioteca inicial**: **Torres de Cristal** (`torres-de-cristal`) e **Arena de Gelo** (`arena-de-gelo`), com 2 pedidos pagos no histórico: **GB-0001** (Torres de Cristal) e **GB-0002** (Arena de Gelo), cartão final 1111, 1x, e-mail `<username>@exemplo.test`. O próximo pedido é o **GB-0003**. Nenhum dos dois jogos está em promoção.
+- Contas do cadastro começam com a biblioteca vazia e sem pedidos: o primeiro pedido é o **GB-0001**.
+- Um pedido recusado também consome um número de pedido.
+- O reset volta a este estado e esvazia o carrinho.
+
+## Cartões mágicos
+
+No checkout, o número do cartão decide o resultado (todos passam na verificação de Luhn):
+
+| Número                       | Resultado                                    |
+| ---------------------------- | -------------------------------------------- |
+| `4111 1111 1111 1111`        | Aprovado                                     |
+| `4000 0000 0000 0002`        | Recusado: "Pagamento recusado pelo emissor." |
+| `4000 0000 0000 9995`        | Recusado: "Saldo insuficiente."              |
+| Qualquer outro número válido | Aprovado                                     |
+
+## Cupons de teste
+
+`BEMVINDO10` (10%), `MENOS20` (R$ 20,00 a partir de R$ 100,00), `VERAO2025` (expirado) e `UMAVEZ` (15%, um pedido pago por sessão). As regras completas estão em "Carrinho e compra".
+
 ## Relógio do produto (por sessão)
 
-Toda regra de data do produto (aluguel, assinatura, promoções) segue o relógio de teste da sessão.
+Toda regra de data do produto (aluguel, assinatura, promoções, validade do cartão e prazo do Pix) segue o relógio de teste da sessão.
 
 | Rota                           | O que faz                                                                              |
 | ------------------------------ | -------------------------------------------------------------------------------------- |
@@ -52,6 +74,7 @@ Toda regra de data do produto (aluguel, assinatura, promoções) segue o relógi
 | `POST /api/test/clock/reset`   | Volta o relógio do produto à hora real                                                 |
 
 - O relógio só anda para frente, até 3650 dias no total. Valores inválidos → **422**.
+- **Promoções e Pix:** avançar o relógio encerra promoções (o total do checkout pode mudar) e vence o Pix aguardando: 30 minutos depois de criado, o pedido vira `expirado`.
 - **Avançar o relógio do produto não desloga.** Você pode avançar 8 dias e continuar logado para conferir o resultado.
 
 ## Relógio do login (prazos da sessão)

@@ -3,6 +3,7 @@ import type { GameDetail, GamesPage, GamesQuery, GameSummary, Home } from "@game
 import type { Prisma, TestSession } from "@prisma/client";
 import { isActive } from "../bugs/active";
 import { now } from "../clock/clock";
+import { CommerceState } from "../commerce/initial-state";
 import { ProblemException } from "../common/problem-details.filter";
 import { SLEEP, type Sleep } from "../common/sleep";
 import { ENV } from "../config/env.module";
@@ -15,6 +16,16 @@ import { PLATFORMS } from "./data/platforms";
 export const JOGO_NAO_ENCONTRADO = "Jogo não encontrado.";
 export const LISTA_INDISPONIVEL = "Não foi possível carregar os jogos agora. Tente novamente.";
 const DIA_MS = 86400_000;
+
+/** Preço de um jogo no relógio da sessão, para o carrinho. Centavos. */
+export interface Vigente {
+  readonly slug: string;
+  readonly nome: string;
+  readonly precoCentavos: number;
+  readonly promoPrecoCentavos: number | null;
+  readonly vigenteCentavos: number;
+  readonly emPromocao: boolean;
+}
 
 type GameRow = Prisma.GameGetPayload<{ include: { genres: true; platforms: true; fixedReviews: true } }>;
 
@@ -42,6 +53,7 @@ export class CatalogService {
     private readonly prisma: PrismaService,
     @Inject(ENV) private readonly env: Env,
     @Inject(SLEEP) private readonly sleep: Sleep,
+    private readonly commerce: CommerceState,
   ) {}
 
   /** Os 40 jogos fixos, lidos do banco uma vez e mantidos em memória. */
@@ -88,6 +100,23 @@ export class CatalogService {
         totalAvaliacoes: total,
       };
     });
+  }
+
+  /** Preço vigente de cada jogo (por id) no relógio da sessão. */
+  async vigentes(session: TestSession): Promise<Map<number, Vigente>> {
+    return new Map(
+      (await this.ver(session)).map((v) => [
+        v.row.id,
+        {
+          slug: v.row.slug,
+          nome: v.row.nome,
+          precoCentavos: v.row.precoCentavos,
+          promoPrecoCentavos: v.row.promoPrecoCentavos,
+          vigenteCentavos: v.vigenteCentavos,
+          emPromocao: v.emPromocao,
+        },
+      ]),
+    );
   }
 
   async list(query: GamesQuery, session: TestSession | undefined): Promise<GamesPage> {
@@ -137,6 +166,16 @@ export class CatalogService {
     };
   }
 
+  /** Só o id do jogo (pelo id numérico ou slug), sem valores da sessão; 404 se não existe. */
+  async resolveId(idOrSlug: string): Promise<number> {
+    const games = await this.games();
+    const row = /^\d+$/.test(idOrSlug)
+      ? games.find((g) => g.id === Number(idOrSlug))
+      : games.find((g) => g.slug === idOrSlug);
+    if (!row) throw new ProblemException(HttpStatus.NOT_FOUND, JOGO_NAO_ENCONTRADO);
+    return row.id;
+  }
+
   async detail(idOrSlug: string, session: TestSession | undefined): Promise<GameDetail> {
     const vistos = await this.ver(session);
     const v = /^\d+$/.test(idOrSlug)
@@ -155,7 +194,20 @@ export class CatalogService {
       planos: v.row.planos as GameDetail["planos"],
       promocao_termina_em: v.terminaEm?.toISOString() ?? null,
       destaque: v.row.destaque,
+      na_biblioteca: await this.naBiblioteca(v.row.id, session),
     };
+  }
+
+  /** Com login, se o jogo está na biblioteca da sessão (cria o estado inicial da compra, se faltar). */
+  private async naBiblioteca(gameId: number, session: TestSession | undefined): Promise<boolean> {
+    if (!session) return false;
+    // ⚠️ Bug proposital (CHK_ACEITA_JOGO_COMPRADO): o detalhe nunca diz que o jogo já foi comprado.
+    if (isActive(session, "CHK_ACEITA_JOGO_COMPRADO", this.env)) return false;
+    await this.commerce.ensureInitialized(session);
+    const entry = await this.prisma.libraryEntry.findUnique({
+      where: { sessionId_gameId: { sessionId: session.id, gameId } },
+    });
+    return entry !== null;
   }
 
   /** Home: não passa pela listagem (não conta para a listagem intermitente nem sofre os bugs dela). */

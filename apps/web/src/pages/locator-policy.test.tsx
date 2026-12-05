@@ -52,6 +52,11 @@ describe("política de localizadores", () => {
       "/minha-sessao": "sem_nada",
       "/jogos": "com_testid",
       "/jogos/:slug": "sem_nada",
+      "/carrinho": "com_testid",
+      "/checkout": "sem_nada",
+      "/pedidos": "com_testid",
+      "/pedidos/:id": "com_testid",
+      "/biblioteca": "sem_nada",
       "/": "sem_nada",
     });
   });

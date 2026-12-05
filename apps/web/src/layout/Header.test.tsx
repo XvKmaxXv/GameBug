@@ -1,8 +1,10 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, describe, expect, test, vi } from "vitest";
 import { AuthContext, type AuthValue } from "@/auth/AuthProvider";
+import { mockApi } from "@/test/api";
 import { Header } from "./Header";
 
 function renderHeader(auth: Partial<AuthValue>) {
@@ -10,6 +12,7 @@ function renderHeader(auth: Partial<AuthValue>) {
     "matchMedia",
     vi.fn(() => ({ matches: false, addEventListener: vi.fn(), removeEventListener: vi.fn() })),
   );
+  mockApi({});
   const value: AuthValue = {
     status: "anonimo",
     me: null,
@@ -17,12 +20,15 @@ function renderHeader(auth: Partial<AuthValue>) {
     logout: vi.fn().mockResolvedValue(undefined),
     ...auth,
   };
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(
-    <AuthContext.Provider value={value}>
-      <MemoryRouter>
-        <Header />
-      </MemoryRouter>
-    </AuthContext.Provider>,
+    <QueryClientProvider client={client}>
+      <AuthContext.Provider value={value}>
+        <MemoryRouter>
+          <Header />
+        </MemoryRouter>
+      </AuthContext.Provider>
+    </QueryClientProvider>,
   );
   return value;
 }
@@ -45,6 +51,9 @@ describe("Header", () => {
     const auth = renderHeader({ status: "logado", me: ME });
     expect(screen.getByTestId("header-usuario")).toHaveTextContent("qa_user");
     expect(screen.getByRole("link", { name: "Minha sessão" })).toHaveAttribute("href", "/minha-sessao");
+    expect(screen.getByRole("link", { name: "Pedidos" })).toHaveAttribute("href", "/pedidos");
+    expect(screen.getByRole("link", { name: "Biblioteca" })).toHaveAttribute("href", "/biblioteca");
+    expect(screen.getByRole("link", { name: "Carrinho" })).toHaveAttribute("href", "/carrinho");
     expect(screen.queryByRole("link", { name: "Entrar" })).toBeNull();
     await userEvent.click(screen.getByRole("button", { name: "Sair" }));
     expect(auth.logout).toHaveBeenCalled();

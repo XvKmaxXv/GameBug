@@ -1,15 +1,17 @@
 import type { GameDetail, MeResponse, Review } from "@gamebug/shared";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { useForm } from "react-hook-form";
-import { Link, useParams } from "react-router-dom";
+import { Link, useNavigate, useParams } from "react-router-dom";
 import { z } from "zod";
 import { apiFetch, ApiError } from "@/api/client";
+import { errorMessage } from "@/api/errors";
 import { useAuth } from "@/auth/AuthProvider";
 import { fetchGame, fetchReviews, postReview } from "@/catalog/api";
 import { useCoverSlug } from "@/catalog/GameCard";
 import { formatBRL, Price } from "@/catalog/Price";
 import { Stars } from "@/catalog/Stars";
+import { useCart } from "@/commerce/useCart";
 import { Gallery } from "@/components/Gallery";
 import { inputClass } from "@/components/Field";
 import { Button } from "@/components/ui/button";
@@ -333,6 +335,82 @@ function SecaoAvaliacoes({
   );
 }
 
+/** "Comprar": adiciona ao carrinho e avisa; vira "No carrinho" ou "Na sua biblioteca" quando for o caso. */
+function BotaoComprar({ jogo, logado }: { jogo: GameDetail; logado: boolean }) {
+  const navigate = useNavigate();
+  const carrinho = useCart();
+  const [enviando, setEnviando] = useState(false);
+  const [aviso, setAviso] = useState<{ ok: boolean; texto: string } | null>(null);
+
+  useEffect(() => setAviso(null), [jogo.slug]);
+
+  if (!logado) {
+    return (
+      <Button
+        type="button"
+        onClick={() => navigate(`/login?volta=${encodeURIComponent(`/jogos/${jogo.slug}`)}`)}
+      >
+        {t.detalhe.comprar}
+      </Button>
+    );
+  }
+
+  const noCarrinho = carrinho.data?.itens.some((i) => i.jogo_id === jogo.id) ?? false;
+  const comprar = async () => {
+    setEnviando(true);
+    setAviso(null);
+    try {
+      await carrinho.adicionar(jogo.id);
+      setAviso({ ok: true, texto: t.detalhe.adicionado });
+    } catch (e) {
+      setAviso({ ok: false, texto: errorMessage(e) });
+    } finally {
+      setEnviando(false);
+    }
+  };
+
+  // aria-disabled (e não disabled) mantém o foco no botão quando ele muda de texto.
+  const rotulo = jogo.na_biblioteca
+    ? t.detalhe.naBiblioteca
+    : noCarrinho
+      ? t.detalhe.noCarrinho
+      : enviando
+        ? t.detalhe.adicionando
+        : t.detalhe.comprar;
+  const inativo = jogo.na_biblioteca || noCarrinho || enviando;
+  const botao: ReactNode = (
+    <Button
+      type="button"
+      aria-disabled={inativo || undefined}
+      className="aria-disabled:pointer-events-none aria-disabled:opacity-50"
+      onClick={() => {
+        if (!inativo) void comprar();
+      }}
+    >
+      {rotulo}
+    </Button>
+  );
+
+  return (
+    <>
+      {botao}
+      {aviso?.ok && (
+        <p role="status" className="flex items-center gap-2 text-sm text-emerald-300">
+          {aviso.texto}
+          <Link to="/carrinho" className="font-medium text-violet-300 underline hover:text-violet-200">
+            {t.detalhe.verCarrinho}
+          </Link>
+        </p>
+      )}
+      {aviso && !aviso.ok && (
+        <p role="alert" className="text-sm text-red-300">
+          {aviso.texto}
+        </p>
+      )}
+    </>
+  );
+}
+
 function Detalhe({
   jogo,
   agora,
@@ -426,12 +504,11 @@ function Detalhe({
             {planos.length > 0 && <p className="text-sm text-emerald-300">{t.detalhe.planos(planos)}</p>}
 
             <div className="mt-2 flex flex-wrap gap-3">
-              {[t.detalhe.comprar, t.detalhe.alugar].map((acao) => (
-                <Button key={acao} type="button" disabled title={t.detalhe.emBreve}>
-                  {acao}
-                  <span className="text-xs font-normal">({t.detalhe.emBreve})</span>
-                </Button>
-              ))}
+              <BotaoComprar jogo={jogo} logado={logado} />
+              <Button type="button" disabled title={t.detalhe.emBreve}>
+                {t.detalhe.alugar}
+                <span className="text-xs font-normal">({t.detalhe.emBreve})</span>
+              </Button>
             </div>
           </div>
         </div>
