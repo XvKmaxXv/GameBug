@@ -7,6 +7,7 @@ export const INICIO_NO_PASSADO = "A data de início não pode ser no passado.";
 export const INICIO_LONGE = "Escolha um início em até 30 dias.";
 export const LIMITE_RENOVACAO = "A renovação passaria do limite de 60 dias.";
 export const ALUGUEL_EXPIRADO = "Este aluguel expirou. Alugue de novo.";
+export const INICIO_JA_PASSOU = "A data de início de um aluguel já passou. Escolha outra.";
 export const ALUGUEL_NAO_ENCONTRADO = "Aluguel não encontrado.";
 
 /** Maior distância, em dias a partir de hoje, do início de um aluguel novo. */

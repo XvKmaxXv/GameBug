@@ -11,6 +11,7 @@ import { CUPOM_JA_USADO } from "./coupons";
 import { JA_NA_BIBLIOTECA } from "./cart.service";
 import { applyPaidEffects, CheckoutService, INCLUDE, toOrder } from "./checkout.service";
 import { CommerceState } from "./initial-state";
+import { RentalsService } from "./rentals.service";
 
 export const PEDIDO_NAO_ENCONTRADO = "Pedido não encontrado.";
 export const PIX_EXPIRADO = "Este Pix expirou.";
@@ -28,6 +29,7 @@ export class OrdersService {
     @Inject(ENV) private readonly env: Env,
     private readonly state: CommerceState,
     private readonly checkout: CheckoutService,
+    private readonly rentals: RentalsService,
   ) {}
 
   /** Do mais novo para o mais antigo (`createdAt`, depois `numero`). */
@@ -108,14 +110,18 @@ export class OrdersService {
         if (ja > 0) throw new ProblemException(HttpStatus.CONFLICT, JA_NA_BIBLIOTECA);
       }
 
+      // A renovação de um aluguel que expirou antes da confirmação não vale: 409, e o Pix segue aguardando.
+      await this.rentals.validarRenovacoes(tx, session, order.items, agora, false);
+
       await tx.order.update({ where: { id }, data: { status: "pago" } });
       await applyPaidEffects(tx, {
         sessionId: session.id,
         orderId: id,
-        jogoIds: order.items.map((i) => i.gameId),
+        jogoIds: order.items.filter((i) => i.tipo === "compra").map((i) => i.gameId),
         cupom: order.cupom,
         pagoEm: agora,
       });
+      await this.rentals.applyPaid(tx, session, order, order.items, agora);
       return { order: { ...order, status: "pago" as const }, confirmado: true, agora };
     });
 
