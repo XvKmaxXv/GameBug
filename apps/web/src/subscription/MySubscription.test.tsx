@@ -1,0 +1,183 @@
+import type { Subscription } from "@gamebug/shared";
+import { cleanup, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { afterEach, describe, expect, test, vi } from "vitest";
+import { logado, renderComAuth } from "@/catalog/test-utils";
+import { mockApi, problem, sentBody } from "@/test/api";
+import { MySubscription } from "./MySubscription";
+
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+  localStorage.clear();
+});
+
+const assinatura = (over: Partial<Subscription> = {}): Subscription => ({
+  id: "s1",
+  plano: "basico",
+  status: "ativa",
+  iniciada_em: "2026-01-01",
+  teste_ate: null,
+  periodo_inicio: "2026-12-01",
+  periodo_fim: "2026-12-30",
+  proxima_cobranca: { data: "2026-12-31", valor: 29.9, plano: "basico" },
+  dia_ancora: 31,
+  acesso_ate: null,
+  downgrade_para: null,
+  pendente_desde: null,
+  motivo_recusa: null,
+  encerrada_em: null,
+  cartao: { final: "1111", validade: "12/30" },
+  hoje: "2026-12-21",
+  ...over,
+});
+const texto = (id: string) => (screen.getByTestId(id).textContent ?? "").replace(/\s/g, " ");
+const abrir = (a: Subscription) => renderComAuth(<MySubscription assinatura={a} />, logado);
+const rotas = {
+  "GET /subscription": { status: 200, body: assinatura() },
+  "GET /subscription/charges": { status: 200, body: [] },
+  "GET /plans": { status: 200, body: [] },
+};
+const nomes = () => screen.getAllByRole("button").map((b) => b.textContent);
+
+describe("MySubscription", () => {
+  test("ativa: plano, status, próxima cobrança, cartão e ações", () => {
+    abrir(
+      assinatura({
+        plano: "premium",
+        proxima_cobranca: { data: "2026-12-12", valor: 49.9, plano: "premium" },
+      }),
+    );
+    expect(texto("assinatura-plano")).toBe("Premium");
+    expect(texto("assinatura-status")).toBe("Ativa");
+    expect(texto("assinatura-proxima")).toBe("Próxima cobrança: R$ 49,90 em 12/12/2026");
+    expect(texto("assinatura-cartao")).toBe("final 1111");
+    expect(nomes()).toEqual(["Mudar para Básico", "Trocar cartão", "Cancelar assinatura"]);
+  });
+
+  test("status em português", () => {
+    abrir(assinatura({ status: "teste" }));
+    expect(texto("assinatura-status")).toBe("Em teste grátis");
+  });
+
+  test("cancelada: acesso até e só Reativar e Trocar cartão", () => {
+    abrir(assinatura({ status: "cancelada", proxima_cobranca: null, acesso_ate: "2026-12-30" }));
+    expect(texto("assinatura-status")).toBe("Cancelada");
+    expect(texto("assinatura-proxima")).toBe("Acesso até 30/12/2026");
+    expect(nomes()).toEqual(["Reativar", "Trocar cartão"]);
+  });
+
+  test("downgrade agendado mostra o aviso e Manter Premium desfaz", async () => {
+    const fetchMock = mockApi({
+      ...rotas,
+      "PATCH /subscription": {
+        status: 200,
+        body: { assinatura: assinatura({ plano: "premium" }), cobranca: null },
+      },
+    });
+    abrir(
+      assinatura({
+        plano: "premium",
+        downgrade_para: "basico",
+        proxima_cobranca: { data: "2026-12-31", valor: 29.9, plano: "basico" },
+      }),
+    );
+    expect(texto("assinatura-downgrade")).toBe("Muda para Básico em 31/12/2026");
+    await userEvent.click(screen.getByRole("button", { name: "Manter Premium" }));
+    await waitFor(() => expect(fetchMock.mock.calls.some(([, i]) => i?.method === "PATCH")).toBe(true));
+    const n = fetchMock.mock.calls.findIndex(([, i]) => i?.method === "PATCH");
+    expect(sentBody(fetchMock, n)).toEqual({ plano: "premium" });
+  });
+
+  test("Mudar para Premium confirma com o valor proporcional do relógio do servidor", async () => {
+    const fetchMock = mockApi({
+      ...rotas,
+      "PATCH /subscription": {
+        status: 200,
+        body: { assinatura: assinatura({ plano: "premium" }), cobranca: null },
+      },
+    });
+    abrir(assinatura());
+    await userEvent.click(screen.getByRole("button", { name: "Mudar para Premium" }));
+    // 20,00 x 10 dias restantes (21 a 30/12) / 30 dias do período = 6,67
+    expect(texto("assinatura-upgrade-texto")).toContain("R$ 6,67");
+    expect(fetchMock.mock.calls.some(([, i]) => i?.method === "PATCH")).toBe(false);
+    await userEvent.click(screen.getByRole("button", { name: "Confirmar mudança" }));
+    await waitFor(() => expect(fetchMock.mock.calls.some(([, i]) => i?.method === "PATCH")).toBe(true));
+    const n = fetchMock.mock.calls.findIndex(([, i]) => i?.method === "PATCH");
+    expect(sentBody(fetchMock, n)).toEqual({ plano: "premium" });
+  });
+
+  test("erro da API aparece como alerta", async () => {
+    mockApi({
+      ...rotas,
+      "POST /subscription/reactivate": problem(409, "Só uma assinatura cancelada pode ser reativada."),
+    });
+    abrir(assinatura({ status: "cancelada", proxima_cobranca: null, acesso_ate: "2026-12-30" }));
+    await userEvent.click(screen.getByRole("button", { name: "Reativar" }));
+    expect((await screen.findByRole("alert")).textContent).toContain("Só uma assinatura cancelada");
+  });
+
+  test("pendente: aviso com data = pendente_desde + 6, Pagar agora e Trocar cartão", async () => {
+    const fetchMock = mockApi({
+      ...rotas,
+      "POST /subscription/retry": problem(402, "Pagamento recusado pelo emissor."),
+      "PUT /subscription/card": {
+        status: 200,
+        body: { assinatura: assinatura(), cobranca: null },
+      },
+    });
+    abrir(
+      assinatura({
+        status: "pendente",
+        proxima_cobranca: null,
+        pendente_desde: "2026-12-10",
+        motivo_recusa: "Saldo insuficiente.",
+      }),
+    );
+    expect(screen.getByTestId("assinatura-aviso-pendente").textContent).toBe(
+      "Não conseguimos cobrar a sua assinatura: Saldo insuficiente.. Atualize o cartão até 16/12/2026 para não perder o acesso.",
+    );
+    expect(texto("assinatura-status")).toBe("Pagamento pendente");
+    expect(nomes()).toEqual(["Pagar agora", "Trocar cartão"]);
+    await userEvent.click(screen.getByRole("button", { name: "Pagar agora" }));
+    expect(
+      (await screen.findAllByRole("alert")).some((a) => a.textContent?.includes("recusado pelo emissor")),
+    ).toBe(true);
+
+    await userEvent.click(screen.getByRole("button", { name: "Trocar cartão" }));
+    const form = screen.getByTestId("assinatura-form");
+    for (const [rotulo, valor] of [
+      ["Número do cartão", "4111111111111111"],
+      ["Nome impresso no cartão", "Ana Souza"],
+      ["Validade (MM/AA)", "1230"],
+      ["CVV", "123"],
+    ] as const) {
+      await userEvent.click(within(form).getByLabelText(rotulo));
+      await userEvent.paste(valor);
+    }
+    await userEvent.click(within(form).getByRole("button", { name: "Salvar cartão" }));
+    await waitFor(() => expect(screen.queryByTestId("assinatura-form")).toBeNull());
+    const n = fetchMock.mock.calls.findIndex(([, i]) => i?.method === "PUT");
+    expect(sentBody(fetchMock, n)).toEqual({
+      cartao: { numero: "4111 1111 1111 1111", nome: "Ana Souza", validade: "12/30", cvv: "123" },
+    });
+  });
+
+  test("Cancelar assinatura abre o diálogo com a data e envia DELETE ao confirmar", async () => {
+    const fetchMock = mockApi({
+      ...rotas,
+      "DELETE /subscription": {
+        status: 200,
+        body: assinatura({ status: "cancelada", proxima_cobranca: null, acesso_ate: "2026-12-30" }),
+      },
+    });
+    abrir(assinatura());
+    await userEvent.click(screen.getByRole("button", { name: "Cancelar assinatura" }));
+    const dialogo = screen.getByRole("dialog", { name: "Cancelar assinatura?" });
+    expect(within(dialogo).getByText("Você mantém o acesso até 30/12/2026.")).toBeTruthy();
+    await userEvent.click(within(dialogo).getByRole("button", { name: "Cancelar assinatura" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(fetchMock.mock.calls.some(([, i]) => i?.method === "DELETE")).toBe(true);
+  });
+});

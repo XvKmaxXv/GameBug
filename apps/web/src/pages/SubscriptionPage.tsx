@@ -9,6 +9,8 @@ import { t } from "@/i18n/pt-BR";
 import { BADGE_SWAP, TRIAL_OPEN } from "@/presentation/ids";
 import { useVariant } from "@/presentation/useVariant";
 import {
+  CHARGES_KEY,
+  fetchCharges,
   fetchPlans,
   fetchSubscription,
   invalidateSubscriptionData,
@@ -17,6 +19,7 @@ import {
   subscribe,
 } from "@/subscription/api";
 import { CardForm } from "@/subscription/CardForm";
+import { ChargesTable } from "@/subscription/ChargesTable";
 import { MySubscription } from "@/subscription/MySubscription";
 import { PlanCards } from "@/subscription/PlanCards";
 
@@ -42,6 +45,11 @@ export function SubscriptionPage() {
   const [escolha, setEscolha] = useState<Escolha | null>(null);
   const [erro, setErro] = useState<ProblemDetails | undefined>(undefined);
 
+  const cobrancas = useQuery({
+    queryKey: CHARGES_KEY,
+    queryFn: fetchCharges,
+    enabled: logado,
+  });
   const planos = useQuery({
     queryKey: [...PLANS_KEY, logado],
     queryFn: fetchPlans,
@@ -110,6 +118,7 @@ export function SubscriptionPage() {
       <h1 className="text-3xl font-bold text-white">{t.assinatura.titulo}</h1>
       <p className="text-slate-300">{t.assinatura.intro}</p>
       {atual && <MySubscription assinatura={atual} />}
+      {logado && assinatura.data && cobrancas.data && <ChargesTable cobrancas={cobrancas.data} />}
       <PlanCards
         planos={planos.data}
         logado={logado}
