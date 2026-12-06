@@ -4,11 +4,14 @@ import { t } from "@/i18n/pt-BR";
 import { MODAL_PLAIN } from "@/presentation/ids";
 import { useVariant } from "@/presentation/useVariant";
 
-const FOCAVEIS = "button, [href], input, select, textarea, [tabindex]:not([tabindex='-1'])";
+const FOCAVEIS =
+  "button:not(:disabled), [href], input:not(:disabled), select:not(:disabled), textarea:not(:disabled), [tabindex]:not([tabindex='-1'])";
 
 interface CancelDialogProps {
   /** Último dia com acesso (`AAAA-MM-DD` já formatado como DD/MM/AAAA). */
-  readonly dataAcesso: string;
+  readonly texto: string;
+  /** Erro da última tentativa (ex.: 409); mostrado dentro do diálogo, que continua aberto. */
+  readonly erro?: string | undefined;
   readonly onConfirmar: () => void;
   readonly onFechar: () => void;
   readonly ocupado?: boolean;
@@ -18,7 +21,7 @@ interface CancelDialogProps {
  * Confirmação do cancelamento. Modal acessível: `role="dialog"`, `aria-modal`, rotulado pelo título,
  * foco movido para dentro e preso, Esc fecha e o foco volta ao elemento que abriu.
  */
-export function CancelDialog({ dataAcesso, onConfirmar, onFechar, ocupado = false }: CancelDialogProps) {
+export function CancelDialog({ texto, erro, onConfirmar, onFechar, ocupado = false }: CancelDialogProps) {
   const simples = useVariant(MODAL_PLAIN);
   const caixa = useRef<HTMLDivElement>(null);
   const fechar = useRef(onFechar);
@@ -63,7 +66,12 @@ export function CancelDialog({ dataAcesso, onConfirmar, onFechar, ocupado = fals
       <h2 id="cancelar-titulo" className="text-lg font-semibold text-white">
         {t.assinatura.dialogoTitulo}
       </h2>
-      <p className="text-slate-300">{t.assinatura.dialogoTexto(dataAcesso)}</p>
+      <p className="text-slate-300">{texto}</p>
+      {erro && (
+        <p role="alert" className="text-sm text-red-300">
+          {erro}
+        </p>
+      )}
       <div className="flex gap-2">
         <Button type="button" onClick={onConfirmar} disabled={ocupado}>
           {t.assinatura.cancelar}

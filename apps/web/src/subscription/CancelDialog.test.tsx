@@ -1,4 +1,4 @@
-import { cleanup, screen } from "@testing-library/react";
+import { cleanup, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useState } from "react";
 import { afterEach, describe, expect, test, vi } from "vitest";
@@ -11,7 +11,15 @@ afterEach(() => {
   localStorage.clear();
 });
 
-function Host({ onConfirmar = vi.fn() }: { onConfirmar?: () => void }) {
+function Host({
+  onConfirmar = vi.fn(),
+  onFechado = vi.fn(),
+  erro,
+}: {
+  onConfirmar?: () => void;
+  onFechado?: () => void;
+  erro?: string;
+}) {
   const [aberto, setAberto] = useState(false);
   return (
     <>
@@ -19,7 +27,15 @@ function Host({ onConfirmar = vi.fn() }: { onConfirmar?: () => void }) {
         Cancelar assinatura
       </button>
       {aberto && (
-        <CancelDialog dataAcesso="16/01/2026" onConfirmar={onConfirmar} onFechar={() => setAberto(false)} />
+        <CancelDialog
+          texto="Você mantém o acesso até 16/01/2026."
+          erro={erro}
+          onConfirmar={onConfirmar}
+          onFechar={() => {
+            onFechado();
+            setAberto(false);
+          }}
+        />
       )}
     </>
   );
@@ -66,9 +82,36 @@ describe("CancelDialog", () => {
     await userEvent.click(gatilho);
     expect(screen.getByText("Cancelar assinatura?")).toBeTruthy();
     expect(screen.queryByRole("dialog")).toBeNull();
-    expect(document.activeElement).not.toBe(gatilho.ownerDocument.querySelector("[role=dialog] button"));
     expect(document.activeElement).toBe(gatilho);
     await userEvent.keyboard("{Escape}");
     expect(screen.getByText("Cancelar assinatura?")).toBeTruthy();
+  });
+
+  test("depois de fechar, o listener de teclado sai: Esc não faz mais nada", async () => {
+    const onFechado = vi.fn();
+    const remover = vi.spyOn(document, "removeEventListener");
+    renderComAuth(<Host onFechado={onFechado} />, logado);
+    await userEvent.click(screen.getByRole("button", { name: "Cancelar assinatura" }));
+    await userEvent.keyboard("{Escape}");
+    expect(onFechado).toHaveBeenCalledTimes(1);
+    expect(remover.mock.calls.some(([tipo]) => tipo === "keydown")).toBe(true);
+    await userEvent.keyboard("{Escape}");
+    expect(onFechado).toHaveBeenCalledTimes(1);
+    remover.mockRestore();
+  });
+
+  test("mostra o erro dentro do diálogo como alerta", async () => {
+    renderComAuth(<Host erro="Esta assinatura já foi cancelada." />, logado);
+    await userEvent.click(screen.getByRole("button", { name: "Cancelar assinatura" }));
+    const dialogo = screen.getByRole("dialog");
+    expect(within(dialogo).getByRole("alert").textContent).toBe("Esta assinatura já foi cancelada.");
+  });
+
+  test("o Tab pula botões desativados", async () => {
+    renderComAuth(<CancelDialog texto="x" onConfirmar={vi.fn()} onFechar={vi.fn()} ocupado />, logado);
+    const voltar = screen.getByRole("button", { name: "Voltar" });
+    expect(document.activeElement).toBe(voltar);
+    await userEvent.tab();
+    expect(document.activeElement).toBe(voltar);
   });
 });

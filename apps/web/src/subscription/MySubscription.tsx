@@ -156,7 +156,7 @@ export function MySubscription({ assinatura }: { assinatura: Subscription }) {
         )}
       </dl>
 
-      {erro && !trocandoCartao && (
+      {erro && !trocandoCartao && !cancelando && (
         <p role="alert" data-testid="assinatura-erro" className="text-sm text-red-300">
           {erro.detail || erro.title}
         </p>
@@ -230,13 +230,16 @@ export function MySubscription({ assinatura }: { assinatura: Subscription }) {
             {t.assinatura.trocarCartao}
           </Button>
         )}
-        {podeMudar && (
+        {(podeMudar || status === "pendente") && (
           <Button
             type="button"
             data-testid="assinatura-cancelar"
             variant="ghost"
             disabled={ocupado}
-            onClick={() => setCancelando(true)}
+            onClick={() => {
+              setErro(undefined);
+              setCancelando(true);
+            }}
           >
             {t.assinatura.cancelar}
           </Button>
@@ -287,7 +290,12 @@ export function MySubscription({ assinatura }: { assinatura: Subscription }) {
 
       {cancelando && (
         <CancelDialog
-          dataAcesso={formatDayBr(assinatura.periodo_fim)}
+          texto={
+            status === "pendente"
+              ? t.assinatura.dialogoTextoPendente
+              : t.assinatura.dialogoTexto(formatDayBr(assinatura.periodo_fim))
+          }
+          erro={erro ? erro.detail || erro.title : undefined}
           ocupado={ocupado}
           onConfirmar={() => void cancelar()}
           onFechar={() => setCancelando(false)}
