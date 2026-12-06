@@ -57,6 +57,89 @@ describe("MySubscription", () => {
     expect(nomes()).toEqual(["Mudar para Básico", "Trocar cartão", "Cancelar assinatura"]);
   });
 
+  test("próxima cobrança vem do preço do plano, mesmo com a API em centavos", () => {
+    abrir(
+      assinatura({
+        plano: "premium",
+        proxima_cobranca: { data: "2026-12-12", valor: 4990, plano: "premium" },
+      }),
+    );
+    expect(texto("assinatura-proxima")).toBe("Próxima cobrança: R$ 49,90 em 12/12/2026");
+  });
+
+  test("Voltar no formulário do cartão limpa o erro antigo", async () => {
+    mockApi({
+      ...rotas,
+      "PUT /subscription/card": problem(409, "Esta assinatura terminou. Assine de novo."),
+    });
+    abrir(assinatura());
+    await userEvent.click(screen.getByRole("button", { name: "Trocar cartão" }));
+    const form = screen.getByTestId("assinatura-form");
+    for (const [rotulo, valor] of [
+      ["Número do cartão", "4111111111111111"],
+      ["Nome impresso no cartão", "Ana Souza"],
+      ["Validade (MM/AA)", "1230"],
+      ["CVV", "123"],
+    ] as const) {
+      await userEvent.click(within(form).getByLabelText(rotulo));
+      await userEvent.paste(valor);
+    }
+    await userEvent.click(within(form).getByRole("button", { name: "Salvar cartão" }));
+    await within(form).findByText(/Assine de novo/);
+    await userEvent.click(screen.getByRole("button", { name: "Voltar" }));
+    expect(screen.queryByText(/Assine de novo/)).toBeNull();
+    expect(screen.queryByTestId("assinatura-erro")).toBeNull();
+  });
+
+  test("fechar o diálogo de cancelamento limpa o erro antigo", async () => {
+    mockApi({
+      ...rotas,
+      "DELETE /subscription": problem(409, "Esta assinatura já foi cancelada."),
+    });
+    abrir(assinatura());
+    await userEvent.click(screen.getByRole("button", { name: "Cancelar assinatura" }));
+    const dialogo = await screen.findByRole("dialog");
+    await userEvent.click(within(dialogo).getByRole("button", { name: "Cancelar assinatura" }));
+    await within(await screen.findByRole("dialog")).findByText(/já foi cancelada/);
+    await userEvent.keyboard("{Escape}");
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(screen.queryByTestId("assinatura-erro")).toBeNull();
+  });
+
+  test("Pagar agora recusado recarrega as cobranças", async () => {
+    let leituras = 0;
+    mockApi({
+      ...rotas,
+      "GET /subscription/charges": () => {
+        leituras++;
+        return { status: 200, body: [] };
+      },
+      "POST /subscription/retry": problem(402, "Pagamento recusado pelo emissor."),
+    });
+    const Leitor = () => {
+      useQuery({ queryKey: CHARGES_KEY, queryFn: fetchCharges });
+      return null;
+    };
+    renderComAuth(
+      <>
+        <Leitor />
+        <MySubscription
+          assinatura={assinatura({
+            status: "pendente",
+            proxima_cobranca: null,
+            pendente_desde: "2026-12-10",
+            motivo_recusa: "x",
+          })}
+        />
+      </>,
+      logado,
+    );
+    await waitFor(() => expect(leituras).toBe(1));
+    await userEvent.click(screen.getByRole("button", { name: "Pagar agora" }));
+    await screen.findByTestId("assinatura-erro");
+    await waitFor(() => expect(leituras).toBe(2));
+  });
+
   test("status em português", () => {
     abrir(assinatura({ status: "teste" }));
     expect(texto("assinatura-status")).toBe("Em teste grátis");

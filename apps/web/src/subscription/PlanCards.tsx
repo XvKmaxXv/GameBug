@@ -58,25 +58,24 @@ function PlanCard({
       </Link>
     </Button>
   );
-  const botaoTeste =
-    id === "premium" && mostrarTeste ? (
-      logado ? (
-        <Button
-          type="button"
-          variant="outline"
-          data-testid={`plano-${id}-teste`}
-          onClick={() => onEscolher(id, true)}
-        >
+  const botaoTeste = mostrarTeste ? (
+    logado ? (
+      <Button
+        type="button"
+        variant="outline"
+        data-testid={`plano-${id}-teste`}
+        onClick={() => onEscolher(id, true)}
+      >
+        {t.assinatura.teste(plano.teste_gratis_dias)}
+      </Button>
+    ) : (
+      <Button asChild variant="outline">
+        <Link to={login} data-testid={`plano-${id}-teste`}>
           {t.assinatura.teste(plano.teste_gratis_dias)}
-        </Button>
-      ) : (
-        <Button asChild variant="outline">
-          <Link to={login} data-testid={`plano-${id}-teste`}>
-            {t.assinatura.teste(plano.teste_gratis_dias)}
-          </Link>
-        </Button>
-      )
-    ) : null;
+        </Link>
+      </Button>
+    )
+  ) : null;
 
   return (
     <section

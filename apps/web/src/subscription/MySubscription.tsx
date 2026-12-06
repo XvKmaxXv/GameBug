@@ -61,6 +61,8 @@ export function MySubscription({ assinatura }: { assinatura: Subscription }) {
       return true;
     } catch (e) {
       setErro(e instanceof ApiError ? e.problem : erroGenerico());
+      // Recusa (402): a cobrança recusada fica no histórico, então os dados são lidos de novo.
+      if (e instanceof ApiError && e.status === 402) void invalidateSubscriptionData(client);
       return false;
     } finally {
       setOcupado(false);
@@ -127,7 +129,7 @@ export function MySubscription({ assinatura }: { assinatura: Subscription }) {
         {proxima && (
           <div>
             <p data-testid="assinatura-proxima" className="text-slate-100">
-              {t.assinatura.proxima(formatBRL(proxima.valor), formatDayBr(proxima.data))}
+              {t.assinatura.proxima(formatBRL(PLAN_PRICE[proxima.plano] / 100), formatDayBr(proxima.data))}
             </p>
           </div>
         )}
@@ -262,7 +264,14 @@ export function MySubscription({ assinatura }: { assinatura: Subscription }) {
             >
               {t.assinatura.confirmarMudanca}
             </Button>
-            <Button type="button" variant="ghost" onClick={() => setConfirmandoUpgrade(false)}>
+            <Button
+              type="button"
+              variant="ghost"
+              onClick={() => {
+                setErro(undefined);
+                setConfirmandoUpgrade(false);
+              }}
+            >
               {t.assinatura.voltar}
             </Button>
           </div>
@@ -281,7 +290,10 @@ export function MySubscription({ assinatura }: { assinatura: Subscription }) {
             type="button"
             variant="ghost"
             className="self-start"
-            onClick={() => setTrocandoCartao(false)}
+            onClick={() => {
+              setErro(undefined);
+              setTrocandoCartao(false);
+            }}
           >
             {t.assinatura.voltar}
           </Button>
@@ -298,7 +310,10 @@ export function MySubscription({ assinatura }: { assinatura: Subscription }) {
           erro={erro ? erro.detail || erro.title : undefined}
           ocupado={ocupado}
           onConfirmar={() => void cancelar()}
-          onFechar={() => setCancelando(false)}
+          onFechar={() => {
+            setErro(undefined);
+            setCancelando(false);
+          }}
         />
       )}
     </section>

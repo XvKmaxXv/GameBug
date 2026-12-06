@@ -154,6 +154,29 @@ describe("SubscriptionPage", () => {
     expect((sentBody(fetchMock, post) as { teste_gratis: boolean }).teste_gratis).toBe(false);
   });
 
+  test("teste grátis disponível: o botão aparece nos dois planos", async () => {
+    mockApi({
+      "GET /plans": { status: 200, body: planos(comLogin) },
+      "GET /subscription": semAssinatura,
+      ...capas,
+    });
+    abrir();
+    expect(await screen.findByTestId("plano-basico-teste")).toBeTruthy();
+    expect(screen.getByTestId("plano-premium-teste")).toBeTruthy();
+  });
+
+  test("teste grátis já usado: com TRIAL_OPEN o botão continua nos dois planos", async () => {
+    mockApi({
+      "GET /plans": { status: 200, body: planos({ ...comLogin, teste_gratis_disponivel: false }) },
+      "GET /subscription": semAssinatura,
+      ...capas,
+    });
+    ligarVariacoes(TRIAL_OPEN);
+    abrir();
+    expect(await screen.findByTestId("plano-basico-teste")).toBeTruthy();
+    expect(screen.getByTestId("plano-premium-teste")).toBeTruthy();
+  });
+
   test("teste grátis já usado: o botão some; com TRIAL_OPEN continua", async () => {
     mockApi({
       "GET /plans": { status: 200, body: planos({ ...comLogin, teste_gratis_disponivel: false }) },
