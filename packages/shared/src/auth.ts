@@ -30,6 +30,10 @@ export const meResponseSchema = z.object({
     login: z.string(),
     nome: z.string(),
     tipo: z.enum(["pre_cadastrado", "conta"]),
+    /** Nome de exibição do perfil (começa igual ao nome de usuário ou ao nome do cadastro). */
+    nome_exibicao: z.string(),
+    /** Se a sessão tem foto de perfil. */
+    tem_avatar: z.boolean(),
   }),
   sessao: z.object({
     id: z.string().uuid(),

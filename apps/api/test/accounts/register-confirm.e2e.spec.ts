@@ -182,7 +182,13 @@ describe("cadastro e confirmação", () => {
     expect(s1.activeBugs).toEqual([]);
     expect(s2.activeBugs).toEqual(PACOTE_AUTH);
     const me = await request(server).get("/api/auth/me").set("Authorization", `Bearer ${comum.accessToken}`);
-    expect(me.body.usuario).toEqual({ login: "comum@exemplo.test", nome: "Ana Teste", tipo: "conta" });
+    expect(me.body.usuario).toEqual({
+      login: "comum@exemplo.test",
+      nome: "Ana Teste",
+      tipo: "conta",
+      nome_exibicao: "Ana Teste",
+      tem_avatar: false,
+    });
   });
 
   it("nenhuma resposta do cadastro traz o gabarito da conta", async () => {

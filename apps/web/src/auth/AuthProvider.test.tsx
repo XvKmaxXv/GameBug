@@ -9,7 +9,13 @@ import { AuthProvider, useAuth } from "./AuthProvider";
 import { RequireAuth } from "./RequireAuth";
 
 const ME = {
-  usuario: { login: "qa_user", nome: "qa_user", tipo: "pre_cadastrado" },
+  usuario: {
+    login: "qa_user",
+    nome: "qa_user",
+    tipo: "pre_cadastrado",
+    nome_exibicao: "qa_user",
+    tem_avatar: false,
+  },
   sessao: {
     id: "6f1f8c55-6a0e-4f5e-9d6b-1c2d3e4f5a6b",
     inicio: "2026-01-10T12:00:00.000Z",

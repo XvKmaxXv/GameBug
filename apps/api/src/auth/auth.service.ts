@@ -9,6 +9,7 @@ import { ProblemException } from "../common/problem-details.filter";
 import { ENV } from "../config/env.module";
 import type { Env } from "../config/env";
 import { PrismaService } from "../prisma/prisma.service";
+import { ProfileState } from "../profile/profile-state";
 import { SESSAO_INVALIDA, SessionsService } from "../sessions/sessions.service";
 import { PROFILES } from "../users/profiles";
 import { AccessTokenService } from "./access-tokens";
@@ -40,6 +41,7 @@ export class AuthService {
     private readonly accessTokens: AccessTokenService,
     private readonly refreshTokens: RefreshTokenService,
     private readonly accounts: AccountsService,
+    private readonly profile: ProfileState,
   ) {}
 
   async login(usuario: string, senha: string, seed?: string): Promise<IssuedTokens> {
@@ -101,11 +103,15 @@ export class AuthService {
     const account = session.accountId
       ? await this.prisma.account.findUnique({ where: { id: session.accountId } })
       : null;
+    const extras = {
+      nome_exibicao: (await this.profile.values(session)).nomeExibicao,
+      tem_avatar: await this.profile.hasAvatar(session),
+    };
     const fim = new Date(session.startedAt.getTime() + this.env.SESSION_MAX_HOURS * 3600_000);
     return {
       usuario: account
-        ? { login: account.email, nome: account.name, tipo: "conta" }
-        : { login: session.username, nome: session.username, tipo: "pre_cadastrado" },
+        ? { login: account.email, nome: account.name, tipo: "conta", ...extras }
+        : { login: session.username, nome: session.username, tipo: "pre_cadastrado", ...extras },
       sessao: {
         id: session.id,
         inicio: session.startedAt.toISOString(),

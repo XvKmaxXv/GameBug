@@ -2,6 +2,7 @@ export * from "./auth";
 export * from "./catalog";
 export * from "./commerce";
 export * from "./inbox";
+export * from "./profile";
 export * from "./rental-dates";
 export * from "./seed";
 export * from "./subscription";

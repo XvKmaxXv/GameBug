@@ -58,6 +58,10 @@ model TestSession {
   subscriptionCharges    SubscriptionCharge[]
   events                 SessionEvent[]
   refreshTokens          RefreshToken[]
+  profile                SessionProfile?
+  avatar                 SessionAvatar?
+  wishlistItems          WishlistItem[]
+  wishlistAdditions      WishlistAddition[]
 
   @@index([username, startedAt])
   @@index([accountId])
@@ -180,23 +184,23 @@ model Platform {
 
 /// Jogo fictício do catálogo (dados fixos). Preços em centavos.
 model Game {
-  id                 Int             @id
-  slug               String          @unique
+  id                 Int                @id
+  slug               String             @unique
   nome               String
   classificacao      String
-  precoCentavos      Int             @map("preco_centavos")
-  aluguel3Centavos   Int             @map("aluguel_3_centavos")
-  aluguel7Centavos   Int             @map("aluguel_7_centavos")
-  aluguel14Centavos  Int             @map("aluguel_14_centavos")
+  precoCentavos      Int                @map("preco_centavos")
+  aluguel3Centavos   Int                @map("aluguel_3_centavos")
+  aluguel7Centavos   Int                @map("aluguel_7_centavos")
+  aluguel14Centavos  Int                @map("aluguel_14_centavos")
   planos             String[]
-  lancamento         DateTime        @db.Timestamptz(3)
+  lancamento         DateTime           @db.Timestamptz(3)
   descricao          String
   /// Preço promocional e duração em dias a partir do início da sessão (null = sem promoção).
-  promoPrecoCentavos Int?            @map("promo_preco_centavos")
-  promoDias          Int?            @map("promo_dias")
+  promoPrecoCentavos Int?               @map("promo_preco_centavos")
+  promoDias          Int?               @map("promo_dias")
   destaque           Boolean
   /// Nome e descrição em minúsculas e sem acentos, para a busca.
-  searchText         String          @map("search_text")
+  searchText         String             @map("search_text")
   genres             GameGenre[]
   platforms          GamePlatform[]
   fixedReviews       FixedReview[]
@@ -205,6 +209,8 @@ model Game {
   orderItems         OrderItem[]
   libraryEntries     LibraryEntry[]
   rentals            Rental[]
+  wishlistItems      WishlistItem[]
+  wishlistAdditions  WishlistAddition[]
 
   @@map("games")
 }
@@ -489,4 +495,60 @@ model SubscriptionCharge {
   @@unique([sessionId, numero])
   @@index([subscriptionId])
   @@map("subscription_charges")
+}
+
+/// Perfil da sessão (área do usuário). Sem linha = os padrões; o reset apaga.
+model SessionProfile {
+  sessionId     String      @id @map("session_id") @db.Uuid
+  session       TestSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  nomeExibicao  String      @map("nome_exibicao")
+  bio           String      @default("")
+  ofertasEmail  Boolean     @default(false) @map("ofertas_email")
+  avisos        Boolean     @default(true)
+  esconder18    Boolean     @default(false) @map("esconder_18")
+  perfilPublico Boolean     @default(false) @map("perfil_publico")
+  updatedAt     DateTime    @map("updated_at") @db.Timestamptz(3)
+
+  @@map("session_profiles")
+}
+
+/// Foto do perfil da sessão (PNG, JPEG ou WebP).
+model SessionAvatar {
+  sessionId String      @id @map("session_id") @db.Uuid
+  session   TestSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  mime      String
+  bytes     Bytes
+  updatedAt DateTime    @map("updated_at") @db.Timestamptz(3)
+
+  @@map("session_avatars")
+}
+
+/// Item da lista de desejos da sessão.
+/// Sem índice único por (sessão, jogo): o bug de desejo duplicado precisa gravar dois.
+model WishlistItem {
+  id           String      @id @default(uuid()) @db.Uuid
+  sessionId    String      @map("session_id") @db.Uuid
+  session      TestSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  gameId       Int         @map("game_id")
+  game         Game        @relation(fields: [gameId], references: [id], onDelete: Cascade)
+  posicao      Int
+  /// Hora do relógio do produto da sessão.
+  adicionadoEm DateTime    @map("adicionado_em") @db.Timestamptz(3)
+
+  @@index([sessionId, posicao])
+  @@map("wishlist_items")
+}
+
+/// Registro de cada adição à lista de desejos (base do histórico): sobrevive à remoção e à compra.
+model WishlistAddition {
+  id        Int         @id @default(autoincrement())
+  sessionId String      @map("session_id") @db.Uuid
+  session   TestSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  gameId    Int         @map("game_id")
+  game      Game        @relation(fields: [gameId], references: [id], onDelete: Cascade)
+  /// Hora do relógio do produto da sessão.
+  at        DateTime    @db.Timestamptz(3)
+
+  @@index([sessionId, at])
+  @@map("wishlist_additions")
 }

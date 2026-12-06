@@ -672,6 +672,9 @@
           "na_biblioteca": {
             "type": "boolean"
           },
+          "na_lista_desejos": {
+            "type": "boolean"
+          },
           "nome": {
             "type": "string"
           },
@@ -745,6 +748,7 @@
           "promocao_termina_em",
           "destaque",
           "na_biblioteca",
+          "na_lista_desejos",
           "incluso_na_assinatura",
           "aluguel_atual"
         ],
@@ -1557,6 +1561,12 @@
               "nome": {
                 "type": "string"
               },
+              "nome_exibicao": {
+                "type": "string"
+              },
+              "tem_avatar": {
+                "type": "boolean"
+              },
               "tipo": {
                 "enum": [
                   "pre_cadastrado",
@@ -1568,7 +1578,9 @@
             "required": [
               "login",
               "nome",
-              "tipo"
+              "tipo",
+              "nome_exibicao",
+              "tem_avatar"
             ],
             "type": "object"
           }
@@ -1901,6 +1913,84 @@
           "title",
           "status",
           "detail"
+        ],
+        "type": "object"
+      },
+      "ProfileDto": {
+        "properties": {
+          "bio": {
+            "type": "string"
+          },
+          "contagem": {
+            "properties": {
+              "biblioteca": {
+                "type": "integer"
+              },
+              "lista_desejos": {
+                "type": "integer"
+              },
+              "pedidos": {
+                "type": "integer"
+              }
+            },
+            "required": [
+              "biblioteca",
+              "lista_desejos",
+              "pedidos"
+            ],
+            "type": "object"
+          },
+          "email": {
+            "nullable": true,
+            "type": "string"
+          },
+          "membro_desde": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "nome_exibicao": {
+            "type": "string"
+          },
+          "preferencias": {
+            "properties": {
+              "avisos": {
+                "type": "boolean"
+              },
+              "esconder_18": {
+                "type": "boolean"
+              },
+              "ofertas_email": {
+                "type": "boolean"
+              },
+              "perfil_publico": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "ofertas_email",
+              "avisos",
+              "esconder_18",
+              "perfil_publico"
+            ],
+            "type": "object"
+          },
+          "tem_avatar": {
+            "type": "boolean"
+          },
+          "usuario": {
+            "nullable": true,
+            "type": "string"
+          }
+        },
+        "required": [
+          "usuario",
+          "email",
+          "nome_exibicao",
+          "bio",
+          "tem_avatar",
+          "membro_desde",
+          "preferencias",
+          "contagem"
         ],
         "type": "object"
       },
@@ -2530,6 +2620,34 @@
           "cartao"
         ],
         "type": "object"
+      },
+      "UpdateProfileDto": {
+        "properties": {
+          "bio": {
+            "type": "string"
+          },
+          "nome_exibicao": {
+            "type": "string"
+          },
+          "preferencias": {
+            "properties": {
+              "avisos": {
+                "type": "boolean"
+              },
+              "esconder_18": {
+                "type": "boolean"
+              },
+              "ofertas_email": {
+                "type": "boolean"
+              },
+              "perfil_publico": {
+                "type": "boolean"
+              }
+            },
+            "type": "object"
+          }
+        },
+        "type": "object"
       }
     },
     "securitySchemes": {
@@ -2811,6 +2929,8 @@
                   "usuario": {
                     "login": "qa_user",
                     "nome": "qa_user",
+                    "nome_exibicao": "qa_user",
+                    "tem_avatar": false,
                     "tipo": "pre_cadastrado"
                   }
                 },
@@ -6156,6 +6276,214 @@
         "summary": "Plataformas",
         "tags": [
           "Catálogo"
+        ]
+      }
+    },
+    "/api/profile": {
+      "get": {
+        "description": "Exige login. `usuario` é o nome de usuário (usuários de teste) ou null; `email` é o e-mail da conta do cadastro ou null. `nome_exibicao` começa igual ao nome de usuário (ou aos 40 primeiros caracteres do nome do cadastro); `bio` começa vazia. Preferências padrão: `ofertas_email` false, `avisos` true, `esconder_18` false, `perfil_publico` false. `contagem.biblioteca` conta os jogos distintos da biblioteca (comprados, aluguéis ativos e jogos do plano com acesso). O reset dos dados de teste volta tudo ao padrão.",
+        "operationId": "ProfileController_get",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "bio": "Testo tudo.",
+                  "contagem": {
+                    "biblioteca": 3,
+                    "lista_desejos": 0,
+                    "pedidos": 3
+                  },
+                  "email": null,
+                  "membro_desde": "2026-12-07T12:00:00.000Z",
+                  "nome_exibicao": "Ana QA",
+                  "preferencias": {
+                    "avisos": true,
+                    "esconder_18": false,
+                    "ofertas_email": false,
+                    "perfil_publico": false
+                  },
+                  "tem_avatar": false,
+                  "usuario": "qa_user"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ProfileDto"
+                }
+              }
+            },
+            "description": "O perfil da sessão."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "Sessão expirada ou inválida.",
+                  "status": 401,
+                  "title": "Não autenticado",
+                  "type": "about:blank"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "Sem sessão válida."
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Ver o perfil",
+        "tags": [
+          "Perfil"
+        ]
+      },
+      "patch": {
+        "description": "Exige login. Todos os campos são opcionais; `preferencias` aceita só as chaves que mudam. `nome_exibicao`: de 2 a 40 caracteres depois de tirar os espaços das pontas. `bio`: até 160 caracteres. Com `esconder_18` ligado, `GET /api/games` e `GET /api/home` não trazem jogos com classificação 18 para esta sessão (o detalhe do jogo continua abrindo).",
+        "operationId": "ProfileController_update",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "examples": {
+                "dados": {
+                  "summary": "Nome e bio",
+                  "value": {
+                    "bio": "Testo tudo.",
+                    "nome_exibicao": "Ana QA"
+                  }
+                },
+                "preferencia": {
+                  "summary": "Uma preferência",
+                  "value": {
+                    "preferencias": {
+                      "esconder_18": true
+                    }
+                  }
+                }
+              },
+              "schema": {
+                "$ref": "#/components/schemas/UpdateProfileDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "bio": "Testo tudo.",
+                  "contagem": {
+                    "biblioteca": 3,
+                    "lista_desejos": 0,
+                    "pedidos": 3
+                  },
+                  "email": null,
+                  "membro_desde": "2026-12-07T12:00:00.000Z",
+                  "nome_exibicao": "Ana QA",
+                  "preferencias": {
+                    "avisos": true,
+                    "esconder_18": false,
+                    "ofertas_email": false,
+                    "perfil_publico": false
+                  },
+                  "tem_avatar": false,
+                  "usuario": "qa_user"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ProfileDto"
+                }
+              }
+            },
+            "description": "O perfil atualizado."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "Sessão expirada ou inválida.",
+                  "status": 401,
+                  "title": "Não autenticado",
+                  "type": "about:blank"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "Sem sessão válida."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "examples": {
+                  "bio": {
+                    "summary": "A bio pode ter no máximo 160 caracteres.",
+                    "value": {
+                      "detail": "Os dados enviados são inválidos.",
+                      "errors": [
+                        {
+                          "campo": "bio",
+                          "mensagem": "A bio pode ter no máximo 160 caracteres."
+                        }
+                      ],
+                      "status": 422,
+                      "title": "Dados inválidos",
+                      "type": "about:blank"
+                    }
+                  },
+                  "nome": {
+                    "summary": "O nome de exibição precisa ter de 2 a 40 caracteres.",
+                    "value": {
+                      "detail": "Os dados enviados são inválidos.",
+                      "errors": [
+                        {
+                          "campo": "nome_exibicao",
+                          "mensagem": "O nome de exibição precisa ter de 2 a 40 caracteres."
+                        }
+                      ],
+                      "status": 422,
+                      "title": "Dados inválidos",
+                      "type": "about:blank"
+                    }
+                  },
+                  "preferencia": {
+                    "summary": "A preferência precisa ser true ou false.",
+                    "value": {
+                      "detail": "Os dados enviados são inválidos.",
+                      "errors": [
+                        {
+                          "campo": "preferencias.avisos",
+                          "mensagem": "A preferência precisa ser true ou false."
+                        }
+                      ],
+                      "status": 422,
+                      "title": "Dados inválidos",
+                      "type": "about:blank"
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "Nome fora de 2 a 40 caracteres, bio acima de 160 ou preferência que não é true/false."
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Atualizar o perfil",
+        "tags": [
+          "Perfil"
         ]
       }
     },

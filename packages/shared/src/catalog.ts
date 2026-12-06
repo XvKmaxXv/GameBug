@@ -21,7 +21,7 @@ export const GAME_ORDERS = [
   "nome",
 ] as const;
 
-const inteiro = (campo: string, min: number, max: number | null, padrao: number) =>
+export const inteiro = (campo: string, min: number, max: number | null, padrao: number) =>
   z.coerce
     .number({ invalid_type_error: `${campo} precisa ser um número inteiro` })
     .int(`${campo} precisa ser um número inteiro`)
@@ -88,6 +88,8 @@ export const gameDetailSchema = gameSummarySchema.extend({
   destaque: z.boolean(),
   /** Sempre false sem login. */
   na_biblioteca: z.boolean(),
+  /** Sempre false sem login (a lista de desejos só existe com sessão). */
+  na_lista_desejos: z.boolean(),
   /** Sempre false sem login; true quando a assinatura dá acesso ao jogo. */
   incluso_na_assinatura: z.boolean(),
   /** Aluguel agendado ou ativo do jogo na sessão; null sem login ou sem aluguel. */

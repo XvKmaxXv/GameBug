@@ -78,3 +78,31 @@ describe("esquema da assinatura", () => {
     ]);
   });
 });
+
+describe("esquema da área do usuário", () => {
+  it("tabelas do perfil e da lista de desejos existem", async () => {
+    const rows = await prisma.$queryRaw<{ table_name: string }[]>`
+      SELECT table_name FROM information_schema.tables WHERE table_schema = 'public'`;
+    const nomes = rows.map((r) => r.table_name);
+    for (const t of ["session_profiles", "session_avatars", "wishlist_items", "wishlist_additions"])
+      expect(nomes).toContain(t);
+  });
+
+  it("padrões das preferências e da bio", async () => {
+    const rows = await prisma.$queryRaw<{ column_name: string; column_default: string | null }[]>`
+      SELECT column_name, column_default FROM information_schema.columns
+      WHERE table_schema = 'public' AND table_name = 'session_profiles'`;
+    const padrao = Object.fromEntries(rows.map((r) => [r.column_name, r.column_default]));
+    expect(padrao["ofertas_email"]).toBe("false");
+    expect(padrao["avisos"]).toBe("true");
+    expect(padrao["esconder_18"]).toBe("false");
+    expect(padrao["perfil_publico"]).toBe("false");
+    expect(padrao["bio"]).toContain("''");
+  });
+
+  it("a lista de desejos não tem índice único por (sessão, jogo)", async () => {
+    const rows = await prisma.$queryRaw<{ indexdef: string }[]>`
+      SELECT indexdef FROM pg_indexes WHERE tablename = 'wishlist_items'`;
+    expect(rows.some((r) => r.indexdef.includes("UNIQUE") && r.indexdef.includes("game_id"))).toBe(false);
+  });
+});
