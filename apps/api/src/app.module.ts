@@ -15,6 +15,7 @@ import { SessionFlagsModule } from "./session-flags/session-flags.module";
 import { SessionsModule } from "./sessions/sessions.module";
 import { SubscriptionModule } from "./subscription/subscription.module";
 import { TestToolsModule } from "./test-tools/test-tools.module";
+import { WishlistModule } from "./wishlist/wishlist.module";
 
 function canResolve(id: string): boolean {
   try {
@@ -51,6 +52,7 @@ function canResolve(id: string): boolean {
     CommerceModule,
     SubscriptionModule,
     ProfileModule,
+    WishlistModule,
     SandboxModule,
     TestToolsModule,
     SessionFlagsModule,

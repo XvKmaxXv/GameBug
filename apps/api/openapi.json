@@ -107,6 +107,17 @@
         ],
         "type": "object"
       },
+      "AddWishlistDto": {
+        "properties": {
+          "jogo_id": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "jogo_id"
+        ],
+        "type": "object"
+      },
       "ApplyCouponDto": {
         "properties": {
           "codigo": {
@@ -2117,6 +2128,20 @@
           "dias_restantes",
           "encerrado_em",
           "pedidos"
+        ],
+        "type": "object"
+      },
+      "ReorderWishlistDto": {
+        "properties": {
+          "jogo_ids": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "jogo_ids"
         ],
         "type": "object"
       },
@@ -9032,6 +9057,418 @@
         "summary": "Volta a caixa de areia da sessão ao estado inicial",
         "tags": [
           "Ferramentas de teste"
+        ]
+      }
+    },
+    "/api/wishlist": {
+      "get": {
+        "description": "Exige login. Os jogos na ordem da lista (`posicao` de 1 a N). `preco` é o vigente no relógio da sessão; `preco_original` é o preço cheio, só quando o jogo está em promoção.",
+        "operationId": "WishlistController_list",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "example": [
+                  {
+                    "adicionado_em": "2026-12-07T12:00:00.000Z",
+                    "em_promocao": true,
+                    "jogo_id": 11,
+                    "nome": "Pista Neon",
+                    "posicao": 1,
+                    "preco": 39.9,
+                    "preco_original": 59.9,
+                    "slug": "pista-neon"
+                  },
+                  {
+                    "adicionado_em": "2026-12-07T12:05:00.000Z",
+                    "em_promocao": false,
+                    "jogo_id": 2,
+                    "nome": "Estrela de Ferro",
+                    "posicao": 2,
+                    "preco": 100,
+                    "preco_original": null,
+                    "slug": "estrela-de-ferro"
+                  }
+                ]
+              }
+            },
+            "description": "A lista (vazia no início)."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "Sessão expirada ou inválida.",
+                  "status": 401,
+                  "title": "Não autenticado",
+                  "type": "about:blank"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "Sem sessão válida."
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Ver a lista de desejos",
+        "tags": [
+          "Lista de desejos"
+        ]
+      },
+      "post": {
+        "description": "Exige login. O jogo entra no fim da lista. Jogo da biblioteca não entra; um jogo alugado pode entrar. Cada jogo entra uma vez só e a lista guarda no máximo 30 jogos.",
+        "operationId": "WishlistController_add",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "examples": {
+                "jogo": {
+                  "value": {
+                    "jogo_id": 11
+                  }
+                }
+              },
+              "schema": {
+                "$ref": "#/components/schemas/AddWishlistDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "adicionado_em": "2026-12-07T12:00:00.000Z",
+                  "em_promocao": true,
+                  "jogo_id": 11,
+                  "nome": "Pista Neon",
+                  "posicao": 1,
+                  "preco": 39.9,
+                  "preco_original": 59.9,
+                  "slug": "pista-neon"
+                }
+              }
+            },
+            "description": "Jogo adicionado; devolve o item."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "Sessão expirada ou inválida.",
+                  "status": 401,
+                  "title": "Não autenticado",
+                  "type": "about:blank"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "Sem sessão válida."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "Jogo não encontrado.",
+                  "status": 404,
+                  "title": "Não encontrado",
+                  "type": "about:blank"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "Jogo inexistente."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "examples": {
+                  "cheia": {
+                    "summary": "Sua lista de desejos está cheia (30 jogos).",
+                    "value": {
+                      "detail": "Sua lista de desejos está cheia (30 jogos).",
+                      "status": 409,
+                      "title": "Conflito",
+                      "type": "about:blank"
+                    }
+                  },
+                  "naBiblioteca": {
+                    "summary": "Você já tem este jogo.",
+                    "value": {
+                      "detail": "Você já tem este jogo.",
+                      "status": 409,
+                      "title": "Conflito",
+                      "type": "about:blank"
+                    }
+                  },
+                  "naLista": {
+                    "summary": "Este jogo já está na sua lista de desejos.",
+                    "value": {
+                      "detail": "Este jogo já está na sua lista de desejos.",
+                      "status": 409,
+                      "title": "Conflito",
+                      "type": "about:blank"
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "Jogo já comprado, já na lista ou lista cheia."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "examples": {
+                  "validacao": {
+                    "summary": "jogo_id precisa ser um número inteiro",
+                    "value": {
+                      "detail": "Os dados enviados são inválidos.",
+                      "errors": [
+                        {
+                          "campo": "jogo_id",
+                          "mensagem": "jogo_id precisa ser um número inteiro"
+                        }
+                      ],
+                      "status": 422,
+                      "title": "Dados inválidos",
+                      "type": "about:blank"
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "`jogo_id` ausente ou não inteiro."
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Adicionar um jogo à lista",
+        "tags": [
+          "Lista de desejos"
+        ]
+      }
+    },
+    "/api/wishlist/order": {
+      "put": {
+        "description": "Exige login. `jogo_ids` precisa ter exatamente os jogos da lista (nem a mais, nem a menos, sem repetir), na nova ordem. Devolve a lista na ordem salva.",
+        "operationId": "WishlistController_reorder",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "examples": {
+                "ordem": {
+                  "value": {
+                    "jogo_ids": [
+                      2,
+                      11
+                    ]
+                  }
+                }
+              },
+              "schema": {
+                "$ref": "#/components/schemas/ReorderWishlistDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "example": [
+                  {
+                    "adicionado_em": "2026-12-07T12:05:00.000Z",
+                    "em_promocao": false,
+                    "jogo_id": 2,
+                    "nome": "Estrela de Ferro",
+                    "posicao": 1,
+                    "preco": 100,
+                    "preco_original": null,
+                    "slug": "estrela-de-ferro"
+                  },
+                  {
+                    "adicionado_em": "2026-12-07T12:00:00.000Z",
+                    "em_promocao": true,
+                    "jogo_id": 11,
+                    "nome": "Pista Neon",
+                    "posicao": 2,
+                    "preco": 39.9,
+                    "preco_original": 59.9,
+                    "slug": "pista-neon"
+                  }
+                ]
+              }
+            },
+            "description": "A lista na nova ordem."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "Sessão expirada ou inválida.",
+                  "status": 401,
+                  "title": "Não autenticado",
+                  "type": "about:blank"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "Sem sessão válida."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "examples": {
+                  "outroConjunto": {
+                    "summary": "A lista enviada não corresponde à sua lista de desejos.",
+                    "value": {
+                      "detail": "Os dados enviados são inválidos.",
+                      "errors": [
+                        {
+                          "campo": "jogo_ids",
+                          "mensagem": "A lista enviada não corresponde à sua lista de desejos."
+                        }
+                      ],
+                      "status": 422,
+                      "title": "Dados inválidos",
+                      "type": "about:blank"
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "`jogo_ids` com um conjunto diferente da lista, ou fora do formato."
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Reordenar a lista",
+        "tags": [
+          "Lista de desejos"
+        ]
+      }
+    },
+    "/api/wishlist/{jogo_id}": {
+      "delete": {
+        "description": "Exige login. As posições dos demais voltam a 1..N.",
+        "operationId": "WishlistController_remove",
+        "parameters": [
+          {
+            "description": "Id numérico do jogo.",
+            "in": "path",
+            "name": "jogo_id",
+            "required": true,
+            "schema": {
+              "example": 11,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Jogo removido."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "Sessão expirada ou inválida.",
+                  "status": 401,
+                  "title": "Não autenticado",
+                  "type": "about:blank"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "Sem sessão válida."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "Este jogo não está na sua lista de desejos.",
+                  "status": 404,
+                  "title": "Não encontrado",
+                  "type": "about:blank"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "O jogo não está na lista."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "examples": {
+                  "validacao": {
+                    "summary": "jogo_id precisa ser um número inteiro",
+                    "value": {
+                      "detail": "Os dados enviados são inválidos.",
+                      "errors": [
+                        {
+                          "campo": "jogo_id",
+                          "mensagem": "jogo_id precisa ser um número inteiro"
+                        }
+                      ],
+                      "status": 422,
+                      "title": "Dados inválidos",
+                      "type": "about:blank"
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "`jogo_id` não é um número inteiro."
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Remover um jogo da lista",
+        "tags": [
+          "Lista de desejos"
         ]
       }
     }

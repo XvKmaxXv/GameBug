@@ -217,8 +217,9 @@ export class CatalogService {
       promocao_termina_em: v.terminaEm?.toISOString() ?? null,
       destaque: v.row.destaque,
       na_biblioteca: await this.naBiblioteca(v.row.id, session),
-      // Provisório: a lista de desejos liga isto na tarefa dela.
-      na_lista_desejos: false,
+      na_lista_desejos: session
+        ? (await this.prisma.wishlistItem.count({ where: { sessionId: session.id, gameId: v.row.id } })) > 0
+        : false,
       incluso_na_assinatura: await this.inclusoNaAssinatura(v.row.planos, session),
       aluguel_atual: await this.aluguelAtual(v.row.id, session),
     };
