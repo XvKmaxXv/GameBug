@@ -64,6 +64,8 @@ describe("política de localizadores", () => {
       "/pedidos/:id": "com_testid",
       "/assinatura": "com_testid",
       "/biblioteca": "sem_nada",
+      "/jogar/:slug": "sem_nada",
+      "/player/index.html": "sem_nada",
       "/": "sem_nada",
     });
   });

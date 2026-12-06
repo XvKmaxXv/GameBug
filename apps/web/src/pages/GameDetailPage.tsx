@@ -572,7 +572,7 @@ function Detalhe({
                 <span className="rounded bg-emerald-700 px-2 py-0.5 text-xs font-semibold text-white">
                   {t.detalhe.inclusoNaAssinatura}
                 </span>
-                <PlayButton jogoId={jogo.id} nome={jogo.nome} className="items-start" />
+                <PlayButton slug={jogo.slug} className="items-start" />
               </div>
             )}
 

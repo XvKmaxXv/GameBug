@@ -1,18 +1,23 @@
 import type { Rental } from "@gamebug/shared";
 import { cleanup, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { Route, Routes } from "react-router-dom";
+import { Route, Routes, useParams } from "react-router-dom";
 import { afterEach, describe, expect, test, vi } from "vitest";
 import { jogo, ligarVariacoes, logado, renderComAuth } from "@/catalog/test-utils";
 import { cart } from "@/commerce/test-cart";
 import { DATE_ORDER, LIST_QUIET } from "@/presentation/ids";
-import { mockApi, problem } from "@/test/api";
+import { mockApi } from "@/test/api";
 import { LibraryPage } from "./LibraryPage";
+
+function JogarFalso() {
+  return <p>Tela do jogo {useParams().slug}</p>;
+}
 
 function abrir() {
   return renderComAuth(
     <Routes>
       <Route path="/biblioteca" element={<LibraryPage />} />
+      <Route path="/jogar/:slug" element={<JogarFalso />} />
     </Routes>,
     logado,
     "/biblioteca",
@@ -198,8 +203,8 @@ describe("LibraryPage: alugados", () => {
     expect(itens[1]).not.toHaveTextContent(/Faltam/);
   });
 
-  test("Jogar no ativo mostra Iniciando; no expirado fica desativado", async () => {
-    mockApi({
+  test("Jogar no ativo navega para a tela do jogo; no expirado fica desativado", async () => {
+    const fetchMock = mockApi({
       "GET /library": { status: 200, body: LIB },
       "GET /rentals": { status: 200, body: RENTALS },
       "POST /library/5/play": {
@@ -211,19 +216,15 @@ describe("LibraryPage: alugados", () => {
     await abaAlugados();
     const itens = (await screen.findAllByRole("listitem")) as [HTMLElement, HTMLElement, HTMLElement];
     await userEvent.click(within(itens[0]).getByRole("button", { name: "Jogar" }));
-    expect(await screen.findByRole("status")).toHaveTextContent("Iniciando Noite sem Lua...");
+    expect(await screen.findByText("Tela do jogo noite-sem-lua")).toBeInTheDocument();
+    expect(fetchMock.mock.calls.some(([u]) => String(u).includes("/play"))).toBe(false);
+    cleanup();
+    abrir();
+    await abaAlugados();
+    const itens2 = (await screen.findAllByRole("listitem")) as [HTMLElement, HTMLElement, HTMLElement];
+    itens.splice(0, 3, ...itens2);
     expect(within(itens[1]).getByRole("button", { name: "Jogar" })).toBeDisabled();
     expect(within(itens[2]).getByRole("button", { name: "Jogar" })).toBeDisabled();
-  });
-
-  test("403 do Jogar mostra a mensagem", async () => {
-    mockApi({
-      "GET /library": { status: 200, body: LIB },
-      "POST /library/1/play": problem(403, "Seu aluguel expirou."),
-    });
-    abrir();
-    await userEvent.click(await screen.findByRole("button", { name: "Jogar" }));
-    expect(await screen.findByRole("alert")).toHaveTextContent("Seu aluguel expirou.");
   });
 
   test("Renovar abre o painel de renovação", async () => {
@@ -327,7 +328,7 @@ describe("LibraryPage: do plano", () => {
       "/jogos/noite-sem-lua",
     );
     await userEvent.click(screen.getByRole("button", { name: "Jogar" }));
-    expect(await screen.findByText("Iniciando Noite sem Lua...")).toBeInTheDocument();
+    expect(await screen.findByText("Tela do jogo noite-sem-lua")).toBeInTheDocument();
   });
 
   test("sem assinatura: aviso e link para /assinatura", async () => {

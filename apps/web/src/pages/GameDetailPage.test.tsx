@@ -2,7 +2,7 @@ import type { GameDetail, Review } from "@gamebug/shared";
 import { cleanup, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, test, vi } from "vitest";
-import { Route, Routes, useLocation } from "react-router-dom";
+import { Route, Routes, useLocation, useParams } from "react-router-dom";
 import { cart } from "@/commerce/test-cart";
 import { jogo, logado, ME_QA, renderComAuth } from "@/catalog/test-utils";
 import { GameDetailPage } from "./GameDetailPage";
@@ -143,10 +143,15 @@ function LocalizacaoAtual() {
   return <p data-testid="local">{`${l.pathname}${l.search}`}</p>;
 }
 
+function JogarFalso() {
+  return <p>Tela do jogo {useParams().slug}</p>;
+}
+
 function abrir(auth = {}) {
   return renderComAuth(
     <Routes>
       <Route path="/jogos/:slug" element={<GameDetailPage />} />
+      <Route path="/jogar/:slug" element={<JogarFalso />} />
     </Routes>,
     auth,
     "/jogos/farol-de-cobre",
@@ -187,7 +192,7 @@ describe("GameDetailPage", () => {
   });
 
   test("incluso na assinatura: selo, Jogar, Alugar desativado com dica e Comprar ativo", async () => {
-    api({ jogo: detalhe({ incluso_na_assinatura: true }), jogar: true });
+    const { fetchMock } = api({ jogo: detalhe({ incluso_na_assinatura: true }), jogar: true });
     abrir(logado);
     expect(await screen.findByText("Incluso na sua assinatura")).toBeInTheDocument();
     const alugar = screen.getByRole("button", { name: "Alugar" });
@@ -197,7 +202,8 @@ describe("GameDetailPage", () => {
     expect(screen.queryByRole("region", { name: /Alugar Farol/ })).toBeNull();
     expect(screen.getByRole("button", { name: "Comprar" })).not.toHaveAttribute("aria-disabled");
     await userEvent.click(screen.getByRole("button", { name: "Jogar" }));
-    expect(await screen.findByText("Iniciando Farol de Cobre...")).toBeInTheDocument();
+    expect(await screen.findByText("Tela do jogo farol-de-cobre")).toBeInTheDocument();
+    expect(fetchMock.mock.calls.some(([u]) => String(u).includes("/play"))).toBe(false);
   });
 
   test("sem incluso_na_assinatura não há selo nem Jogar", async () => {

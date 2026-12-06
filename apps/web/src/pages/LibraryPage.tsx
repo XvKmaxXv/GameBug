@@ -130,7 +130,7 @@ function Comprados() {
               </span>
             </div>
           </Link>
-          <PlayButton jogoId={item.jogo_id} nome={item.nome} />
+          <PlayButton slug={item.slug} />
         </li>
       ))}
     </ul>
@@ -174,7 +174,7 @@ function DoPlano() {
               <GameCover slug={item.slug} nome={item.nome} className="h-20 w-16 shrink-0 rounded" />
               <span className="font-semibold text-white">{item.nome}</span>
             </Link>
-            <PlayButton jogoId={item.jogo_id} nome={item.nome} desativado={!doPlano.acesso} />
+            <PlayButton slug={item.slug} desativado={!doPlano.acesso} />
           </li>
         ))}
       </ul>
@@ -244,7 +244,7 @@ function ItemAlugado({ aluguel: a, fmt }: { aluguel: Rental; fmt: (dia: string) 
           </div>
         </Link>
         <div className="flex flex-col items-end gap-2">
-          <PlayButton jogoId={a.jogo_id} nome={a.nome} desativado={a.status !== "ativo"} />
+          <PlayButton slug={a.slug} desativado={a.status !== "ativo"} />
           {podeRenovar && (
             <Button type="button" variant="outline" onClick={() => setRenovando((v) => !v)}>
               {renovando ? t.biblioteca.fecharRenovacao : t.biblioteca.renovar}

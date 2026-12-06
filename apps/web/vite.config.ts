@@ -13,6 +13,15 @@ export default defineConfig({
       "@gamebug/shared": fileURLToPath(new URL("../../packages/shared/src/index.ts", import.meta.url)),
     },
   },
+  build: {
+    rollupOptions: {
+      // Segunda entrada: o minijogo, servido em /player/index.html e carregado num iframe pela tela do jogo.
+      input: {
+        main: fileURLToPath(new URL("./index.html", import.meta.url)),
+        player: fileURLToPath(new URL("./player/index.html", import.meta.url)),
+      },
+    },
+  },
   server: {
     // A página /docs lê os markdown de docs/produto, na raiz do repositório.
     fs: { allow: [repoRoot] },

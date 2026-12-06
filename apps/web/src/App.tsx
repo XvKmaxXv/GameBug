@@ -15,6 +15,7 @@ import { InboxMessagePage } from "./pages/InboxMessagePage";
 import { InboxPage } from "./pages/InboxPage";
 import { LibraryPage } from "./pages/LibraryPage";
 import { LoginPage } from "./pages/LoginPage";
+import { PlayPage } from "./pages/PlayPage";
 import { MySessionPage } from "./pages/MySessionPage";
 import { NotFoundPage } from "./pages/NotFoundPage";
 import { OrderPage } from "./pages/OrderPage";
@@ -85,6 +86,14 @@ export function App() {
             element={
               <RequireAuth>
                 <LibraryPage />
+              </RequireAuth>
+            }
+          />
+          <Route
+            path="jogar/:slug"
+            element={
+              <RequireAuth>
+                <PlayPage />
               </RequireAuth>
             }
           />
