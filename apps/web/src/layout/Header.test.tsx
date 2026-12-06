@@ -59,6 +59,11 @@ describe("Header", () => {
     expect(auth.logout).toHaveBeenCalled();
   });
 
+  test("o link Assinatura aparece para todos", () => {
+    renderHeader({ status: "anonimo" });
+    expect(screen.getByRole("link", { name: "Assinatura" })).toHaveAttribute("href", "/assinatura");
+  });
+
   test("anônimo mostra Entrar", () => {
     renderHeader({ status: "anonimo" });
     expect(screen.getByTestId("header-entrar")).toHaveAttribute("href", "/login");

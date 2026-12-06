@@ -6,6 +6,7 @@ export interface GamesParams {
   busca?: string;
   genero?: string[];
   plataforma?: string;
+  plano?: string;
   preco_max?: number;
   ordem?: string;
   pagina?: number;
@@ -17,6 +18,7 @@ export function gamesQueryString(p: GamesParams): string {
   if (p.busca) q.set("busca", p.busca);
   for (const g of p.genero ?? []) q.append("genero", g);
   if (p.plataforma) q.set("plataforma", p.plataforma);
+  if (p.plano) q.set("plano", p.plano);
   if (p.preco_max !== undefined) q.set("preco_max", String(p.preco_max));
   if (p.ordem && p.ordem !== "relevancia") q.set("ordem", p.ordem);
   if (p.pagina !== undefined) q.set("pagina", String(p.pagina));

@@ -56,6 +56,7 @@ describe("política de localizadores", () => {
       "/checkout": "sem_nada",
       "/pedidos": "com_testid",
       "/pedidos/:id": "com_testid",
+      "/assinatura": "com_testid",
       "/biblioteca": "sem_nada",
       "/": "sem_nada",
     });

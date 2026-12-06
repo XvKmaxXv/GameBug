@@ -19,6 +19,7 @@ export const LOCATOR_POLICY: Readonly<Record<string, "com_testid" | "sem_nada">>
   "/checkout": "sem_nada",
   "/pedidos": "com_testid",
   "/pedidos/:id": "com_testid",
+  "/assinatura": "com_testid",
   "/biblioteca": "sem_nada",
   "/": "sem_nada",
 };
