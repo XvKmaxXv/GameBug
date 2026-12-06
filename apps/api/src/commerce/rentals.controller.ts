@@ -18,6 +18,7 @@ import { createZodDto } from "nestjs-zod";
 import { ProblemDetailsDto, UNAUTHORIZED_EXAMPLE } from "../common/problem-details.dto";
 import { CurrentSession } from "../sessions/current-session.decorator";
 import { CurrentSessionGuard } from "../sessions/current-session.guard";
+import { INCLUSO_NA_ASSINATURA } from "../subscription/rules";
 import { CARRINHO_CHEIO, EM_PIX_AGUARDANDO, JA_NO_CARRINHO } from "./cart.service";
 import { RentalsService } from "./rentals.service";
 import { ALUGUEL_EXPIRADO, ALUGUEL_NAO_ENCONTRADO, LIMITE_RENOVACAO } from "./rental-rules";
@@ -140,10 +141,12 @@ export class RentalsController {
   })
   @ApiConflictResponse({
     description:
-      "Aluguel expirado ou encerrado, limite de 60 dias, jogo já no carrinho, jogo em Pix aguardando ou carrinho cheio.",
+      "Aluguel expirado ou encerrado, jogo incluso na assinatura com acesso, limite de 60 dias, jogo já no " +
+      "carrinho, jogo em Pix aguardando ou carrinho cheio.",
     type: ProblemDetailsDto,
     examples: {
       expirado: problema(409, "Conflito", ALUGUEL_EXPIRADO),
+      inclusoNaAssinatura: problema(409, "Conflito", INCLUSO_NA_ASSINATURA),
       limite: problema(409, "Conflito", LIMITE_RENOVACAO),
       noCarrinho: problema(409, "Conflito", JA_NO_CARRINHO),
       pixAguardando: problema(409, "Conflito", EM_PIX_AGUARDANDO),

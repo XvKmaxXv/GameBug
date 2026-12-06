@@ -20,6 +20,7 @@ import { ENV } from "../config/env.module";
 import type { Env } from "../config/env";
 import { InboxService } from "../inbox/inbox.service";
 import { PrismaService } from "../prisma/prisma.service";
+import { SubscriptionService } from "../subscription/subscription.service";
 import {
   type CartSnapshot,
   CartService,
@@ -173,6 +174,7 @@ export class CheckoutService {
     private readonly catalog: CatalogService,
     private readonly inbox: InboxService,
     private readonly rentals: RentalsService,
+    private readonly subscription: SubscriptionService,
   ) {}
 
   /**
@@ -273,7 +275,8 @@ export class CheckoutService {
         : await this.cart.snapshot(session, tx, vigentes);
     if (!snap || snap.itens.length === 0) throw new ProblemException(HttpStatus.CONFLICT, CARRINHO_VAZIO);
 
-    // 3b. Os aluguéis do carrinho: início que já passou (o relógio andou) e renovação de aluguel expirado.
+    // 3b. Os aluguéis do carrinho: início que já passou (o relógio andou), renovação de aluguel expirado e
+    // jogo incluso na assinatura.
     // A duplicata não aplica aluguel de novo: nada a conferir.
     if (!duplicata) {
       const hoje = brasiliaDay(agora);
@@ -290,6 +293,12 @@ export class CheckoutService {
         snap.itens.map((i) => ({ rentalId: i.renovacaoDe, dias: i.dias })),
         agora,
         true,
+      );
+      // Aluguel ou renovação de jogo incluso na assinatura com acesso (o Pix confirmado não confere de novo).
+      await this.subscription.assertRentable(
+        session,
+        snap.itens.filter((i) => i.tipo === "aluguel").map((i) => i.jogoId),
+        tx,
       );
     }
 

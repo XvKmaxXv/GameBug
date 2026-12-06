@@ -1,4 +1,4 @@
-// ⚠️ Os ramos RNT_VENCE_DIA_ANTES, RNT_VIRADA_UTC e RNT_RENOVA_DE_HOJE são bugs PROPOSITAIS (gabarito do treino de QA): não remova.
+// ⚠️ Os ramos RNT_VENCE_DIA_ANTES, RNT_VIRADA_UTC, RNT_RENOVA_DE_HOJE e SUB_RECUSA_MANTEM_ACESSO são bugs PROPOSITAIS (gabarito do treino de QA): não remova.
 import { HttpStatus, Inject, Injectable } from "@nestjs/common";
 import {
   type Cart,
@@ -7,7 +7,9 @@ import {
   addDays,
   brasiliaDay,
   brasiliaMidnight,
+  cheapestPlanFor,
   daysLeft,
+  planIncludes,
   rentalStatus,
 } from "@gamebug/shared";
 import type {
@@ -20,6 +22,7 @@ import type {
   TestSession,
 } from "@prisma/client";
 import { isActive } from "../bugs/active";
+import { GAMES } from "../catalog/data/games";
 import { now } from "../clock/clock";
 import { ProblemException } from "../common/problem-details.filter";
 import { ENV } from "../config/env.module";
@@ -36,6 +39,8 @@ import {
   SEM_ACESSO,
 } from "./rental-rules";
 import { SLEEP, type Sleep } from "../common/sleep";
+import { ACESSO_PENDENTE, ASSINE_BASICO, ASSINE_PREMIUM, JOGO_DO_PREMIUM } from "../subscription/rules";
+import { SubscriptionService } from "../subscription/subscription.service";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -81,6 +86,7 @@ export class RentalsService {
     private readonly state: CommerceState,
     @Inject(ENV) private readonly env: Env,
     @Inject(SLEEP) private readonly sleep: Sleep,
+    private readonly subscription: SubscriptionService,
   ) {}
 
   /**
@@ -243,7 +249,11 @@ export class RentalsService {
     return toRental(row, agora);
   }
 
-  /** "Jogar": comprado ou aluguel ativo → 200; agendado/expirado → 403; nada → 404. */
+  /**
+   * "Jogar" (seção 5.9 do spec): comprado, aluguel ativo ou jogo do plano com acesso → 200. Sem acesso:
+   * aluguel agendado/expirado → 403 do aluguel (têm prioridade se o jogo foi alugado); jogo de plano → 403
+   * do plano; jogo fora de qualquer plano, não comprado e nunca alugado → 404.
+   */
   async play(session: TestSession, jogoId: number): Promise<PlayResponse> {
     await this.state.ensureInitialized(session);
     const agora = now(session);
@@ -260,6 +270,21 @@ export class RentalsService {
     const visto = alugueis.map((r) => ({ r, status: rentalStatus(r, agora) }));
     const ativo = visto.find((v) => v.status === "ativo");
     if (ativo) return resposta(ativo.r.game.nome);
+
+    const jogo = GAMES.find((g) => g.id === jogoId);
+    const planos = jogo?.planos ?? [];
+    const { plano, acesso, pendente } =
+      planos.length > 0
+        ? await this.subscription.planAccess(session)
+        : { plano: null, acesso: false, pendente: false };
+    const cobre = plano !== null && planIncludes(plano, planos);
+    if (jogo && cobre && acesso) return resposta(jogo.nome);
+    // ⚠️ Bug proposital (SUB_RECUSA_MANTEM_ACESSO): com a renovação recusada (`pendente`), os jogos do plano
+    // continuam abrindo.
+    if (jogo && cobre && pendente && isActive(session, "SUB_RECUSA_MANTEM_ACESSO", this.env)) {
+      return resposta(jogo.nome);
+    }
+
     const agendado = visto.find((v) => v.status === "agendado");
     if (agendado) throw new ProblemException(HttpStatus.FORBIDDEN, aluguelComecaEm(agendado.r.inicio));
     const expirado = visto
@@ -269,6 +294,14 @@ export class RentalsService {
       // ⚠️ Bug proposital (RNT_EXPIRADO_JOGA): "Jogar" funciona com o aluguel expirado.
       if (isActive(session, "RNT_EXPIRADO_JOGA", this.env)) return resposta(expirado.r.game.nome);
       throw new ProblemException(HttpStatus.FORBIDDEN, ALUGUEL_EXPIROU_JOGAR);
+    }
+
+    const menor = cheapestPlanFor(planos);
+    if (menor) {
+      if (cobre && pendente) throw new ProblemException(HttpStatus.FORBIDDEN, ACESSO_PENDENTE);
+      // Assinatura com acesso (ou pendente) num plano que não inclui o jogo: só o Básico, e o jogo é do Premium.
+      if (acesso || pendente) throw new ProblemException(HttpStatus.FORBIDDEN, JOGO_DO_PREMIUM);
+      throw new ProblemException(HttpStatus.FORBIDDEN, menor === "basico" ? ASSINE_BASICO : ASSINE_PREMIUM);
     }
     throw new ProblemException(HttpStatus.NOT_FOUND, SEM_ACESSO);
   }
@@ -288,6 +321,7 @@ export class RentalsService {
     if (status === "expirado" || status === "encerrado") {
       throw new ProblemException(HttpStatus.CONFLICT, ALUGUEL_EXPIRADO);
     }
+    await this.subscription.assertRentable(session, [rental.gameId]);
     this.cart.conferirLimiteRenovacao(session, rental.venceEm, dias);
     return this.cart.addRenewal(session, rental.id, rental.gameId, dias);
   }

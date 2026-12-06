@@ -3,6 +3,7 @@ import { CommerceStateModule } from "../commerce/commerce-state.module";
 import { realSleep, SLEEP } from "../common/sleep";
 import { SandboxModule } from "../sandbox/sandbox.module";
 import { SessionsModule } from "../sessions/sessions.module";
+import { SubscriptionModule } from "../subscription/subscription.module";
 import { CatalogSeedService } from "./catalog-seed.service";
 import { CatalogController } from "./catalog.controller";
 import { CatalogService } from "./catalog.service";
@@ -11,7 +12,7 @@ import { ReviewsService } from "./reviews.service";
 
 /** Catálogo de jogos fictícios: dados fixos, listagem, detalhe, home e avaliações. */
 @Module({
-  imports: [SessionsModule, SandboxModule, CommerceStateModule],
+  imports: [SessionsModule, SandboxModule, CommerceStateModule, SubscriptionModule],
   controllers: [CatalogController, ReviewsController],
   providers: [CatalogSeedService, CatalogService, ReviewsService, { provide: SLEEP, useValue: realSleep }],
   exports: [CatalogSeedService, CatalogService, SLEEP],

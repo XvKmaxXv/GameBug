@@ -1,10 +1,11 @@
 // ⚠️ Os ramos SUB_TESTE_COBRA_CEDO, SUB_ANCORA_DERIVA, SUB_TESTE_REPETIDO, SUB_ASSINAR_LENTO,
-// SUB_VALOR_EM_CENTAVOS, SUB_UPGRADE_SEM_PROPORCIONAL e SUB_DOWNGRADE_IMEDIATO são bugs PROPOSITAIS
-// (gabarito do treino de QA): não remova.
+// SUB_VALOR_EM_CENTAVOS, SUB_UPGRADE_SEM_PROPORCIONAL, SUB_DOWNGRADE_IMEDIATO, SUB_CANCELA_CORTA_ACESSO e
+// SUB_ALUGA_JOGO_DO_PLANO são bugs PROPOSITAIS (gabarito do treino de QA): não remova.
 import { HttpStatus, Inject, Injectable, type OnModuleInit } from "@nestjs/common";
 import {
   type Charge,
   type CreateSubscription,
+  type Library,
   PENDING_DAYS,
   type Plan,
   PLAN_NAME,
@@ -21,6 +22,7 @@ import {
   isExpiryValid,
   nextChargeDay,
   parseExpiry,
+  planIncludes,
   periodDays,
   prorate,
   remainingDays,
@@ -50,6 +52,7 @@ import { PrismaService } from "../prisma/prisma.service";
 import { SandboxRegistry } from "../sandbox/sandbox.registry";
 import {
   ASSINATURA_TERMINOU,
+  INCLUSO_NA_ASSINATURA,
   JA_CANCELADA,
   JA_TEM_ASSINATURA,
   MESMO_PLANO,
@@ -62,6 +65,16 @@ import {
 } from "./rules";
 
 export type { SubscriptionRow };
+
+/** O que a assinatura da sessão dá agora: o plano, se ele abre os jogos e se está com pagamento pendente. */
+export interface PlanAccess {
+  /** Plano da assinatura não encerrada (null sem assinatura ou com ela encerrada). */
+  readonly plano: Plan | null;
+  /** `teste`, `ativa` ou `cancelada` dentro do período: os jogos do plano abrem. */
+  readonly acesso: boolean;
+  /** `pendente`: o plano cobriria o jogo, mas a renovação foi recusada. */
+  readonly pendente: boolean;
+}
 
 /** Atraso do SUB_ASSINAR_LENTO, em ms. */
 export const ATRASO_ASSINAR_MS = 6000;
@@ -264,6 +277,53 @@ export class SubscriptionService implements OnModuleInit {
         ...c,
       },
     });
+  }
+
+  /**
+   * Acesso pelo plano (seção 5.9 do spec), depois de alcançar o relógio: `acesso` em `teste`, `ativa` e
+   * `cancelada` (o alcance já encerrou a cancelada no fim do período); `pendente` em `pendente`.
+   * `db`: a transação de quem já travou a sessão.
+   */
+  async planAccess(session: TestSession, db?: Prisma.TransactionClient): Promise<PlanAccess> {
+    const row = await this.catchUp(session, db);
+    if (!row || row.status === "encerrada") return { plano: null, acesso: false, pendente: false };
+    const plano = row.plano as Plan;
+    if (row.status === "pendente") return { plano, acesso: false, pendente: true };
+    // ⚠️ Bug proposital (SUB_CANCELA_CORTA_ACESSO): a cancelada perde o acesso na hora, embora a assinatura
+    // diga "Acesso até DD/MM/AAAA".
+    if (row.status === "cancelada" && this.bug(session, "SUB_CANCELA_CORTA_ACESSO")) {
+      return { plano, acesso: false, pendente: false };
+    }
+    return { plano, acesso: true, pendente: false };
+  }
+
+  /** A aba "Do plano" da biblioteca: os jogos do plano em ordem de nome (vazia sem acesso nem pendência). */
+  async planLibrary(session: TestSession): Promise<Library["do_plano"]> {
+    const { plano, acesso, pendente } = await this.planAccess(session);
+    if (!plano || (!acesso && !pendente)) return { acesso: false, jogos: [] };
+    const jogos = GAMES.filter((g) => planIncludes(plano, g.planos))
+      .sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR", { sensitivity: "base" }))
+      .map((g) => ({ jogo_id: g.id, slug: g.slug, nome: g.nome }));
+    return { acesso, jogos };
+  }
+
+  /**
+   * Alugar (carrinho, renovação ou checkout) jogo incluso na assinatura com acesso → 409. Com `pendente`,
+   * pode. `jogoIds`: os jogos alugados; `db`: a transação de quem já travou a sessão.
+   */
+  async assertRentable(
+    session: TestSession,
+    jogoIds: readonly number[],
+    db?: Prisma.TransactionClient,
+  ): Promise<void> {
+    if (jogoIds.length === 0) return;
+    const { plano, acesso } = await this.planAccess(session, db);
+    if (!plano || !acesso) return;
+    const incluso = GAMES.some((g) => jogoIds.includes(g.id) && planIncludes(plano, g.planos));
+    // ⚠️ Bug proposital (SUB_ALUGA_JOGO_DO_PLANO): deixa alugar e pagar um jogo incluso na assinatura.
+    if (incluso && !this.bug(session, "SUB_ALUGA_JOGO_DO_PLANO")) {
+      throw new ProblemException(HttpStatus.CONFLICT, INCLUSO_NA_ASSINATURA);
+    }
   }
 
   /** Os 2 planos. Com login, `hoje` e `teste_gratis_disponivel` (a sessão nunca assinou). */

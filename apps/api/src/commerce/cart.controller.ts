@@ -37,6 +37,7 @@ import { ProblemDetailsDto, UNAUTHORIZED_EXAMPLE } from "../common/problem-detai
 import { ProblemException } from "../common/problem-details.filter";
 import { CurrentSession } from "../sessions/current-session.decorator";
 import { CurrentSessionGuard } from "../sessions/current-session.guard";
+import { INCLUSO_NA_ASSINATURA } from "../subscription/rules";
 import {
   CARRINHO_CHEIO,
   CartService,
@@ -240,7 +241,8 @@ export class CartController {
   })
   @ApiConflictResponse({
     description:
-      "Jogo já no carrinho, já na biblioteca, já alugado (ativo ou agendado), num Pix aguardando ou carrinho cheio.",
+      "Jogo já no carrinho, já na biblioteca, já alugado (ativo ou agendado), num Pix aguardando, carrinho cheio " +
+      "ou, no aluguel, jogo incluso na assinatura com acesso (`teste`, `ativa` ou `cancelada`; com `pendente`, pode).",
     type: ProblemDetailsDto,
     examples: {
       noCarrinho: conflito(JA_NO_CARRINHO),
@@ -248,6 +250,7 @@ export class CartController {
       jaAluga: conflito(JA_ALUGA),
       pixAguardando: conflito(EM_PIX_AGUARDANDO),
       cheio: conflito(CARRINHO_CHEIO),
+      inclusoNaAssinatura: conflito(INCLUSO_NA_ASSINATURA),
     },
   })
   @ApiUnprocessableEntityResponse({

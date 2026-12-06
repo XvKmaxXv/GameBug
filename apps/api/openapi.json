@@ -3633,6 +3633,15 @@
                       "type": "about:blank"
                     }
                   },
+                  "inclusoNaAssinatura": {
+                    "summary": "Este jogo está incluso na sua assinatura.",
+                    "value": {
+                      "detail": "Este jogo está incluso na sua assinatura.",
+                      "status": 409,
+                      "title": "Conflito",
+                      "type": "about:blank"
+                    }
+                  },
                   "jaAluga": {
                     "summary": "Você já aluga este jogo. Use a renovação.",
                     "value": {
@@ -3675,7 +3684,7 @@
                 }
               }
             },
-            "description": "Jogo já no carrinho, já na biblioteca, já alugado (ativo ou agendado), num Pix aguardando ou carrinho cheio."
+            "description": "Jogo já no carrinho, já na biblioteca, já alugado (ativo ou agendado), num Pix aguardando, carrinho cheio ou, no aluguel, jogo incluso na assinatura com acesso (`teste`, `ativa` ou `cancelada`; com `pendente`, pode)."
           },
           "422": {
             "content": {
@@ -4386,6 +4395,15 @@
             "content": {
               "application/json": {
                 "examples": {
+                  "inclusoNaAssinatura": {
+                    "summary": "Este jogo está incluso na sua assinatura.",
+                    "value": {
+                      "detail": "Este jogo está incluso na sua assinatura.",
+                      "status": 409,
+                      "title": "Conflito",
+                      "type": "about:blank"
+                    }
+                  },
                   "precoMudou": {
                     "summary": "Os preços mudaram. Confira o novo total.",
                     "value": {
@@ -4430,7 +4448,7 @@
                 }
               }
             },
-            "description": "Carrinho vazio, ou o total mudou (o carrinho novo vem em `carrinho`; nenhum pedido é criado)."
+            "description": "Carrinho vazio, aluguel ou renovação de jogo incluso na assinatura com acesso, ou o total mudou (o carrinho novo vem em `carrinho`; nenhum pedido é criado)."
           },
           "422": {
             "content": {
@@ -4518,7 +4536,7 @@
     },
     "/api/games": {
       "get": {
-        "description": "Busca (nome e descrição, sem diferenciar maiúsculas nem acentos), filtros (`genero` repetível = qualquer um, `plataforma`, `preco_max` ≤ preço vigente), ordem (desempate por nome A→Z) e paginação. Rota aberta: sem login, como visitante (promoções sempre ativas). Com login, valem o relógio da sessão e as avaliações da sessão.",
+        "description": "Busca (nome e descrição, sem diferenciar maiúsculas nem acentos), filtros (`genero` repetível = qualquer um, `plataforma`, `preco_max` ≤ preço vigente, `plano` = `basico` ou `premium`: os jogos inclusos no plano), ordem (desempate por nome A→Z) e paginação. Rota aberta: sem login, como visitante (promoções sempre ativas). Com login, valem o relógio da sessão e as avaliações da sessão.",
         "operationId": "CatalogController_list",
         "parameters": [
           {
@@ -4731,7 +4749,7 @@
     },
     "/api/games/{id}": {
       "get": {
-        "description": "Aceita o id numérico ou o slug. `na_biblioteca` é `true` quando o jogo está na biblioteca da sessão (sempre `false` sem login). Rota aberta: sem login, como visitante (promoções sempre ativas). Com login, valem o relógio da sessão e as avaliações da sessão.",
+        "description": "Aceita o id numérico ou o slug. `na_biblioteca` é `true` quando o jogo está na biblioteca da sessão (sempre `false` sem login). `incluso_na_assinatura` é `true` quando a assinatura da sessão dá acesso ao jogo (`teste`, `ativa` ou `cancelada` dentro do período, com o jogo no plano; sempre `false` sem login). Rota aberta: sem login, como visitante (promoções sempre ativas). Com login, valem o relógio da sessão e as avaliações da sessão.",
         "operationId": "CatalogController_detail",
         "parameters": [
           {
@@ -5436,7 +5454,7 @@
     },
     "/api/library": {
       "get": {
-        "description": "Exige login. `comprados`: jogos comprados na sessão, da compra mais nova para a mais antiga. `alugados`: aluguéis (ativos, agendados, expirados e encerrados, nessa ordem). Os usuários de teste começam com 2 jogos comprados (Torres de Cristal e Arena de Gelo) e 2 aluguéis (Reino de Quartzo, expirado, e Noite sem Lua, ativo); as contas do cadastro começam vazias. O reset dos dados de teste volta a esse estado.",
+        "description": "Exige login. `comprados`: jogos comprados na sessão, da compra mais nova para a mais antiga. `alugados`: aluguéis (ativos, agendados, expirados e encerrados, nessa ordem). Os usuários de teste começam com 2 jogos comprados (Torres de Cristal e Arena de Gelo) e 2 aluguéis (Reino de Quartzo, expirado, e Noite sem Lua, ativo); as contas do cadastro começam vazias. O reset dos dados de teste volta a esse estado. `do_plano`: os jogos do plano da assinatura, em ordem de nome, com `acesso` true em `teste`, `ativa` e `cancelada` (dentro do período) e false em `pendente`; sem assinatura (ou `encerrada`), `acesso` false e lista vazia. Um jogo comprado que também está no plano aparece nas duas listas.",
         "operationId": "LibraryController_list",
         "parameters": [],
         "responses": {
@@ -5521,7 +5539,7 @@
             "bearer": []
           }
         ],
-        "summary": "Biblioteca: comprados e alugados",
+        "summary": "Biblioteca: comprados, alugados e do plano",
         "tags": [
           "Biblioteca"
         ]
@@ -5529,7 +5547,7 @@
     },
     "/api/library/{jogo_id}/play": {
       "post": {
-        "description": "Exige login. Funciona para jogo comprado ou com aluguel `ativo`. Aluguel `agendado` ou `expirado` responde 403; jogo que não está na biblioteca nem alugado, 404.",
+        "description": "Exige login. Funciona para jogo comprado, com aluguel `ativo` ou incluso no plano de uma assinatura `teste`, `ativa` ou `cancelada` (dentro do período). Sem acesso: aluguel `agendado` ou `expirado` → 403 do aluguel (tem prioridade quando o jogo foi alugado); jogo de plano → 403 (assinatura pendente, jogo fora do plano atual ou sem assinatura, com o menor plano que inclui o jogo); jogo fora de qualquer plano, não comprado e nunca alugado → 404.",
         "operationId": "LibraryController_play",
         "parameters": [
           {
@@ -5595,6 +5613,33 @@
                       "title": "Proibido",
                       "type": "about:blank"
                     }
+                  },
+                  "foraDoPlano": {
+                    "summary": "Este jogo está no plano Premium.",
+                    "value": {
+                      "detail": "Este jogo está no plano Premium.",
+                      "status": 403,
+                      "title": "Proibido",
+                      "type": "about:blank"
+                    }
+                  },
+                  "pendente": {
+                    "summary": "Sua assinatura está com pagamento pendente.",
+                    "value": {
+                      "detail": "Sua assinatura está com pagamento pendente.",
+                      "status": 403,
+                      "title": "Proibido",
+                      "type": "about:blank"
+                    }
+                  },
+                  "semAssinatura": {
+                    "summary": "Assine o plano Básico para jogar.",
+                    "value": {
+                      "detail": "Assine o plano Básico para jogar.",
+                      "status": 403,
+                      "title": "Proibido",
+                      "type": "about:blank"
+                    }
                   }
                 },
                 "schema": {
@@ -5602,7 +5647,7 @@
                 }
               }
             },
-            "description": "Aluguel agendado ou expirado."
+            "description": "Aluguel agendado ou expirado, ou jogo de plano sem acesso pela assinatura."
           },
           "404": {
             "content": {
@@ -5618,7 +5663,7 @@
                 }
               }
             },
-            "description": "O jogo não está na biblioteca nem alugado."
+            "description": "O jogo não está na biblioteca, nunca foi alugado e não está em nenhum plano."
           },
           "422": {
             "content": {
@@ -6399,6 +6444,15 @@
                       "type": "about:blank"
                     }
                   },
+                  "inclusoNaAssinatura": {
+                    "summary": "Este jogo está incluso na sua assinatura.",
+                    "value": {
+                      "detail": "Este jogo está incluso na sua assinatura.",
+                      "status": 409,
+                      "title": "Conflito",
+                      "type": "about:blank"
+                    }
+                  },
                   "limite": {
                     "summary": "A renovação passaria do limite de 60 dias.",
                     "value": {
@@ -6432,7 +6486,7 @@
                 }
               }
             },
-            "description": "Aluguel expirado ou encerrado, limite de 60 dias, jogo já no carrinho, jogo em Pix aguardando ou carrinho cheio."
+            "description": "Aluguel expirado ou encerrado, jogo incluso na assinatura com acesso, limite de 60 dias, jogo já no carrinho, jogo em Pix aguardando ou carrinho cheio."
           },
           "422": {
             "content": {

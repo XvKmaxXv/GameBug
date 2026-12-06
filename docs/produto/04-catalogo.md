@@ -65,7 +65,7 @@ Os ids de gênero e plataforma vêm de `GET /api/genres` e `GET /api/platforms`.
   - `total` é o número de jogos que atendem aos filtros.
   - `total_paginas` = total ÷ tamanho, arredondado para cima.
 - Uma página além da última → **200** com `itens` vazio.
-- Parâmetro inválido (gênero ou plataforma inexistente, `preco_max` fora de 0 a 300, `tamanho` fora de 1 a 48, `pagina` menor que 1, `ordem` desconhecida, busca com mais de 80 caracteres) → **422**, com o campo errado.
+- Parâmetro inválido (gênero ou plataforma inexistente, `preco_max` fora de 0 a 300, `tamanho` fora de 1 a 48, `pagina` menor que 1, `ordem` desconhecida, busca com mais de 80 caracteres, `plano` fora de `basico`/`premium` → "Plano inexistente.") → **422**, com o campo errado.
 - Se a listagem não puder ser carregada, a resposta é **503** "Serviço indisponível.". Basta tentar de novo.
 
 ### Tela

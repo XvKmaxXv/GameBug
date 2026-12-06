@@ -18,6 +18,8 @@ import { ProblemDetailsDto, UNAUTHORIZED_EXAMPLE } from "../common/problem-detai
 import { CurrentSession } from "../sessions/current-session.decorator";
 import { CurrentSessionGuard } from "../sessions/current-session.guard";
 import { CommerceState } from "./initial-state";
+import { ACESSO_PENDENTE, ASSINE_BASICO, JOGO_DO_PREMIUM } from "../subscription/rules";
+import { SubscriptionService } from "../subscription/subscription.service";
 import { RentalsService } from "./rentals.service";
 import { ALUGUEL_EXPIROU_JOGAR, SEM_ACESSO, aluguelComecaEm } from "./rental-rules";
 
@@ -66,16 +68,20 @@ export class LibraryController {
   constructor(
     private readonly state: CommerceState,
     private readonly rentals: RentalsService,
+    private readonly subscription: SubscriptionService,
   ) {}
 
   @Get()
   @ApiOperation({
-    summary: "Biblioteca: comprados e alugados",
+    summary: "Biblioteca: comprados, alugados e do plano",
     description:
       "Exige login. `comprados`: jogos comprados na sessão, da compra mais nova para a mais antiga. " +
       "`alugados`: aluguéis (ativos, agendados, expirados e encerrados, nessa ordem). Os usuários de teste " +
       "começam com 2 jogos comprados (Torres de Cristal e Arena de Gelo) e 2 aluguéis (Reino de Quartzo, expirado, " +
-      "e Noite sem Lua, ativo); as contas do cadastro começam vazias. O reset dos dados de teste volta a esse estado.",
+      "e Noite sem Lua, ativo); as contas do cadastro começam vazias. O reset dos dados de teste volta a esse estado. " +
+      "`do_plano`: os jogos do plano da assinatura, em ordem de nome, com `acesso` true em `teste`, `ativa` e " +
+      "`cancelada` (dentro do período) e false em `pendente`; sem assinatura (ou `encerrada`), `acesso` false e " +
+      "lista vazia. Um jogo comprado que também está no plano aparece nas duas listas.",
   })
   @ApiOkResponse({ description: "Jogos comprados e alugados.", type: LibraryDto, example: EXEMPLO })
   @ApiUnauthorizedResponse({
@@ -86,7 +92,8 @@ export class LibraryController {
   async list(@CurrentSession() session: TestSession): Promise<Library> {
     const comprados = await this.state.library(session);
     const alugados = await this.rentals.list(session);
-    return { comprados, alugados, do_plano: { acesso: false, jogos: [] } }; // provisório: a Task 6 liga
+    const doPlano = await this.subscription.planLibrary(session);
+    return { comprados, alugados, do_plano: doPlano };
   }
 
   @Post(":jogo_id/play")
@@ -94,8 +101,11 @@ export class LibraryController {
   @ApiOperation({
     summary: "Jogar",
     description:
-      "Exige login. Funciona para jogo comprado ou com aluguel `ativo`. Aluguel `agendado` ou `expirado` " +
-      "responde 403; jogo que não está na biblioteca nem alugado, 404.",
+      "Exige login. Funciona para jogo comprado, com aluguel `ativo` ou incluso no plano de uma assinatura " +
+      "`teste`, `ativa` ou `cancelada` (dentro do período). Sem acesso: aluguel `agendado` ou `expirado` → 403 " +
+      "do aluguel (tem prioridade quando o jogo foi alugado); jogo de plano → 403 (assinatura pendente, jogo " +
+      "fora do plano atual ou sem assinatura, com o menor plano que inclui o jogo); jogo fora de qualquer " +
+      "plano, não comprado e nunca alugado → 404.",
   })
   @ApiParam({ name: "jogo_id", example: 20, description: "Id do jogo." })
   @ApiOkResponse({
@@ -104,7 +114,7 @@ export class LibraryController {
     example: { jogo: "Noite sem Lua", iniciado_em: "2026-12-07T15:00:00.000Z" },
   })
   @ApiForbiddenResponse({
-    description: "Aluguel agendado ou expirado.",
+    description: "Aluguel agendado ou expirado, ou jogo de plano sem acesso pela assinatura.",
     type: ProblemDetailsDto,
     examples: {
       agendado: {
@@ -115,10 +125,22 @@ export class LibraryController {
         summary: ALUGUEL_EXPIROU_JOGAR,
         value: { type: "about:blank", title: "Proibido", status: 403, detail: ALUGUEL_EXPIROU_JOGAR },
       },
+      pendente: {
+        summary: ACESSO_PENDENTE,
+        value: { type: "about:blank", title: "Proibido", status: 403, detail: ACESSO_PENDENTE },
+      },
+      foraDoPlano: {
+        summary: JOGO_DO_PREMIUM,
+        value: { type: "about:blank", title: "Proibido", status: 403, detail: JOGO_DO_PREMIUM },
+      },
+      semAssinatura: {
+        summary: ASSINE_BASICO,
+        value: { type: "about:blank", title: "Proibido", status: 403, detail: ASSINE_BASICO },
+      },
     },
   })
   @ApiNotFoundResponse({
-    description: "O jogo não está na biblioteca nem alugado.",
+    description: "O jogo não está na biblioteca, nunca foi alugado e não está em nenhum plano.",
     type: ProblemDetailsDto,
     example: { type: "about:blank", title: "Não encontrado", status: 404, detail: SEM_ACESSO },
   })

@@ -1,3 +1,5 @@
+import { randomUUID } from "node:crypto";
+import { brasiliaDay } from "@gamebug/shared";
 import type { PrismaClient } from "@prisma/client";
 import request from "supertest";
 import { vi } from "vitest";
@@ -43,5 +45,39 @@ export function relogio(prisma: PrismaClient) {
       throw new Error(`Alvo do relógio inválido: ${alvo.toISOString()}`);
     }
     await prisma.testSession.update({ where: { id: sessionId }, data: { clockOffsetSeconds: deslocamento } });
+  };
+}
+
+/** As rotas de acesso (Jogar, biblioteca, detalhe, carrinho, renovação e checkout) com o token de uma sessão. */
+export function acesso(server: Server, token: string) {
+  const auth = (r: request.Test) => r.set("Authorization", `Bearer ${token}`);
+  const carrinho = () => auth(request(server).get("/api/cart"));
+  return {
+    jogar: (id: number) => auth(request(server).post(`/api/library/${id}/play`)),
+    biblioteca: () => auth(request(server).get("/api/library")),
+    detalhe: (slug: string) => auth(request(server).get(`/api/games/${slug}`)),
+    carrinho,
+    alugar: async (jogo_id: number) => {
+      const hoje = brasiliaDay(new Date((await carrinho()).body.agora as string));
+      return auth(request(server).post("/api/cart/items")).send({
+        jogo_id,
+        tipo: "aluguel",
+        dias: 3,
+        inicio: hoje,
+      });
+    },
+    remover: (jogoId: number) => auth(request(server).delete(`/api/cart/items/${jogoId}`)),
+    renovar: (rentalId: string) =>
+      auth(request(server).post(`/api/rentals/${rentalId}/renew`)).send({ dias: 3 }),
+    pagar: async () => {
+      const total = (await carrinho()).body.total as number;
+      return auth(request(server).post("/api/checkout"))
+        .set("Idempotency-Key", randomUUID())
+        .send({
+          comprador: { nome: "Ana Teste", cpf: "529.982.247-25", email: "ana@example.com" },
+          pagamento: { tipo: "cartao", ...CARTAO, parcelas: 1 },
+          total_esperado: total,
+        });
+    },
   };
 }

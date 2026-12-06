@@ -24,6 +24,7 @@ import { ENV } from "../config/env.module";
 import type { Env } from "../config/env";
 import { CurrentSession } from "../sessions/current-session.decorator";
 import { CurrentSessionGuard } from "../sessions/current-session.guard";
+import { INCLUSO_NA_ASSINATURA } from "../subscription/rules";
 import {
   CARTAO_VENCIDO,
   CheckoutService,
@@ -188,11 +189,13 @@ export class CheckoutController {
   })
   @ApiConflictResponse({
     description:
-      "Carrinho vazio, ou o total mudou (o carrinho novo vem em `carrinho`; nenhum pedido é criado).",
+      "Carrinho vazio, aluguel ou renovação de jogo incluso na assinatura com acesso, ou o total mudou (o " +
+      "carrinho novo vem em `carrinho`; nenhum pedido é criado).",
     type: ProblemDetailsDto,
     examples: {
       vazio: problema(409, "Conflito", CARRINHO_VAZIO),
       precoMudou: problema(409, "Conflito", PRECO_MUDOU, { carrinho: CARRINHO_NOVO }),
+      inclusoNaAssinatura: problema(409, "Conflito", INCLUSO_NA_ASSINATURA),
     },
   })
   @ApiUnprocessableEntityResponse({

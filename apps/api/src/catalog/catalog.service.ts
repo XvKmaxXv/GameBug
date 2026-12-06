@@ -1,5 +1,6 @@
 import { HttpStatus, Inject, Injectable } from "@nestjs/common";
 import {
+  planIncludes,
   rentalStatus,
   type GameDetail,
   type GamesPage,
@@ -16,6 +17,7 @@ import { SLEEP, type Sleep } from "../common/sleep";
 import { ENV } from "../config/env.module";
 import type { Env } from "../config/env";
 import { PrismaService } from "../prisma/prisma.service";
+import { SubscriptionService } from "../subscription/subscription.service";
 import { normalizeText } from "./catalog-seed.service";
 import { GENRES } from "./data/genres";
 import { PLATFORMS } from "./data/platforms";
@@ -63,6 +65,7 @@ export class CatalogService {
     @Inject(ENV) private readonly env: Env,
     @Inject(SLEEP) private readonly sleep: Sleep,
     private readonly commerce: CommerceState,
+    private readonly subscription: SubscriptionService,
   ) {}
 
   /** Os 40 jogos fixos, lidos do banco uma vez e mantidos em memória. */
@@ -158,6 +161,7 @@ export class CatalogService {
         (!busca || v.row.searchText.includes(busca)) &&
         (!generos || v.row.genres.some((g) => generos.has(g.genreId))) &&
         (!query.plataforma || v.row.platforms.some((p) => p.platformId === query.plataforma)) &&
+        (!query.plano || v.row.planos.includes(query.plano)) &&
         // ⚠️ Bug proposital (CAT_FILTRO_PRECO_EXCLUSIVO): "menor que" em vez de "menor ou igual".
         (max === null || (exclusivo ? v.vigenteCentavos < max : v.vigenteCentavos <= max)),
     );
@@ -209,7 +213,7 @@ export class CatalogService {
       promocao_termina_em: v.terminaEm?.toISOString() ?? null,
       destaque: v.row.destaque,
       na_biblioteca: await this.naBiblioteca(v.row.id, session),
-      incluso_na_assinatura: false, // provisório: a Task 6 liga
+      incluso_na_assinatura: await this.inclusoNaAssinatura(v.row.planos, session),
       aluguel_atual: await this.aluguelAtual(v.row.id, session),
     };
   }
@@ -238,6 +242,13 @@ export class CatalogService {
       return { id: escolhido.r.id, status: escolhido.status, vence_em: escolhido.r.venceEm.toISOString() };
     }
     return null;
+  }
+
+  /** Com login, se a assinatura da sessão dá acesso ao jogo (o plano dela inclui o jogo). */
+  private async inclusoNaAssinatura(planos: string[], session: TestSession | undefined): Promise<boolean> {
+    if (!session) return false;
+    const { plano, acesso } = await this.subscription.planAccess(session);
+    return acesso && plano !== null && planIncludes(plano, planos as GameDetail["planos"]);
   }
 
   /** Com login, se o jogo está na biblioteca da sessão (cria o estado inicial da compra, se faltar). */
