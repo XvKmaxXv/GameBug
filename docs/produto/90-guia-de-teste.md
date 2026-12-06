@@ -75,7 +75,7 @@ Toda data de aluguel segue o **horário de Brasília** (UTC−3 fixo, sem horár
 - Toda data da assinatura é um dia de **horário de Brasília**, pelo relógio da sessão. Veja o dia atual em `hoje` (`GET /api/plans`, com login) e a hora em `GET /api/test/clock`.
 - **Fim do teste grátis:** comece o teste (7 dias) e avance o relógio até 00:00 do dia hoje + 7 (por exemplo, `{ "dias": 7 }` logo depois de assinar, passando da meia-noite): a próxima leitura cobra o plano e a assinatura vira `ativa`. Um dia antes ela ainda é `teste`.
 - **Renovação:** assine sem teste e avance um mês: a cobrança `AS-0002` aparece em `GET /api/subscription/charges`. Avançar vários meses de uma vez processa uma cobrança por mês.
-- **Dia 31:** avance o relógio até um dia 31, assine sem teste e avance 1 mês, depois mais 1: a cobrança cai no último dia do mês curto e volta ao dia 31 no mês seguinte.
+- **Dia 31:** avance o relógio até 31/01 e assine sem teste. Avance até 01/03: a cobrança cai em 28/02, o último dia do mês curto. Avance até 01/04: a próxima cobrança volta ao dia 31, em 31/03.
 - **Pendência:** assine com o cartão `4000 0000 0000 0341` (aprova ao assinar) e avance um mês: a renovação é recusada e a assinatura fica `pendente`, sem acesso aos jogos do plano. "Pagar agora" recusa de novo; a saída é trocar o cartão (`PUT /api/subscription/card`). Avançando 7 dias a partir da recusa, a assinatura é `encerrada`.
 - **Cartão que vence:** assine com uma validade próxima (como `12/26`) e avance o relógio para depois dela: a renovação recusa com "Cartão vencido.".
 - **Upgrade proporcional:** faça o upgrade no meio do período e compare o valor cobrado com `(4990 − 2990) × dias_restantes ÷ dias_no_periodo`.

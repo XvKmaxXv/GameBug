@@ -3,7 +3,7 @@ import type { BugCatalog } from "./catalog";
 
 export type PackName = "auth" | "checkout" | "rental" | "subscription" | "visual" | "slow" | "flaky";
 
-/** Pacotes fixos de bugs dos usuários de teste (assinatura ainda vazio). */
+/** Pacotes fixos de bugs dos usuários de teste. */
 export const PACKS: Readonly<Record<PackName, readonly string[]>> = {
   auth: [
     "AUTH_LOGOUT_NAO_REVOGA",
@@ -39,7 +39,20 @@ export const PACKS: Readonly<Record<PackName, readonly string[]>> = {
     "RNT_LISTA_LENTA",
     "RNT_DIAS_RESTANTES_NEGATIVO",
   ],
-  subscription: [],
+  subscription: [
+    "SUB_UPGRADE_SEM_PROPORCIONAL",
+    "SUB_DOWNGRADE_IMEDIATO",
+    "SUB_TESTE_REPETIDO",
+    "SUB_CANCELA_CORTA_ACESSO",
+    "SUB_ANCORA_DERIVA",
+    "SUB_TESTE_COBRA_CEDO",
+    "SUB_RECUSA_MANTEM_ACESSO",
+    "SUB_ALUGA_JOGO_DO_PLANO",
+    "SUB_SELO_PLANO_TROCADO",
+    "SUB_DIALOGO_SEM_FOCO",
+    "SUB_ASSINAR_LENTO",
+    "SUB_VALOR_EM_CENTAVOS",
+  ],
   visual: ["CAT_CAPA_TROCADA", "CAT_PRECO_CORTADO", "CAT_ESTRELAS_ARREDONDADAS"],
   slow: ["CAT_BUSCA_LENTA", "CAT_AVALIACOES_LENTAS"],
   flaky: ["CAT_LISTA_FALHA_INTERMITENTE", "CAT_AVALIACAO_DUPLICADA"],

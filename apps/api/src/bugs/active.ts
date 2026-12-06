@@ -43,7 +43,19 @@ export type BugCode =
   | "RNT_TOTAL_NAO_ATUALIZA"
   | "RNT_CALENDARIO_SEM_TECLADO"
   | "RNT_LISTA_LENTA"
-  | "RNT_DIAS_RESTANTES_NEGATIVO";
+  | "RNT_DIAS_RESTANTES_NEGATIVO"
+  | "SUB_UPGRADE_SEM_PROPORCIONAL"
+  | "SUB_DOWNGRADE_IMEDIATO"
+  | "SUB_TESTE_REPETIDO"
+  | "SUB_CANCELA_CORTA_ACESSO"
+  | "SUB_ANCORA_DERIVA"
+  | "SUB_TESTE_COBRA_CEDO"
+  | "SUB_RECUSA_MANTEM_ACESSO"
+  | "SUB_ALUGA_JOGO_DO_PLANO"
+  | "SUB_SELO_PLANO_TROCADO"
+  | "SUB_DIALOGO_SEM_FOCO"
+  | "SUB_ASSINAR_LENTO"
+  | "SUB_VALOR_EM_CENTAVOS";
 
 /** Contas do cadastro com este domínio recebem os bugs de autenticação (documentado no guia de teste). */
 export const AUTH_BUG_DOMAIN = "@auth-bug.test";
