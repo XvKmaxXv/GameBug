@@ -433,6 +433,52 @@
         ],
         "type": "object"
       },
+      "CreateSubscriptionDto": {
+        "properties": {
+          "cartao": {
+            "properties": {
+              "cvv": {
+                "pattern": "^\\d{3}$",
+                "type": "string"
+              },
+              "nome": {
+                "maxLength": 50,
+                "minLength": 3,
+                "type": "string"
+              },
+              "numero": {
+                "type": "string"
+              },
+              "validade": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "numero",
+              "nome",
+              "validade",
+              "cvv"
+            ],
+            "type": "object"
+          },
+          "plano": {
+            "enum": [
+              "basico",
+              "premium"
+            ],
+            "type": "string"
+          },
+          "teste_gratis": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "plano",
+          "teste_gratis",
+          "cartao"
+        ],
+        "type": "object"
+      },
       "EmailRequestDto": {
         "properties": {
           "email": {
@@ -1687,6 +1733,43 @@
         },
         "type": "object"
       },
+      "PlanDto": {
+        "properties": {
+          "hoje": {
+            "type": "string"
+          },
+          "id": {
+            "enum": [
+              "basico",
+              "premium"
+            ],
+            "type": "string"
+          },
+          "jogos_inclusos": {
+            "type": "integer"
+          },
+          "nome": {
+            "type": "string"
+          },
+          "preco": {
+            "type": "number"
+          },
+          "teste_gratis_dias": {
+            "type": "integer"
+          },
+          "teste_gratis_disponivel": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "nome",
+          "preco",
+          "jogos_inclusos",
+          "teste_gratis_dias"
+        ],
+        "type": "object"
+      },
       "PlayDto": {
         "properties": {
           "iniciado_em": {
@@ -2020,6 +2103,324 @@
         "required": [
           "nonce",
           "tokens"
+        ],
+        "type": "object"
+      },
+      "SubscriptionDto": {
+        "properties": {
+          "acesso_ate": {
+            "nullable": true,
+            "type": "string"
+          },
+          "cartao": {
+            "properties": {
+              "final": {
+                "type": "string"
+              },
+              "validade": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "final",
+              "validade"
+            ],
+            "type": "object"
+          },
+          "dia_ancora": {
+            "type": "integer"
+          },
+          "downgrade_para": {
+            "enum": [
+              "basico",
+              "premium"
+            ],
+            "nullable": true,
+            "type": "string"
+          },
+          "encerrada_em": {
+            "nullable": true,
+            "type": "string"
+          },
+          "hoje": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "iniciada_em": {
+            "type": "string"
+          },
+          "motivo_recusa": {
+            "nullable": true,
+            "type": "string"
+          },
+          "pendente_desde": {
+            "nullable": true,
+            "type": "string"
+          },
+          "periodo_fim": {
+            "type": "string"
+          },
+          "periodo_inicio": {
+            "type": "string"
+          },
+          "plano": {
+            "enum": [
+              "basico",
+              "premium"
+            ],
+            "type": "string"
+          },
+          "proxima_cobranca": {
+            "nullable": true,
+            "properties": {
+              "data": {
+                "type": "string"
+              },
+              "plano": {
+                "enum": [
+                  "basico",
+                  "premium"
+                ],
+                "type": "string"
+              },
+              "valor": {
+                "type": "number"
+              }
+            },
+            "required": [
+              "data",
+              "valor",
+              "plano"
+            ],
+            "type": "object"
+          },
+          "status": {
+            "enum": [
+              "teste",
+              "ativa",
+              "cancelada",
+              "pendente",
+              "encerrada"
+            ],
+            "type": "string"
+          },
+          "teste_ate": {
+            "nullable": true,
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "plano",
+          "status",
+          "iniciada_em",
+          "teste_ate",
+          "periodo_inicio",
+          "periodo_fim",
+          "proxima_cobranca",
+          "dia_ancora",
+          "acesso_ate",
+          "downgrade_para",
+          "pendente_desde",
+          "motivo_recusa",
+          "encerrada_em",
+          "cartao",
+          "hoje"
+        ],
+        "type": "object"
+      },
+      "SubscriptionResultDto": {
+        "properties": {
+          "assinatura": {
+            "properties": {
+              "acesso_ate": {
+                "nullable": true,
+                "type": "string"
+              },
+              "cartao": {
+                "properties": {
+                  "final": {
+                    "type": "string"
+                  },
+                  "validade": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "final",
+                  "validade"
+                ],
+                "type": "object"
+              },
+              "dia_ancora": {
+                "type": "integer"
+              },
+              "downgrade_para": {
+                "enum": [
+                  "basico",
+                  "premium"
+                ],
+                "nullable": true,
+                "type": "string"
+              },
+              "encerrada_em": {
+                "nullable": true,
+                "type": "string"
+              },
+              "hoje": {
+                "type": "string"
+              },
+              "id": {
+                "type": "string"
+              },
+              "iniciada_em": {
+                "type": "string"
+              },
+              "motivo_recusa": {
+                "nullable": true,
+                "type": "string"
+              },
+              "pendente_desde": {
+                "nullable": true,
+                "type": "string"
+              },
+              "periodo_fim": {
+                "type": "string"
+              },
+              "periodo_inicio": {
+                "type": "string"
+              },
+              "plano": {
+                "enum": [
+                  "basico",
+                  "premium"
+                ],
+                "type": "string"
+              },
+              "proxima_cobranca": {
+                "nullable": true,
+                "properties": {
+                  "data": {
+                    "type": "string"
+                  },
+                  "plano": {
+                    "enum": [
+                      "basico",
+                      "premium"
+                    ],
+                    "type": "string"
+                  },
+                  "valor": {
+                    "type": "number"
+                  }
+                },
+                "required": [
+                  "data",
+                  "valor",
+                  "plano"
+                ],
+                "type": "object"
+              },
+              "status": {
+                "enum": [
+                  "teste",
+                  "ativa",
+                  "cancelada",
+                  "pendente",
+                  "encerrada"
+                ],
+                "type": "string"
+              },
+              "teste_ate": {
+                "nullable": true,
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "plano",
+              "status",
+              "iniciada_em",
+              "teste_ate",
+              "periodo_inicio",
+              "periodo_fim",
+              "proxima_cobranca",
+              "dia_ancora",
+              "acesso_ate",
+              "downgrade_para",
+              "pendente_desde",
+              "motivo_recusa",
+              "encerrada_em",
+              "cartao",
+              "hoje"
+            ],
+            "type": "object"
+          },
+          "cobranca": {
+            "nullable": true,
+            "properties": {
+              "cartao_final": {
+                "type": "string"
+              },
+              "data": {
+                "type": "string"
+              },
+              "id": {
+                "type": "string"
+              },
+              "motivo": {
+                "nullable": true,
+                "type": "string"
+              },
+              "numero": {
+                "type": "string"
+              },
+              "plano": {
+                "enum": [
+                  "basico",
+                  "premium"
+                ],
+                "type": "string"
+              },
+              "status": {
+                "enum": [
+                  "aprovada",
+                  "recusada"
+                ],
+                "type": "string"
+              },
+              "tipo": {
+                "enum": [
+                  "assinatura",
+                  "renovacao",
+                  "upgrade",
+                  "pendencia"
+                ],
+                "type": "string"
+              },
+              "valor": {
+                "type": "number"
+              }
+            },
+            "required": [
+              "id",
+              "numero",
+              "data",
+              "tipo",
+              "plano",
+              "valor",
+              "status",
+              "motivo",
+              "cartao_final"
+            ],
+            "type": "object"
+          }
+        },
+        "required": [
+          "assinatura",
+          "cobranca"
         ],
         "type": "object"
       }
@@ -5481,6 +5882,97 @@
         ]
       }
     },
+    "/api/plans": {
+      "get": {
+        "description": "Rota aberta. Os 2 planos da assinatura, com o preço mensal em reais, o número de jogos inclusos (campo `planos` do catálogo) e os dias do teste grátis. Com login, cada plano ganha `hoje` (o dia de Brasília do relógio da sessão) e `teste_gratis_disponivel` (`true` enquanto a caixa de areia nunca assinou; o reset devolve o direito). Com login, as renovações vencidas são processadas antes.",
+        "operationId": "PlansController_list",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "examples": {
+                  "logado": {
+                    "summary": "Com login",
+                    "value": [
+                      {
+                        "hoje": "2026-12-05",
+                        "id": "basico",
+                        "jogos_inclusos": 10,
+                        "nome": "Básico",
+                        "preco": 29.9,
+                        "teste_gratis_dias": 7,
+                        "teste_gratis_disponivel": true
+                      },
+                      {
+                        "hoje": "2026-12-05",
+                        "id": "premium",
+                        "jogos_inclusos": 20,
+                        "nome": "Premium",
+                        "preco": 49.9,
+                        "teste_gratis_dias": 7,
+                        "teste_gratis_disponivel": true
+                      }
+                    ]
+                  },
+                  "visitante": {
+                    "summary": "Sem login",
+                    "value": [
+                      {
+                        "id": "basico",
+                        "jogos_inclusos": 10,
+                        "nome": "Básico",
+                        "preco": 29.9,
+                        "teste_gratis_dias": 7
+                      },
+                      {
+                        "id": "premium",
+                        "jogos_inclusos": 20,
+                        "nome": "Premium",
+                        "preco": 49.9,
+                        "teste_gratis_dias": 7
+                      }
+                    ]
+                  }
+                },
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/PlanDto"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Os planos."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "Sessão expirada ou inválida.",
+                  "status": 401,
+                  "title": "Não autenticado",
+                  "type": "about:blank"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "Token presente, mas vencido ou inválido."
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Listar os planos",
+        "tags": [
+          "Assinatura"
+        ]
+      }
+    },
     "/api/platforms": {
       "get": {
         "description": "Opções do filtro de plataforma.",
@@ -5917,6 +6409,419 @@
         "summary": "Configuração de apresentação da sessão",
         "tags": [
           "Sistema"
+        ]
+      }
+    },
+    "/api/subscription": {
+      "get": {
+        "description": "Exige login. A assinatura atual: a não encerrada, ou a última encerrada. Antes de responder, processa em ordem as datas já chegadas no relógio da sessão: a cobrança da renovação no cartão salvo às 00:00 (Brasília) do dia de cobrança (aprovada → `ativa` e novo período; recusada → `pendente`), o fim do cancelamento (`encerrada`) e o fim da pendência, 7 dias depois da recusa (`encerrada`). `proxima_cobranca` é null na cancelada, na pendente e na encerrada; `acesso_ate` só na cancelada; `pendente_desde` e `motivo_recusa` só na pendente. `hoje` é o dia de Brasília do relógio da sessão.",
+        "operationId": "SubscriptionController_get",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "examples": {
+                  "ativa": {
+                    "summary": "Ativa",
+                    "value": {
+                      "acesso_ate": null,
+                      "cartao": {
+                        "final": "1111",
+                        "validade": "12/30"
+                      },
+                      "dia_ancora": 31,
+                      "downgrade_para": null,
+                      "encerrada_em": null,
+                      "hoje": "2027-01-31",
+                      "id": "3d6f1b2a-8c4e-4f7a-9b1d-5e2c7a9f0b13",
+                      "iniciada_em": "2027-01-31",
+                      "motivo_recusa": null,
+                      "pendente_desde": null,
+                      "periodo_fim": "2027-02-27",
+                      "periodo_inicio": "2027-01-31",
+                      "plano": "basico",
+                      "proxima_cobranca": {
+                        "data": "2027-02-28",
+                        "plano": "basico",
+                        "valor": 29.9
+                      },
+                      "status": "ativa",
+                      "teste_ate": null
+                    }
+                  },
+                  "pendente": {
+                    "summary": "Renovação recusada",
+                    "value": {
+                      "acesso_ate": null,
+                      "cartao": {
+                        "final": "0341",
+                        "validade": "12/30"
+                      },
+                      "dia_ancora": 31,
+                      "downgrade_para": null,
+                      "encerrada_em": null,
+                      "hoje": "2027-03-01",
+                      "id": "3d6f1b2a-8c4e-4f7a-9b1d-5e2c7a9f0b13",
+                      "iniciada_em": "2027-01-31",
+                      "motivo_recusa": "Pagamento recusado pelo emissor.",
+                      "pendente_desde": "2027-02-28",
+                      "periodo_fim": "2027-02-27",
+                      "periodo_inicio": "2027-01-31",
+                      "plano": "basico",
+                      "proxima_cobranca": null,
+                      "status": "pendente",
+                      "teste_ate": null
+                    }
+                  },
+                  "teste": {
+                    "summary": "No teste grátis",
+                    "value": {
+                      "acesso_ate": null,
+                      "cartao": {
+                        "final": "1111",
+                        "validade": "12/30"
+                      },
+                      "dia_ancora": 12,
+                      "downgrade_para": null,
+                      "encerrada_em": null,
+                      "hoje": "2026-12-05",
+                      "id": "3d6f1b2a-8c4e-4f7a-9b1d-5e2c7a9f0b13",
+                      "iniciada_em": "2026-12-05",
+                      "motivo_recusa": null,
+                      "pendente_desde": null,
+                      "periodo_fim": "2026-12-11",
+                      "periodo_inicio": "2026-12-05",
+                      "plano": "premium",
+                      "proxima_cobranca": {
+                        "data": "2026-12-12",
+                        "plano": "premium",
+                        "valor": 49.9
+                      },
+                      "status": "teste",
+                      "teste_ate": "2026-12-11"
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/SubscriptionDto"
+                }
+              }
+            },
+            "description": "A assinatura."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "Sessão expirada ou inválida.",
+                  "status": 401,
+                  "title": "Não autenticado",
+                  "type": "about:blank"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "Sem sessão válida."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "Você não tem assinatura.",
+                  "status": 404,
+                  "title": "Não encontrado",
+                  "type": "about:blank"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "A caixa de areia nunca assinou."
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Ver a assinatura",
+        "tags": [
+          "Assinatura"
+        ]
+      },
+      "post": {
+        "description": "Exige login. Com `teste_gratis: true`: status `teste`, sem cobrança; o teste cobre hoje e os 6 dias seguintes, e a primeira cobrança é às 00:00 (Brasília) de hoje + 7 (o dia âncora é o dessa data). O teste vale uma vez por caixa de areia, só para quem nunca assinou nela (o reset devolve). O cartão é verificado mas não cobrado. Sem teste: cobra o plano na hora (cobrança `AS-XXXX` do tipo `assinatura`); aprovado → `ativa`, período de hoje até a véspera do mesmo dia do mês seguinte (no mês sem esse dia, o último dia do mês), e o dia âncora é o de hoje. Cartões: `4000 0000 0000 0002` (recusado pelo emissor) e `4000 0000 0000 9995` (saldo insuficiente) recusam com **402** e nada é criado; `4000 0000 0000 0341` aprova agora mas recusa toda cobrança no cartão salvo (as renovações); qualquer outro número válido aprova. O cartão vale até o último dia do mês da validade, no relógio da sessão. Só o final e a validade do cartão são guardados, nunca o número inteiro nem o CVV.",
+        "operationId": "SubscriptionController_subscribe",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "examples": {
+                "semTeste": {
+                  "summary": "Básico sem teste grátis",
+                  "value": {
+                    "cartao": {
+                      "cvv": "123",
+                      "nome": "ANA TESTE",
+                      "numero": "4111 1111 1111 1111",
+                      "validade": "12/30"
+                    },
+                    "plano": "basico",
+                    "teste_gratis": false
+                  }
+                },
+                "teste": {
+                  "summary": "Premium com teste grátis",
+                  "value": {
+                    "cartao": {
+                      "cvv": "123",
+                      "nome": "ANA TESTE",
+                      "numero": "4111 1111 1111 1111",
+                      "validade": "12/30"
+                    },
+                    "plano": "premium",
+                    "teste_gratis": true
+                  }
+                }
+              },
+              "schema": {
+                "$ref": "#/components/schemas/CreateSubscriptionDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "examples": {
+                  "semTeste": {
+                    "summary": "Sem teste grátis",
+                    "value": {
+                      "assinatura": {
+                        "acesso_ate": null,
+                        "cartao": {
+                          "final": "1111",
+                          "validade": "12/30"
+                        },
+                        "dia_ancora": 31,
+                        "downgrade_para": null,
+                        "encerrada_em": null,
+                        "hoje": "2027-01-31",
+                        "id": "3d6f1b2a-8c4e-4f7a-9b1d-5e2c7a9f0b13",
+                        "iniciada_em": "2027-01-31",
+                        "motivo_recusa": null,
+                        "pendente_desde": null,
+                        "periodo_fim": "2027-02-27",
+                        "periodo_inicio": "2027-01-31",
+                        "plano": "basico",
+                        "proxima_cobranca": {
+                          "data": "2027-02-28",
+                          "plano": "basico",
+                          "valor": 29.9
+                        },
+                        "status": "ativa",
+                        "teste_ate": null
+                      },
+                      "cobranca": {
+                        "cartao_final": "1111",
+                        "data": "2027-01-31T13:00:00.000Z",
+                        "id": "8a2e4c6b-1d3f-4a5b-9c7d-0e1f2a3b4c5d",
+                        "motivo": null,
+                        "numero": "AS-0001",
+                        "plano": "basico",
+                        "status": "aprovada",
+                        "tipo": "assinatura",
+                        "valor": 29.9
+                      }
+                    }
+                  },
+                  "teste": {
+                    "summary": "Com teste grátis",
+                    "value": {
+                      "assinatura": {
+                        "acesso_ate": null,
+                        "cartao": {
+                          "final": "1111",
+                          "validade": "12/30"
+                        },
+                        "dia_ancora": 12,
+                        "downgrade_para": null,
+                        "encerrada_em": null,
+                        "hoje": "2026-12-05",
+                        "id": "3d6f1b2a-8c4e-4f7a-9b1d-5e2c7a9f0b13",
+                        "iniciada_em": "2026-12-05",
+                        "motivo_recusa": null,
+                        "pendente_desde": null,
+                        "periodo_fim": "2026-12-11",
+                        "periodo_inicio": "2026-12-05",
+                        "plano": "premium",
+                        "proxima_cobranca": {
+                          "data": "2026-12-12",
+                          "plano": "premium",
+                          "valor": 49.9
+                        },
+                        "status": "teste",
+                        "teste_ate": "2026-12-11"
+                      },
+                      "cobranca": null
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/SubscriptionResultDto"
+                }
+              }
+            },
+            "description": "Assinatura criada; `cobranca` é null no teste grátis."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "Sessão expirada ou inválida.",
+                  "status": 401,
+                  "title": "Não autenticado",
+                  "type": "about:blank"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "Sem sessão válida."
+          },
+          "402": {
+            "content": {
+              "application/json": {
+                "examples": {
+                  "emissor": {
+                    "summary": "Pagamento recusado pelo emissor.",
+                    "value": {
+                      "detail": "Pagamento recusado pelo emissor.",
+                      "status": 402,
+                      "title": "Pagamento recusado",
+                      "type": "about:blank"
+                    }
+                  },
+                  "saldo": {
+                    "summary": "Saldo insuficiente.",
+                    "value": {
+                      "detail": "Saldo insuficiente.",
+                      "status": 402,
+                      "title": "Pagamento recusado",
+                      "type": "about:blank"
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "Cartão recusado. Nada é criado."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "examples": {
+                  "jaTem": {
+                    "summary": "Você já tem uma assinatura.",
+                    "value": {
+                      "detail": "Você já tem uma assinatura.",
+                      "status": 409,
+                      "title": "Conflito",
+                      "type": "about:blank"
+                    }
+                  },
+                  "testeUsado": {
+                    "summary": "Você já usou o teste grátis.",
+                    "value": {
+                      "detail": "Você já usou o teste grátis.",
+                      "status": 409,
+                      "title": "Conflito",
+                      "type": "about:blank"
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "Já tem assinatura não encerrada, ou pediu o teste grátis depois de já ter assinado."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "examples": {
+                  "numero": {
+                    "summary": "Os dados enviados são inválidos.",
+                    "value": {
+                      "detail": "Os dados enviados são inválidos.",
+                      "errors": [
+                        {
+                          "campo": "cartao.numero",
+                          "mensagem": "Número de cartão inválido."
+                        }
+                      ],
+                      "status": 422,
+                      "title": "Dados inválidos",
+                      "type": "about:blank"
+                    }
+                  },
+                  "plano": {
+                    "summary": "Os dados enviados são inválidos.",
+                    "value": {
+                      "detail": "Os dados enviados são inválidos.",
+                      "errors": [
+                        {
+                          "campo": "plano",
+                          "mensagem": "Escolha o plano basico ou premium."
+                        }
+                      ],
+                      "status": 422,
+                      "title": "Dados inválidos",
+                      "type": "about:blank"
+                    }
+                  },
+                  "vencido": {
+                    "summary": "Os dados enviados são inválidos.",
+                    "value": {
+                      "detail": "Os dados enviados são inválidos.",
+                      "errors": [
+                        {
+                          "campo": "cartao.validade",
+                          "mensagem": "Cartão vencido."
+                        }
+                      ],
+                      "status": 422,
+                      "title": "Dados inválidos",
+                      "type": "about:blank"
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "Corpo inválido (campo a campo em `errors`): plano fora de `basico`/`premium`, `teste_gratis` não booleano, cartão com formato inválido (as regras do checkout) ou vencido."
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Assinar",
+        "tags": [
+          "Assinatura"
         ]
       }
     },

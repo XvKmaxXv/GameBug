@@ -12,6 +12,7 @@ import { PrismaModule } from "./prisma/prisma.module";
 import { SandboxModule } from "./sandbox/sandbox.module";
 import { SessionFlagsModule } from "./session-flags/session-flags.module";
 import { SessionsModule } from "./sessions/sessions.module";
+import { SubscriptionModule } from "./subscription/subscription.module";
 import { TestToolsModule } from "./test-tools/test-tools.module";
 
 function canResolve(id: string): boolean {
@@ -47,6 +48,7 @@ function canResolve(id: string): boolean {
     AccountsModule,
     CatalogModule,
     CommerceModule,
+    SubscriptionModule,
     SandboxModule,
     TestToolsModule,
     SessionFlagsModule,

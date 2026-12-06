@@ -11,8 +11,8 @@ const dia = z.string();
 export const planSchema = z.object({
   id: planoEnum,
   nome: z.string(),
-  /** Preço mensal em centavos. */
-  preco: z.number().int(),
+  /** Preço mensal em reais (2 casas). */
+  preco: z.number(),
   jogos_inclusos: z.number().int(),
   teste_gratis_dias: z.number().int(),
   /** Só com login. */
@@ -30,7 +30,8 @@ export const subscriptionSchema = z.object({
   teste_ate: dia.nullable(),
   periodo_inicio: dia,
   periodo_fim: dia,
-  proxima_cobranca: z.object({ data: dia, valor: z.number().int(), plano: planoEnum }).nullable(),
+  /** `valor` em reais (2 casas). */
+  proxima_cobranca: z.object({ data: dia, valor: z.number(), plano: planoEnum }).nullable(),
   dia_ancora: z.number().int(),
   acesso_ate: dia.nullable(),
   downgrade_para: planoEnum.nullable(),
@@ -46,10 +47,12 @@ export type Subscription = z.infer<typeof subscriptionSchema>;
 export const chargeSchema = z.object({
   id: z.string(),
   numero: z.string(),
-  data: dia,
+  /** Instante ISO da cobrança (renovação: 00:00 de Brasília do dia de cobrança). */
+  data: z.string(),
   tipo: z.enum(["assinatura", "renovacao", "upgrade", "pendencia"]),
   plano: planoEnum,
-  valor: z.number().int(),
+  /** Em reais (2 casas). */
+  valor: z.number(),
   status: z.enum(["aprovada", "recusada"]),
   motivo: z.string().nullable(),
   cartao_final: z.string(),

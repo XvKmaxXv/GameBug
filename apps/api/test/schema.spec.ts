@@ -60,3 +60,21 @@ describe("esquema da compra", () => {
       expect(cols).toContain(c);
   });
 });
+
+describe("esquema da assinatura", () => {
+  it("tabelas da assinatura existem", async () => {
+    const rows = await prisma.$queryRaw<{ table_name: string }[]>`
+      SELECT table_name FROM information_schema.tables WHERE table_schema = 'public'`;
+    const nomes = rows.map((r) => r.table_name);
+    for (const t of ["subscriptions", "subscription_charges"]) expect(nomes).toContain(t);
+  });
+
+  it("do cartão, só o final, a validade e o resultado das renovações", async () => {
+    const cols = await columns("subscriptions");
+    expect(cols.filter((c) => c.startsWith("cartao"))).toEqual([
+      "cartao_final",
+      "cartao_recusa_renovacao",
+      "cartao_validade",
+    ]);
+  });
+});

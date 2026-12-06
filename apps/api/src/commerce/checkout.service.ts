@@ -28,6 +28,7 @@ import {
   compraLine,
   toPriced,
 } from "./cart.service";
+import { CARTAO_VENCIDO, cardOutcome, refusalByLast4 } from "./cards";
 import { CARRINHO_VAZIO, COUPONS } from "./coupons";
 import { orderConfirmedEmail, pixPendingEmail } from "./emails";
 import { CommerceState, numeroPedido } from "./initial-state";
@@ -36,9 +37,7 @@ import { INICIO_JA_PASSOU } from "./rental-rules";
 import { RentalsService } from "./rentals.service";
 
 export const PRECO_MUDOU = "Os preços mudaram. Confira o novo total.";
-export const RECUSADO_EMISSOR = "Pagamento recusado pelo emissor.";
-export const SALDO_INSUFICIENTE = "Saldo insuficiente.";
-export const CARTAO_VENCIDO = "Cartão vencido.";
+export { CARTAO_VENCIDO, RECUSADO_EMISSOR, SALDO_INSUFICIENTE } from "./cards";
 export const PARCELAS_INDISPONIVEIS =
   "Parcelamento indisponível para este total: a parcela mínima é R$ 10,00.";
 export const DADOS_INVALIDOS = "Os dados enviados são inválidos.";
@@ -47,17 +46,6 @@ export const DADOS_INVALIDOS = "Os dados enviados são inválidos.";
 export const PIX_MINUTOS = 30;
 /** Janela do carrinho retido do CHK_PAGAMENTO_DUPLICADO, em hora real. */
 export const JANELA_DUPLICADO_MS = 3000;
-
-/** Cartões mágicos recusados (docs/produto/05-carrinho-e-compra.md). Qualquer outro número válido aprova. */
-const RECUSAS: Readonly<Record<string, string>> = {
-  "4000000000000002": RECUSADO_EMISSOR,
-  "4000000000009995": SALDO_INSUFICIENTE,
-};
-/** Motivo de um pedido recusado, pelos 4 últimos dígitos (só os cartões mágicos recusam). */
-const RECUSA_POR_FINAL: Readonly<Record<string, string>> = {
-  "0002": RECUSADO_EMISSOR,
-  "9995": SALDO_INSUFICIENTE,
-};
 
 export const INCLUDE = {
   items: { include: { game: true }, orderBy: { id: "asc" } },
@@ -252,7 +240,7 @@ export class CheckoutService {
     });
     if (existente) {
       return existente.status === "recusado"
-        ? { tipo: "recusado", motivo: RECUSA_POR_FINAL[existente.cartaoFinal ?? ""] ?? RECUSADO_EMISSOR }
+        ? { tipo: "recusado", motivo: refusalByLast4(existente.cartaoFinal ?? "") }
         : { tipo: "pedido", order: existente, criado: false };
     }
 
@@ -260,7 +248,7 @@ export class CheckoutService {
     const { pagamento, comprador } = body;
     const cartao = pagamento.tipo === "cartao" ? pagamento : null;
     const numeroCartao = cartao ? cartao.numero.replace(/ /g, "") : null;
-    const recusa = numeroCartao ? (RECUSAS[numeroCartao] ?? null) : null;
+    const recusa = numeroCartao ? cardOutcome(numeroCartao).recusaImediata : null;
 
     // 2. Validade (o formato e o mês 01-12 o schema já garantiu).
     // ⚠️ Bug proposital (CHK_VALIDADE_PASSADA): aceita cartão com validade no passado.
