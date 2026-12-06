@@ -219,6 +219,7 @@ Tag nova **"Assinatura"**; "Biblioteca", "Catálogo" e "Carrinho e Checkout" gan
 | `GET /api/games` | Ganha o filtro `plano=basico|premium` |
 
 - **Assinatura na resposta:** `id`, `plano`, `status`, `iniciada_em`, `teste_ate` (último dia do teste, ou null), `periodo_inicio`, `periodo_fim` (último dia do período atual), `proxima_cobranca` (`{ data, valor, plano }` ou null quando cancelada, pendente ou encerrada), `dia_ancora`, `acesso_ate` (último dia com acesso, só na cancelada), `downgrade_para` (`"basico"` ou null), `pendente_desde` e `motivo_recusa` (só na pendente), `encerrada_em`, `cartao` (`{ final, validade }`).
+- **`hoje`:** `GET /api/plans` (com login) e a assinatura na resposta trazem `hoje`, o dia de Brasília do relógio da sessão (`AAAA-MM-DD`). A tela usa esse dia no resumo do teste grátis e no valor proporcional do upgrade.
 - **Cobrança na resposta:** `id`, `numero` (`AS-0001`, sequencial na caixa de areia), `data`, `tipo` (`assinatura`, `renovacao`, `upgrade`, `pendencia`), `plano`, `valor`, `status` (`aprovada`, `recusada`), `motivo` (na recusada), `cartao_final`.
 - Validação → **422**: `plano` fora de `basico`/`premium`, `teste_gratis` não booleano, cartão com formato inválido (mesmas regras do checkout).
 - Pagamento recusado → **402** com o motivo, como no checkout.
