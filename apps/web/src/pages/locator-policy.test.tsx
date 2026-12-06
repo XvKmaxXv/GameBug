@@ -1,3 +1,4 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, describe, expect, test, vi } from "vitest";
@@ -9,6 +10,7 @@ import { InboxMessagePage } from "./InboxMessagePage";
 import { InboxPage } from "./InboxPage";
 import { LOCATOR_POLICY } from "./locator-policy";
 import { MySessionPage } from "./MySessionPage";
+import { ProfilePage } from "./ProfilePage";
 import { ResetPasswordPage } from "./ResetPasswordPage";
 
 const auth: AuthValue = {
@@ -40,6 +42,7 @@ const SEM_NADA: [string, () => JSX.Element][] = [
   ["/inbox", () => <InboxPage />],
   ["/inbox/:id", () => <InboxMessagePage />],
   ["/minha-sessao", () => <MySessionPage />],
+  ["/perfil", () => <ProfilePage />],
 ];
 
 afterEach(() => vi.unstubAllGlobals());
@@ -56,6 +59,7 @@ describe("política de localizadores", () => {
       "/inbox": "sem_nada",
       "/inbox/:id": "sem_nada",
       "/minha-sessao": "sem_nada",
+      "/perfil": "sem_nada",
       "/jogos": "com_testid",
       "/jogos/:slug": "sem_nada",
       "/carrinho": "com_testid",
@@ -74,11 +78,13 @@ describe("política de localizadores", () => {
     expect(LOCATOR_POLICY[rota]).toBe("sem_nada");
     mockApi({});
     const { container } = render(
-      <AuthContext.Provider value={auth}>
-        <MemoryRouter>
-          <Tela />
-        </MemoryRouter>
-      </AuthContext.Provider>,
+      <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+        <AuthContext.Provider value={auth}>
+          <MemoryRouter>
+            <Tela />
+          </MemoryRouter>
+        </AuthContext.Provider>
+      </QueryClientProvider>,
     );
     expect(container.querySelector("[data-testid]")).toBeNull();
   });

@@ -20,6 +20,7 @@ import { MySessionPage } from "./pages/MySessionPage";
 import { NotFoundPage } from "./pages/NotFoundPage";
 import { OrderPage } from "./pages/OrderPage";
 import { OrdersPage } from "./pages/OrdersPage";
+import { ProfilePage } from "./pages/ProfilePage";
 import { SubscriptionPage } from "./pages/SubscriptionPage";
 import { RegisterPage } from "./pages/RegisterPage";
 import { ResetPasswordPage } from "./pages/ResetPasswordPage";
@@ -102,6 +103,14 @@ export function App() {
             element={
               <RequireAuth>
                 <MySessionPage />
+              </RequireAuth>
+            }
+          />
+          <Route
+            path="perfil"
+            element={
+              <RequireAuth>
+                <ProfilePage />
               </RequireAuth>
             }
           />

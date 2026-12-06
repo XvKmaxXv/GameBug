@@ -13,6 +13,7 @@ export const LOCATOR_POLICY: Readonly<Record<string, "com_testid" | "sem_nada">>
   "/inbox": "sem_nada",
   "/inbox/:id": "sem_nada",
   "/minha-sessao": "sem_nada",
+  "/perfil": "sem_nada",
   "/jogos": "com_testid",
   "/jogos/:slug": "sem_nada",
   "/carrinho": "com_testid",

@@ -40,7 +40,7 @@ const ME = {
     login: "qa_user",
     nome: "qa_user",
     tipo: "pre_cadastrado" as const,
-    nome_exibicao: "qa_user",
+    nome_exibicao: "Fulana de Tal",
     tem_avatar: false,
   },
   sessao: {
@@ -55,7 +55,14 @@ const ME = {
 describe("Header", () => {
   test("logado mostra o nome, Minha sessão e Sair", async () => {
     const auth = renderHeader({ status: "logado", me: ME });
-    expect(screen.getByTestId("header-usuario")).toHaveTextContent("qa_user");
+    expect(screen.getByTestId("header-usuario")).toHaveTextContent("Fulana de Tal");
+    expect(screen.getByText("FT")).toBeInTheDocument();
+    expect(screen.getByTestId("header-perfil")).toHaveAttribute("href", "/perfil");
+    expect(screen.getByTestId("header-lista-desejos")).toHaveAttribute("href", "/lista-de-desejos");
+    expect(screen.getByRole("link", { name: "Perfil" })).toBe(screen.getByTestId("header-perfil"));
+    expect(screen.getByRole("link", { name: "Lista de desejos" })).toBe(
+      screen.getByTestId("header-lista-desejos"),
+    );
     expect(screen.getByRole("link", { name: "Minha sessão" })).toHaveAttribute("href", "/minha-sessao");
     expect(screen.getByRole("link", { name: "Pedidos" })).toHaveAttribute("href", "/pedidos");
     expect(screen.getByRole("link", { name: "Biblioteca" })).toHaveAttribute("href", "/biblioteca");
@@ -63,6 +70,18 @@ describe("Header", () => {
     expect(screen.queryByRole("link", { name: "Entrar" })).toBeNull();
     await userEvent.click(screen.getByRole("button", { name: "Sair" }));
     expect(auth.logout).toHaveBeenCalled();
+  });
+
+  test("com foto, o cabeçalho mostra a imagem em vez das iniciais", () => {
+    renderHeader({
+      status: "logado",
+      me: { ...ME, usuario: { ...ME.usuario, tem_avatar: true } },
+    });
+    expect(screen.getByRole("img", { name: "Foto de perfil" })).toHaveAttribute(
+      "src",
+      expect.stringContaining("/api/profile/avatar?v="),
+    );
+    expect(screen.queryByText("FT")).toBeNull();
   });
 
   test("o link Assinatura aparece para todos", () => {
