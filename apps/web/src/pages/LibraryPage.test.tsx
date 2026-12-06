@@ -374,13 +374,13 @@ describe("LibraryPage: do plano", () => {
 describe("LibraryPage: busca e ordenação", () => {
   const BUSCA_LIB = {
     comprados: [
-      { jogo_id: 1, slug: "zumbi", nome: "Zumbi", comprado_em: "2026-03-01T12:00:00.000Z" },
-      { jogo_id: 2, slug: "arena-de-gelo", nome: "Arena de Gelo", comprado_em: "2026-01-01T12:00:00.000Z" },
+      { jogo_id: 1, slug: "zumbi", nome: "Zumbi", comprado_em: "2026-02-01T12:00:00.000Z" },
+      { jogo_id: 2, slug: "arena-de-gelo", nome: "Arena de Gelo", comprado_em: "2026-03-01T12:00:00.000Z" },
       {
         jogo_id: 3,
         slug: "cronicas-de-ambar",
         nome: "Crônicas de Âmbar",
-        comprado_em: "2026-02-01T12:00:00.000Z",
+        comprado_em: "2026-01-01T12:00:00.000Z",
       },
     ],
     alugados: [],
@@ -460,7 +460,7 @@ describe("LibraryPage: busca e ordenação", () => {
     expect(nomes()).toEqual(["Zumbi", "Crônicas de Âmbar", "Arena de Gelo"]);
     expect(urlAtual).toContain("ordem=nome_desc");
     await userEvent.selectOptions(ordem, "Adicionados recentemente");
-    expect(nomes()).toEqual(["Zumbi", "Crônicas de Âmbar", "Arena de Gelo"]);
+    expect(nomes()).toEqual(["Arena de Gelo", "Zumbi", "Crônicas de Âmbar"]);
     await userEvent.selectOptions(ordem, "Nome (A–Z)");
     expect(urlAtual).not.toContain("ordem");
   });
@@ -473,19 +473,26 @@ describe("LibraryPage: busca e ordenação", () => {
           ...BUSCA_LIB,
           comprados: [
             { jogo_id: 2, slug: "arena", nome: "Arena", comprado_em: "2026-01-01T12:00:00.000Z" },
-            { jogo_id: 1, slug: "zumbi", nome: "Zumbi", comprado_em: "2026-03-01T12:00:00.000Z" },
-            { jogo_id: 4, slug: "bola", nome: "Bola", comprado_em: "2026-02-01T12:00:00.000Z" },
+            { jogo_id: 1, slug: "zumbi", nome: "Zumbi", comprado_em: "2026-02-01T12:00:00.000Z" },
+            { jogo_id: 4, slug: "bola", nome: "Bola", comprado_em: "2026-03-01T12:00:00.000Z" },
           ],
         },
       },
-      "GET /rentals": { status: 200, body: RENTALS },
+      "GET /rentals": {
+        status: 200,
+        body: [
+          { ...RENTALS[0]!, comeca_em: "2026-12-20T03:00:00.000Z" },
+          { ...RENTALS[1]!, comeca_em: "2026-12-10T03:00:00.000Z" },
+          { ...RENTALS[2]!, comeca_em: "2026-12-01T03:00:00.000Z" },
+        ],
+      },
     });
     abrir("/biblioteca?ordem=recentes");
     await screen.findByRole("link", { name: /Zumbi/ });
-    expect(nomes()).toEqual(["Zumbi", "Bola", "Arena"]);
+    expect(nomes()).toEqual(["Bola", "Zumbi", "Arena"]);
     await userEvent.click(screen.getByRole("tab", { name: "Alugados" }));
     await screen.findByRole("link", { name: /Farol/ });
-    expect(nomes()).toEqual(["Farol", "Noite sem Lua", "Reino de Quartzo"]);
+    expect(nomes()).toEqual(["Noite sem Lua", "Reino de Quartzo", "Farol"]);
   });
 
   test("a URL define aba, termo e ordem; mudar a aba mantém a busca", async () => {
