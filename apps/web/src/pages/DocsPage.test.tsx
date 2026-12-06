@@ -87,4 +87,19 @@ describe("DocsPage", () => {
     expect(md).toContain("aluguel expirado");
     expect(md).toContain("horário de Brasília");
   });
+
+  test("o índice lista Assinatura", () => {
+    renderDocs();
+    expect(
+      within(screen.getByRole("navigation")).getByRole("link", { name: "Assinatura" }),
+    ).toBeInTheDocument();
+  });
+
+  test("o guia cobre o subscription_bug_user, o cartão 0341 e o relógio da assinatura", () => {
+    const md = DOC_PAGES.find((p) => p.slug === "90-guia-de-teste")!.markdown;
+    expect(md).toContain("subscription_bug_user");
+    expect(md).toContain("4000 0000 0000 0341");
+    expect(md).toContain("teste grátis");
+    expect(md).toContain("50 bugs");
+  });
 });

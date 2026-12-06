@@ -12,16 +12,16 @@ Esta página define o catálogo de jogos: a home, a listagem com busca, filtros 
 
 São **40 jogos fictícios**, iguais em toda instalação. Cada jogo tem:
 
-| Campo                    | Regra                                                                                                                    |
-| ------------------------ | ------------------------------------------------------------------------------------------------------------------------ |
-| Gêneros                  | 1 ou 2 entre Ação, Aventura, RPG, Estratégia, Corrida, Esporte, Puzzle e Terror                                          |
-| Plataformas              | 1 a 4 entre PC, Console, Portátil e Celular                                                                              |
-| Classificação indicativa | Livre, 10, 12, 14, 16 ou 18                                                                                              |
-| Preço de compra          | De R$ 19,90 a R$ 299,90                                                                                                  |
-| Preço de aluguel         | Por 3, 7 e 14 dias (informativo nesta etapa)                                                                             |
-| Planos                   | Incluso no plano Básico, no Premium, ou em nenhum (informativo nesta etapa). O Premium inclui tudo o que o Básico inclui |
-| Nota                     | Média das avaliações, com uma casa decimal                                                                               |
-| Outros                   | Data de lançamento, descrição, capa e galeria com 3 imagens                                                              |
+| Campo                    | Regra                                                                                                                                                                             |
+| ------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Gêneros                  | 1 ou 2 entre Ação, Aventura, RPG, Estratégia, Corrida, Esporte, Puzzle e Terror                                                                                                   |
+| Plataformas              | 1 a 4 entre PC, Console, Portátil e Celular                                                                                                                                       |
+| Classificação indicativa | Livre, 10, 12, 14, 16 ou 18                                                                                                                                                       |
+| Preço de compra          | De R$ 19,90 a R$ 299,90                                                                                                                                                           |
+| Preço de aluguel         | Por 3, 7 e 14 dias (informativo nesta etapa)                                                                                                                                      |
+| Planos                   | Incluso no plano Básico, no Premium, ou em nenhum. Os planos dão **acesso** ao jogo na assinatura (veja [Assinatura](07-assinatura)). O Premium inclui tudo o que o Básico inclui |
+| Nota                     | Média das avaliações, com uma casa decimal                                                                                                                                        |
+| Outros                   | Data de lançamento, descrição, capa e galeria com 3 imagens                                                                                                                       |
 
 ### Promoções
 
@@ -39,6 +39,7 @@ São **40 jogos fictícios**, iguais em toda instalação. Cada jogo tem:
 | `busca`      | Até 80 caracteres. Procura no nome e na descrição, sem diferenciar maiúsculas nem acentos. Só espaços = sem busca |
 | `genero`     | Pode repetir (`genero=acao&genero=rpg`). Traz jogos com **qualquer um** dos gêneros marcados                      |
 | `plataforma` | Uma plataforma; sem ela, todas                                                                                    |
+| `plano`      | `basico` ou `premium`. Traz só os jogos inclusos no plano (o Premium inclui os do Básico). Sem ele, todos         |
 | `preco_max`  | De 0 a 300. Traz jogos com preço vigente **menor ou igual** ao valor                                              |
 | `ordem`      | `relevancia` (padrão), `menor_preco`, `maior_preco`, `nota`, `lancamento` ou `nome`                               |
 | `pagina`     | A partir de 1 (padrão 1)                                                                                          |
@@ -74,6 +75,7 @@ Os ids de gênero e plataforma vêm de `GET /api/genres` e `GET /api/platforms`.
   - **Gênero:** caixas de seleção;
   - **Plataforma:** lista suspensa, com "Todas";
   - **Preço até:** controle deslizante de R$ 0 a R$ 300, de 10 em 10, aplicado ao soltar;
+  - **Plano:** o endereço aceita `/jogos?plano=basico` ou `plano=premium` (o link "Ver os jogos do plano" da assinatura), com o filtro marcado na tela;
   - **"Limpar filtros":** volta tudo ao padrão.
 - A ordenação fica numa lista suspensa no topo.
 - A busca, os filtros e a ordem ficam no endereço da página: recarregar ou compartilhar o link mantém tudo.
@@ -93,7 +95,7 @@ A tela mostra:
 - **galeria:** a capa e 3 imagens, com miniaturas clicáveis e as setas "Imagem anterior" e "Próxima imagem";
 - nome, gêneros, plataformas, classificação indicativa (num selo), data de lançamento e descrição;
 - **preço:** em promoção, o promocional com o original riscado. **Com login**, aparece também "Promoção termina em N dias" (N arredondado para cima, no relógio da sessão). **Sem login**, aparece só o selo "Em promoção";
-- os preços de aluguel por 3, 7 e 14 dias e "Incluso no plano Básico/Premium", quando houver;
+- os preços de aluguel por 3, 7 e 14 dias e "Incluso no plano Básico/Premium", quando houver, com link para [`/assinatura`](07-assinatura);
 - os botões **"Comprar" e "Alugar" desativados**, com "Em breve";
 - as avaliações.
 
@@ -129,6 +131,7 @@ A home tem também o link "Ver todos os jogos".
 ## Critérios de aceite
 
 - **Dado** um visitante sem login, **quando** abre `/jogos`, **então** vê 12 jogos, "40 jogos encontrados" e os destaques primeiro.
+- **Dado** `GET /api/games?plano=basico`, **quando** envio, **então** recebo só os 10 jogos do Básico; com `plano=premium`, os 20 do Premium; `plano=gold` dá 422.
 - **Dado** a busca "acao", **quando** é feita, **então** traz os mesmos jogos que "Ação".
 - **Dado** os gêneros Ação e RPG marcados, **quando** a lista atualiza, **então** traz jogos de qualquer um dos dois, sem repetir.
 - **Dado** `preco_max=100`, **quando** a lista atualiza, **então** inclui os jogos de exatamente R$ 100,00.

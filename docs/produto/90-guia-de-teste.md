@@ -6,18 +6,18 @@ Este guia explica as **ferramentas de teste** do GameBug: os usuários disponív
 
 Todos usam a mesma senha: **`gamebug123`**.
 
-| Usuário                 | Para que serve                                                                |
-| ----------------------- | ----------------------------------------------------------------------------- |
-| `qa_user`               | **Referência, sem bugs.** Sempre se comporta conforme a documentação          |
-| `auth_bug_user`         | Bugs de login e sessão                                                        |
-| `checkout_bug_user`     | Bugs de carrinho, cupom, checkout e pedidos (a partir da Etapa 3)             |
-| `rental_bug_user`       | Bugs de aluguel: datas, vencimento, calendário, renovação e "Jogar" (Etapa 4) |
-| `subscription_bug_user` | Bugs de assinatura (a partir da Etapa 5)                                      |
-| `visual_bug_user`       | Bugs visuais (no catálogo, a partir da Etapa 2)                               |
-| `slow_user`             | Lentidão e carregamentos demorados (no catálogo, a partir da Etapa 2)         |
-| `flaky_user`            | Falhas intermitentes (no catálogo, a partir da Etapa 2)                       |
-| `unstable_user`         | Incidentes de surpresa (a partir da Etapa 7)                                  |
-| `chaos_user`            | Bugs sorteados a cada login, a partir de uma seed                             |
+| Usuário                 | Para que serve                                                                   |
+| ----------------------- | -------------------------------------------------------------------------------- |
+| `qa_user`               | **Referência, sem bugs.** Sempre se comporta conforme a documentação             |
+| `auth_bug_user`         | Bugs de login e sessão                                                           |
+| `checkout_bug_user`     | Bugs de carrinho, cupom, checkout e pedidos (a partir da Etapa 3)                |
+| `rental_bug_user`       | Bugs de aluguel: datas, vencimento, calendário, renovação e "Jogar" (Etapa 4)    |
+| `subscription_bug_user` | Bugs de assinatura: planos, cobrança, upgrade, downgrade, cancelamento (Etapa 5) |
+| `visual_bug_user`       | Bugs visuais (no catálogo, a partir da Etapa 2)                                  |
+| `slow_user`             | Lentidão e carregamentos demorados (no catálogo, a partir da Etapa 2)            |
+| `flaky_user`            | Falhas intermitentes (no catálogo, a partir da Etapa 2)                          |
+| `unstable_user`         | Incidentes de surpresa (a partir da Etapa 7)                                     |
+| `chaos_user`            | Bugs sorteados a cada login, a partir de uma seed                                |
 
 - Usuários de teste entram pelo nome de usuário e não têm e-mail.
 - Vários testes podem usar o mesmo usuário ao mesmo tempo: cada login tem a sua própria sessão.
@@ -34,7 +34,7 @@ Todos usam a mesma senha: **`gamebug123`**.
 - A cada login, o `chaos_user` recebe um conjunto de bugs sorteado a partir de uma **seed**.
 - Informe a seed no login (campo **"Seed (só chaos_user)"** em "Opções de teste", ou `seed` na API) para repetir exatamente o mesmo conjunto. Sem seed, o site gera uma, que aparece em `GET /api/auth/me`.
 
-> A seed vale para uma **versão do catálogo de bugs**. Quando uma etapa nova acrescenta bugs (como os de carrinho e compra da Etapa 3 e os de aluguel da Etapa 4), a mesma seed passa a sortear outro conjunto. Com a Etapa 4, o sorteio do `chaos_user` passa a ter **38 bugs** (eram 26). Para repetir um cenário antigo, anote também a versão (etapa) em que ele foi gravado.
+> A seed vale para uma **versão do catálogo de bugs**. Quando uma etapa nova acrescenta bugs (como os de carrinho e compra da Etapa 3, os de aluguel da Etapa 4 e os de assinatura da Etapa 5), a mesma seed passa a sortear outro conjunto. Com a Etapa 5, o sorteio do `chaos_user` passa a ter **50 bugs** (eram 38), e as seeds já anotadas sorteiam outro conjunto. Para repetir um cenário antigo, anote também a versão (etapa) em que ele foi gravado.
 
 ## Caixa de areia e reset
 
@@ -69,16 +69,29 @@ Toda data de aluguel segue o **horário de Brasília** (UTC−3 fixo, sem horár
 - O relógio só anda para frente. `POST /api/test/clock/reset` volta ao horário real, e `POST /api/test/reset` volta os dados.
 - Todo usuário de teste já entra com um aluguel ativo e um expirado (veja "Aluguéis iniciais").
 
+## Assinatura e o relógio
+
+- **Todos** os usuários de teste e as contas do cadastro começam **sem assinatura** e com o teste grátis disponível. O reset volta a este estado (e devolve o teste grátis).
+- Toda data da assinatura é um dia de **horário de Brasília**, pelo relógio da sessão. Veja o dia atual em `hoje` (`GET /api/plans`, com login) e a hora em `GET /api/test/clock`.
+- **Fim do teste grátis:** comece o teste (7 dias) e avance o relógio até 00:00 do dia hoje + 7 (por exemplo, `{ "dias": 7 }` logo depois de assinar, passando da meia-noite): a próxima leitura cobra o plano e a assinatura vira `ativa`. Um dia antes ela ainda é `teste`.
+- **Renovação:** assine sem teste e avance um mês: a cobrança `AS-0002` aparece em `GET /api/subscription/charges`. Avançar vários meses de uma vez processa uma cobrança por mês.
+- **Dia 31:** avance o relógio até um dia 31, assine sem teste e avance 1 mês, depois mais 1: a cobrança cai no último dia do mês curto e volta ao dia 31 no mês seguinte.
+- **Pendência:** assine com o cartão `4000 0000 0000 0341` (aprova ao assinar) e avance um mês: a renovação é recusada e a assinatura fica `pendente`, sem acesso aos jogos do plano. "Pagar agora" recusa de novo; a saída é trocar o cartão (`PUT /api/subscription/card`). Avançando 7 dias a partir da recusa, a assinatura é `encerrada`.
+- **Cartão que vence:** assine com uma validade próxima (como `12/26`) e avance o relógio para depois dela: a renovação recusa com "Cartão vencido.".
+- **Upgrade proporcional:** faça o upgrade no meio do período e compare o valor cobrado com `(4990 − 2990) × dias_restantes ÷ dias_no_periodo`.
+- O relógio só anda para frente; `POST /api/test/clock/reset` volta ao horário real.
+
 ## Cartões mágicos
 
-No checkout, o número do cartão decide o resultado (todos passam na verificação de Luhn):
+No checkout e na assinatura, o número do cartão decide o resultado (todos passam na verificação de Luhn):
 
-| Número                       | Resultado                                    |
-| ---------------------------- | -------------------------------------------- |
-| `4111 1111 1111 1111`        | Aprovado                                     |
-| `4000 0000 0000 0002`        | Recusado: "Pagamento recusado pelo emissor." |
-| `4000 0000 0000 9995`        | Recusado: "Saldo insuficiente."              |
-| Qualquer outro número válido | Aprovado                                     |
+| Número                       | Resultado                                                                                                                                                     |
+| ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `4111 1111 1111 1111`        | Aprovado                                                                                                                                                      |
+| `4000 0000 0000 0002`        | Recusado: "Pagamento recusado pelo emissor."                                                                                                                  |
+| `4000 0000 0000 9995`        | Recusado: "Saldo insuficiente."                                                                                                                               |
+| `4000 0000 0000 0341`        | Aprova ao assinar, trocar o cartão e no upgrade, mas **recusa toda cobrança no cartão salvo** (renovação e "Pagar agora"): "Pagamento recusado pelo emissor." |
+| Qualquer outro número válido | Aprovado                                                                                                                                                      |
 
 ## Cupons de teste
 
