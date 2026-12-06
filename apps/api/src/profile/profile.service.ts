@@ -1,5 +1,6 @@
 import { HttpStatus, Inject, Injectable } from "@nestjs/common";
 import {
+  AVATAR_MAX_BYTES,
   NOME_EXIBICAO_MIN,
   planIncludes,
   rentalStatus,
@@ -17,8 +18,15 @@ import { ENV } from "../config/env.module";
 import type { Env } from "../config/env";
 import { PrismaService } from "../prisma/prisma.service";
 import { SubscriptionService } from "../subscription/subscription.service";
+import { detectImageType } from "./image-type";
 import { ProfileState } from "./profile-state";
-import { NOME_EXIBICAO_INVALIDO } from "./rules";
+import {
+  ARQUIVO_AUSENTE,
+  AVATAR_GRANDE,
+  AVATAR_TIPO_INVALIDO,
+  NOME_EXIBICAO_INVALIDO,
+  SEM_AVATAR,
+} from "./rules";
 
 @Injectable()
 export class ProfileService {
@@ -73,6 +81,37 @@ export class ProfileService {
     });
     const gravado = await this.state.values(session);
     return this.build(session, perdeOfertas ? { ...gravado, ofertasEmail: pref.ofertas_email! } : gravado);
+  }
+
+  /** Grava o avatar: tamanho conferido antes do tipo, e o tipo vem da assinatura do conteúdo. */
+  async setAvatar(session: TestSession, file?: Express.Multer.File): Promise<Profile> {
+    const invalido = (campo: string, mensagem: string) =>
+      new ProblemException(HttpStatus.UNPROCESSABLE_ENTITY, DADOS_INVALIDOS, [{ campo, mensagem }]);
+    if (!file) throw invalido("arquivo", ARQUIVO_AUSENTE);
+    // ⚠️ Bug proposital (PRF_AVATAR_SEM_LIMITE): o limite do avatar vira 5 MB (o documentado é 1 MB).
+    const limite = isActive(session, "PRF_AVATAR_SEM_LIMITE", this.env)
+      ? 5 * AVATAR_MAX_BYTES
+      : AVATAR_MAX_BYTES;
+    if (file.size > limite) throw invalido("arquivo", AVATAR_GRANDE);
+    const mime = detectImageType(file.buffer);
+    if (!mime) throw invalido("arquivo", AVATAR_TIPO_INVALIDO);
+    const bytes = new Uint8Array(file.buffer);
+    await this.prisma.sessionAvatar.upsert({
+      where: { sessionId: session.id },
+      create: { sessionId: session.id, mime, bytes, updatedAt: now(session) },
+      update: { mime, bytes, updatedAt: now(session) },
+    });
+    return this.get(session);
+  }
+
+  async getAvatar(session: TestSession): Promise<{ mime: string; bytes: Buffer }> {
+    const row = await this.prisma.sessionAvatar.findUnique({ where: { sessionId: session.id } });
+    if (!row) throw new ProblemException(HttpStatus.NOT_FOUND, SEM_AVATAR);
+    return { mime: row.mime, bytes: Buffer.from(row.bytes) };
+  }
+
+  async deleteAvatar(session: TestSession): Promise<void> {
+    await this.prisma.sessionAvatar.deleteMany({ where: { sessionId: session.id } });
   }
 
   private async build(

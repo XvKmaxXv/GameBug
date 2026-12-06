@@ -6487,6 +6487,312 @@
         ]
       }
     },
+    "/api/profile/avatar": {
+      "delete": {
+        "description": "Exige login. Responde 204 também quando não havia foto.",
+        "operationId": "ProfileController_deleteAvatar",
+        "parameters": [],
+        "responses": {
+          "204": {
+            "description": "Foto removida (ou já não existia)."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "Sessão expirada ou inválida.",
+                  "status": 401,
+                  "title": "Não autenticado",
+                  "type": "about:blank"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "Sem sessão válida."
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Remover a foto de perfil",
+        "tags": [
+          "Perfil"
+        ]
+      },
+      "get": {
+        "description": "Exige login. Devolve a imagem enviada, com o tipo detectado no envio e `Cache-Control: no-store`.",
+        "operationId": "ProfileController_getAvatar",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "image/jpeg": {
+                "schema": {
+                  "format": "binary",
+                  "type": "string"
+                }
+              },
+              "image/png": {
+                "schema": {
+                  "format": "binary",
+                  "type": "string"
+                }
+              },
+              "image/webp": {
+                "schema": {
+                  "format": "binary",
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Os bytes da imagem."
+          },
+          "401": {
+            "content": {
+              "image/jpeg": {
+                "example": {
+                  "detail": "Sessão expirada ou inválida.",
+                  "status": 401,
+                  "title": "Não autenticado",
+                  "type": "about:blank"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              },
+              "image/png": {
+                "example": {
+                  "detail": "Sessão expirada ou inválida.",
+                  "status": 401,
+                  "title": "Não autenticado",
+                  "type": "about:blank"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              },
+              "image/webp": {
+                "example": {
+                  "detail": "Sessão expirada ou inválida.",
+                  "status": 401,
+                  "title": "Não autenticado",
+                  "type": "about:blank"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "Sem sessão válida."
+          },
+          "404": {
+            "content": {
+              "image/jpeg": {
+                "example": {
+                  "detail": "Você não tem foto de perfil.",
+                  "status": 404,
+                  "title": "Não encontrado",
+                  "type": "about:blank"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              },
+              "image/png": {
+                "example": {
+                  "detail": "Você não tem foto de perfil.",
+                  "status": 404,
+                  "title": "Não encontrado",
+                  "type": "about:blank"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              },
+              "image/webp": {
+                "example": {
+                  "detail": "Você não tem foto de perfil.",
+                  "status": 404,
+                  "title": "Não encontrado",
+                  "type": "about:blank"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "A sessão não tem foto de perfil."
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Baixar a foto de perfil",
+        "tags": [
+          "Perfil"
+        ]
+      },
+      "post": {
+        "description": "Exige login. Corpo `multipart/form-data` com o arquivo no campo `arquivo`. PNG, JPEG ou WebP, reconhecidos pelo conteúdo do arquivo (o nome e o Content-Type informados não valem), até 1 MB (1.048.576 bytes); o tamanho é conferido antes do tipo. Enviar de novo troca a foto. Corpos acima de 10 MB respondem 413. Devolve o perfil atualizado (`tem_avatar` true).",
+        "operationId": "ProfileController_setAvatar",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "properties": {
+                  "arquivo": {
+                    "description": "PNG, JPEG ou WebP de até 1 MB.",
+                    "format": "binary",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "arquivo"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "bio": "Testo tudo.",
+                  "contagem": {
+                    "biblioteca": 3,
+                    "lista_desejos": 0,
+                    "pedidos": 3
+                  },
+                  "email": null,
+                  "membro_desde": "2026-12-07T12:00:00.000Z",
+                  "nome_exibicao": "Ana QA",
+                  "preferencias": {
+                    "avisos": true,
+                    "esconder_18": false,
+                    "ofertas_email": false,
+                    "perfil_publico": false
+                  },
+                  "tem_avatar": true,
+                  "usuario": "qa_user"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ProfileDto"
+                }
+              }
+            },
+            "description": "O perfil com `tem_avatar` true."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "Sessão expirada ou inválida.",
+                  "status": 401,
+                  "title": "Não autenticado",
+                  "type": "about:blank"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "Sem sessão válida."
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "O arquivo passa do limite de envio (10 MB).",
+                  "status": 413,
+                  "title": "Conteúdo grande demais",
+                  "type": "about:blank"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "Corpo acima de 10 MB."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "examples": {
+                  "grande": {
+                    "summary": "A imagem deve ter no máximo 1 MB.",
+                    "value": {
+                      "detail": "Os dados enviados são inválidos.",
+                      "errors": [
+                        {
+                          "campo": "arquivo",
+                          "mensagem": "A imagem deve ter no máximo 1 MB."
+                        }
+                      ],
+                      "status": 422,
+                      "title": "Dados inválidos",
+                      "type": "about:blank"
+                    }
+                  },
+                  "semArquivo": {
+                    "summary": "Escolha uma imagem.",
+                    "value": {
+                      "detail": "Os dados enviados são inválidos.",
+                      "errors": [
+                        {
+                          "campo": "arquivo",
+                          "mensagem": "Escolha uma imagem."
+                        }
+                      ],
+                      "status": 422,
+                      "title": "Dados inválidos",
+                      "type": "about:blank"
+                    }
+                  },
+                  "tipo": {
+                    "summary": "Envie uma imagem PNG, JPEG ou WebP.",
+                    "value": {
+                      "detail": "Os dados enviados são inválidos.",
+                      "errors": [
+                        {
+                          "campo": "arquivo",
+                          "mensagem": "Envie uma imagem PNG, JPEG ou WebP."
+                        }
+                      ],
+                      "status": 422,
+                      "title": "Dados inválidos",
+                      "type": "about:blank"
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "Sem arquivo, arquivo acima de 1 MB ou que não é PNG, JPEG nem WebP."
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Enviar a foto de perfil",
+        "tags": [
+          "Perfil"
+        ]
+      }
+    },
     "/api/rentals": {
       "get": {
         "description": "Exige login. Aluguéis da sessão: `ativo` (vencimento mais próximo primeiro), `agendado` (início mais próximo), `expirado` (mais recente primeiro) e `encerrado` (jogo comprado depois). `dias_restantes` conta os dias de Brasília até o vencimento no `ativo` e é 0 nos outros.",

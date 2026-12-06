@@ -1,22 +1,52 @@
-import { Body, Controller, Get, Patch, UseGuards } from "@nestjs/common";
+import {
+  Body,
+  Controller,
+  Delete,
+  Get,
+  HttpCode,
+  HttpStatus,
+  Patch,
+  Post,
+  Res,
+  StreamableFile,
+  UploadedFile,
+  UseGuards,
+  UseInterceptors,
+} from "@nestjs/common";
 import {
   ApiBearerAuth,
   ApiBody,
+  ApiConsumes,
+  ApiNoContentResponse,
+  ApiNotFoundResponse,
   ApiOkResponse,
   ApiOperation,
+  ApiPayloadTooLargeResponse,
+  ApiProduces,
   ApiTags,
   ApiUnauthorizedResponse,
   ApiUnprocessableEntityResponse,
 } from "@nestjs/swagger";
 import { type Profile, profileSchema, updateProfileSchema } from "@gamebug/shared";
 import type { TestSession } from "@prisma/client";
+import type { Response } from "express";
 import { createZodDto } from "nestjs-zod";
 import { DADOS_INVALIDOS } from "../commerce/cards";
 import { ProblemDetailsDto, UNAUTHORIZED_EXAMPLE } from "../common/problem-details.dto";
 import { CurrentSession } from "../sessions/current-session.decorator";
 import { CurrentSessionGuard } from "../sessions/current-session.guard";
+import { AvatarUploadInterceptor } from "./avatar-upload.interceptor";
 import { ProfileService } from "./profile.service";
-import { BIO_LONGA, NOME_EXIBICAO_INVALIDO, PREFERENCIA_INVALIDA } from "./rules";
+import {
+  ARQUIVO_AUSENTE,
+  AVATAR_GRANDE,
+  AVATAR_TIPO_INVALIDO,
+  BIO_LONGA,
+  ENVIO_GRANDE_DEMAIS,
+  NOME_EXIBICAO_INVALIDO,
+  PREFERENCIA_INVALIDA,
+  SEM_AVATAR,
+} from "./rules";
 
 class ProfileDto extends createZodDto(profileSchema) {}
 class UpdateProfileDto extends createZodDto(updateProfileSchema) {}
@@ -104,5 +134,113 @@ export class ProfileController {
   })
   update(@CurrentSession() session: TestSession, @Body() body: UpdateProfileDto): Promise<Profile> {
     return this.profile.update(session, body);
+  }
+
+  @Post("avatar")
+  @HttpCode(HttpStatus.OK)
+  @UseInterceptors(AvatarUploadInterceptor)
+  @ApiOperation({
+    summary: "Enviar a foto de perfil",
+    description:
+      "Exige login. Corpo `multipart/form-data` com o arquivo no campo `arquivo`. PNG, JPEG ou WebP, " +
+      "reconhecidos pelo conteúdo do arquivo (o nome e o Content-Type informados não valem), até 1 MB " +
+      "(1.048.576 bytes); o tamanho é conferido antes do tipo. Enviar de novo troca a foto. Corpos acima de " +
+      "10 MB respondem 413. Devolve o perfil atualizado (`tem_avatar` true).",
+  })
+  @ApiConsumes("multipart/form-data")
+  @ApiBody({
+    schema: {
+      type: "object",
+      required: ["arquivo"],
+      properties: {
+        arquivo: { type: "string", format: "binary", description: "PNG, JPEG ou WebP de até 1 MB." },
+      },
+    },
+  })
+  @ApiOkResponse({
+    description: "O perfil com `tem_avatar` true.",
+    type: ProfileDto,
+    example: { ...PERFIL, tem_avatar: true },
+  })
+  @ApiPayloadTooLargeResponse({
+    description: "Corpo acima de 10 MB.",
+    type: ProblemDetailsDto,
+    example: {
+      type: "about:blank",
+      title: "Conteúdo grande demais",
+      status: 413,
+      detail: ENVIO_GRANDE_DEMAIS,
+    },
+  })
+  @ApiUnprocessableEntityResponse({
+    description: "Sem arquivo, arquivo acima de 1 MB ou que não é PNG, JPEG nem WebP.",
+    type: ProblemDetailsDto,
+    examples: {
+      semArquivo: invalido("arquivo", ARQUIVO_AUSENTE),
+      grande: invalido("arquivo", AVATAR_GRANDE),
+      tipo: invalido("arquivo", AVATAR_TIPO_INVALIDO),
+    },
+  })
+  @ApiUnauthorizedResponse({
+    description: "Sem sessão válida.",
+    type: ProblemDetailsDto,
+    example: UNAUTHORIZED_EXAMPLE,
+  })
+  setAvatar(
+    @CurrentSession() session: TestSession,
+    @UploadedFile() file?: Express.Multer.File,
+  ): Promise<Profile> {
+    return this.profile.setAvatar(session, file);
+  }
+
+  @Get("avatar")
+  @ApiOperation({
+    summary: "Baixar a foto de perfil",
+    description:
+      "Exige login. Devolve a imagem enviada, com o tipo detectado no envio e `Cache-Control: no-store`.",
+  })
+  @ApiProduces("image/png", "image/jpeg", "image/webp")
+  @ApiOkResponse({
+    description: "Os bytes da imagem.",
+    content: {
+      "image/png": { schema: { type: "string", format: "binary" } },
+      "image/jpeg": { schema: { type: "string", format: "binary" } },
+      "image/webp": { schema: { type: "string", format: "binary" } },
+    },
+  })
+  @ApiNotFoundResponse({
+    description: "A sessão não tem foto de perfil.",
+    type: ProblemDetailsDto,
+    example: { type: "about:blank", title: "Não encontrado", status: 404, detail: SEM_AVATAR },
+  })
+  @ApiUnauthorizedResponse({
+    description: "Sem sessão válida.",
+    type: ProblemDetailsDto,
+    example: UNAUTHORIZED_EXAMPLE,
+  })
+  async getAvatar(
+    @CurrentSession() session: TestSession,
+    @Res({ passthrough: true }) res: Response,
+  ): Promise<StreamableFile> {
+    const { mime, bytes } = await this.profile.getAvatar(session);
+    res.setHeader("Content-Type", mime);
+    res.setHeader("Cache-Control", "no-store");
+    return new StreamableFile(bytes);
+  }
+
+  @Delete("avatar")
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @ApiOperation({
+    summary: "Remover a foto de perfil",
+    description: "Exige login. Responde 204 também quando não havia foto.",
+  })
+  @ApiNoContentResponse({ description: "Foto removida (ou já não existia)." })
+  @ApiUnauthorizedResponse({
+    description: "Sem sessão válida.",
+    type: ProblemDetailsDto,
+    example: UNAUTHORIZED_EXAMPLE,
+  })
+  deleteAvatar(@CurrentSession() session: TestSession): Promise<void> {
+    return this.profile.deleteAvatar(session);
   }
 }
