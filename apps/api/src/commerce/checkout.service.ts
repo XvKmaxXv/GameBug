@@ -28,7 +28,7 @@ import {
   compraLine,
   toPriced,
 } from "./cart.service";
-import { CARTAO_VENCIDO, cardOutcome, refusalByLast4 } from "./cards";
+import { CARTAO_VENCIDO, DADOS_INVALIDOS, cardOutcome, refusalByLast4 } from "./cards";
 import { CARRINHO_VAZIO, COUPONS } from "./coupons";
 import { orderConfirmedEmail, pixPendingEmail } from "./emails";
 import { CommerceState, numeroPedido } from "./initial-state";
@@ -37,10 +37,9 @@ import { INICIO_JA_PASSOU } from "./rental-rules";
 import { RentalsService } from "./rentals.service";
 
 export const PRECO_MUDOU = "Os preços mudaram. Confira o novo total.";
-export { CARTAO_VENCIDO, RECUSADO_EMISSOR, SALDO_INSUFICIENTE } from "./cards";
+export { CARTAO_VENCIDO, DADOS_INVALIDOS, RECUSADO_EMISSOR, SALDO_INSUFICIENTE } from "./cards";
 export const PARCELAS_INDISPONIVEIS =
   "Parcelamento indisponível para este total: a parcela mínima é R$ 10,00.";
-export const DADOS_INVALIDOS = "Os dados enviados são inválidos.";
 
 /** Prazo do Pix, no relógio da sessão. */
 export const PIX_MINUTOS = 30;

@@ -1,5 +1,6 @@
-// ⚠️ Os ramos SUB_TESTE_COBRA_CEDO, SUB_ANCORA_DERIVA, SUB_TESTE_REPETIDO, SUB_ASSINAR_LENTO e
-// SUB_VALOR_EM_CENTAVOS são bugs PROPOSITAIS (gabarito do treino de QA): não remova.
+// ⚠️ Os ramos SUB_TESTE_COBRA_CEDO, SUB_ANCORA_DERIVA, SUB_TESTE_REPETIDO, SUB_ASSINAR_LENTO,
+// SUB_VALOR_EM_CENTAVOS, SUB_UPGRADE_SEM_PROPORCIONAL e SUB_DOWNGRADE_IMEDIATO são bugs PROPOSITAIS
+// (gabarito do treino de QA): não remova.
 import { HttpStatus, Inject, Injectable, type OnModuleInit } from "@nestjs/common";
 import {
   type Charge,
@@ -11,6 +12,7 @@ import {
   type PlanInfo,
   PLANS,
   type Subscription,
+  type SubscriptionCard,
   type SubscriptionResult,
   TRIAL_DAYS,
   addDays,
@@ -19,6 +21,9 @@ import {
   isExpiryValid,
   nextChargeDay,
   parseExpiry,
+  periodDays,
+  prorate,
+  remainingDays,
   trialEnd,
 } from "@gamebug/shared";
 import type {
@@ -30,15 +35,31 @@ import type {
 import { type BugCode, isActive } from "../bugs/active";
 import { GAMES } from "../catalog/data/games";
 import { now } from "../clock/clock";
-import { CARTAO_VENCIDO, RECUSADO_EMISSOR, cardOutcome, isCardExpiredOn } from "../commerce/cards";
-import { DADOS_INVALIDOS } from "../commerce/checkout.service";
+import {
+  CARTAO_VENCIDO,
+  DADOS_INVALIDOS,
+  RECUSADO_EMISSOR,
+  cardOutcome,
+  isCardExpiredOn,
+} from "../commerce/cards";
 import { ProblemException } from "../common/problem-details.filter";
 import { SLEEP, type Sleep } from "../common/sleep";
 import { ENV } from "../config/env.module";
 import type { Env } from "../config/env";
 import { PrismaService } from "../prisma/prisma.service";
 import { SandboxRegistry } from "../sandbox/sandbox.registry";
-import { JA_TEM_ASSINATURA, SEM_ASSINATURA, TESTE_JA_USADO } from "./rules";
+import {
+  ASSINATURA_TERMINOU,
+  JA_CANCELADA,
+  JA_TEM_ASSINATURA,
+  MESMO_PLANO,
+  PAGUE_PENDENCIA,
+  REATIVE_ANTES,
+  SEM_ASSINATURA,
+  SEM_PENDENCIA,
+  SO_CANCELADA_REATIVA,
+  TESTE_JA_USADO,
+} from "./rules";
 
 export type { SubscriptionRow };
 
@@ -48,6 +69,16 @@ export const ATRASO_ASSINAR_MS = 6000;
 const reais = (centavos: number) => centavos / 100;
 const numeroCobranca = (seq: number) => `AS-${String(seq).padStart(4, "0")}`;
 const diaDoMes = (dia: string) => Number(dia.slice(8, 10));
+const final4 = (numero: string) => numero.replace(/ /g, "").slice(-4);
+
+/** Cartão digitado vencido no relógio da sessão → 422 no campo `cartao.validade` (o formato o schema garantiu). */
+function assertNotExpired(validade: string, agora: Date): void {
+  if (!isExpiryValid(parseExpiry(validade)!, agora)) {
+    throw new ProblemException(HttpStatus.UNPROCESSABLE_ENTITY, DADOS_INVALIDOS, [
+      { campo: "cartao.validade", mensagem: CARTAO_VENCIDO },
+    ]);
+  }
+}
 
 /** Jogos inclusos em cada plano (campo `planos` do catálogo fixo). */
 const JOGOS_DO_PLANO: Record<Plan, number> = {
@@ -277,12 +308,7 @@ export class SubscriptionService implements OnModuleInit {
   async subscribe(session: TestSession, body: CreateSubscription): Promise<SubscriptionResult> {
     const agora = now(session);
     const hoje = brasiliaDay(agora);
-    // O formato e o mês 01-12 o schema já garantiu.
-    if (!isExpiryValid(parseExpiry(body.cartao.validade)!, agora)) {
-      throw new ProblemException(HttpStatus.UNPROCESSABLE_ENTITY, DADOS_INVALIDOS, [
-        { campo: "cartao.validade", mensagem: CARTAO_VENCIDO },
-      ]);
-    }
+    assertNotExpired(body.cartao.validade, agora);
     const cartao = cardOutcome(body.cartao.numero);
 
     const { row, charge } = await this.prisma.$transaction(async (tx) => {
@@ -310,7 +336,7 @@ export class SubscriptionService implements OnModuleInit {
         plano: body.plano,
         iniciadaEm: agora,
         periodoInicio: hoje,
-        cartaoFinal: body.cartao.numero.replace(/ /g, "").slice(-4),
+        cartaoFinal: final4(body.cartao.numero),
         cartaoValidade: body.cartao.validade,
         cartaoRecusaRenovacao: cartao.recusaRenovacao,
       };
@@ -350,5 +376,214 @@ export class SubscriptionService implements OnModuleInit {
     // ⚠️ Bug proposital (SUB_ASSINAR_LENTO): a assinatura já está gravada, mas a resposta demora 6 s.
     if (this.bug(session, "SUB_ASSINAR_LENTO")) await this.sleep(ATRASO_ASSINAR_MS);
     return { assinatura: toSubscription(row, agora), cobranca: charge ? toCharge(charge) : null };
+  }
+
+  /**
+   * A assinatura para uma ação, já alcançada e travada: a não encerrada, ou a última encerrada.
+   * 404 se a sessão nunca assinou.
+   */
+  private async forAction(session: TestSession, tx: Prisma.TransactionClient): Promise<SubscriptionRow> {
+    const row =
+      (await this.catchUp(session, tx)) ??
+      (await tx.subscription.findFirst({
+        where: { sessionId: session.id },
+        orderBy: [{ iniciadaEm: "desc" }, { id: "desc" }],
+      }));
+    if (!row) throw new ProblemException(HttpStatus.NOT_FOUND, SEM_ASSINATURA);
+    return row;
+  }
+
+  /**
+   * Upgrade, downgrade ou desfazer o downgrade agendado. O upgrade em `ativa` cobra o proporcional no cartão
+   * salvo com a regra "ao assinar" (só o vencido recusa: os cartões de recusa nunca chegam a ser salvos).
+   */
+  async changePlan(session: TestSession, plano: Plan): Promise<SubscriptionResult> {
+    const agora = now(session);
+    const hoje = brasiliaDay(agora);
+    const { row, charge } = await this.prisma.$transaction(async (tx) => {
+      const atual = await this.forAction(session, tx);
+      if (atual.status === "pendente") throw new ProblemException(HttpStatus.CONFLICT, PAGUE_PENDENCIA);
+      if (atual.status === "cancelada") throw new ProblemException(HttpStatus.CONFLICT, REATIVE_ANTES);
+      if (atual.status === "encerrada") throw new ProblemException(HttpStatus.CONFLICT, ASSINATURA_TERMINOU);
+      const where = { id: atual.id };
+
+      if (plano === atual.plano) {
+        if (atual.downgradePara === null) throw new ProblemException(HttpStatus.CONFLICT, MESMO_PLANO);
+        // Desfaz o downgrade agendado, sem cobrança.
+        return { row: await tx.subscription.update({ where, data: { downgradePara: null } }), charge: null };
+      }
+      if (plano === "basico") {
+        // ⚠️ Bug proposital (SUB_DOWNGRADE_IMEDIATO): o downgrade em `ativa` vale na hora, em vez de esperar
+        // a próxima cobrança.
+        const naHora = atual.status === "teste" || this.bug(session, "SUB_DOWNGRADE_IMEDIATO");
+        const data = naHora ? { plano, downgradePara: null } : { downgradePara: plano };
+        return { row: await tx.subscription.update({ where, data }), charge: null };
+      }
+      if (atual.status === "teste") {
+        return { row: await tx.subscription.update({ where, data: { plano } }), charge: null };
+      }
+      if (isCardExpiredOn(atual.cartaoValidade, hoje)) {
+        throw new ProblemException(HttpStatus.PAYMENT_REQUIRED, CARTAO_VENCIDO);
+      }
+      const diferenca = PLAN_PRICE.premium - PLAN_PRICE.basico;
+      // ⚠️ Bug proposital (SUB_UPGRADE_SEM_PROPORCIONAL): cobra a diferença cheia, sem proporcional aos dias
+      // restantes do período.
+      const valorCentavos = this.bug(session, "SUB_UPGRADE_SEM_PROPORCIONAL")
+        ? diferenca
+        : prorate(
+            diferenca,
+            remainingDays(hoje, atual.proximaCobranca),
+            periodDays(atual.periodoInicio, atual.proximaCobranca),
+          );
+      const cobranca = await this.addCharge(tx, atual, {
+        data: agora,
+        tipo: "upgrade",
+        plano,
+        valorCentavos,
+        motivo: null,
+        cartaoFinal: atual.cartaoFinal,
+      });
+      return { row: await tx.subscription.update({ where, data: { plano } }), charge: cobranca };
+    });
+    return { assinatura: toSubscription(row, agora), cobranca: charge ? toCharge(charge) : null };
+  }
+
+  /** Cancela: `ativa`/`teste` → `cancelada` até a véspera da próxima cobrança; `pendente` → `encerrada` na hora. */
+  async cancel(session: TestSession): Promise<Subscription> {
+    const agora = now(session);
+    const row = await this.prisma.$transaction(async (tx) => {
+      const atual = await this.forAction(session, tx);
+      const where = { id: atual.id };
+      if (atual.status === "pendente") {
+        return tx.subscription.update({
+          where,
+          data: { status: "encerrada", encerradaEm: brasiliaDay(agora) },
+        });
+      }
+      if (atual.status === "cancelada" || atual.status === "encerrada") {
+        throw new ProblemException(HttpStatus.CONFLICT, JA_CANCELADA);
+      }
+      return tx.subscription.update({
+        where,
+        data: { status: "cancelada", statusAntesCancelar: atual.status, downgradePara: null },
+      });
+    });
+    return toSubscription(row, agora);
+  }
+
+  /** Reativa a cancelada (antes do fim, garantido pelo alcance): volta ao status anterior, mesmas datas. */
+  async reactivate(session: TestSession): Promise<Subscription> {
+    const agora = now(session);
+    const row = await this.prisma.$transaction(async (tx) => {
+      const atual = await this.forAction(session, tx);
+      if (atual.status !== "cancelada") {
+        throw new ProblemException(HttpStatus.CONFLICT, SO_CANCELADA_REATIVA);
+      }
+      return tx.subscription.update({
+        where: { id: atual.id },
+        data: { status: atual.statusAntesCancelar ?? "ativa", statusAntesCancelar: null },
+      });
+    });
+    return toSubscription(row, agora);
+  }
+
+  /**
+   * Troca o cartão (verificado como ao assinar). Em `pendente`, paga a pendência com o cartão novo; recusado
+   * → 402, sem cobrança no histórico e com o cartão antigo mantido.
+   */
+  async updateCard(session: TestSession, cartao: SubscriptionCard): Promise<SubscriptionResult> {
+    const agora = now(session);
+    assertNotExpired(cartao.validade, agora);
+    const resultado = cardOutcome(cartao.numero);
+    const { row, charge } = await this.prisma.$transaction(async (tx) => {
+      const atual = await this.forAction(session, tx);
+      if (atual.status === "encerrada") throw new ProblemException(HttpStatus.CONFLICT, ASSINATURA_TERMINOU);
+      if (resultado.recusaImediata) {
+        throw new ProblemException(HttpStatus.PAYMENT_REQUIRED, resultado.recusaImediata);
+      }
+      const comCartao = await tx.subscription.update({
+        where: { id: atual.id },
+        data: {
+          cartaoFinal: final4(cartao.numero),
+          cartaoValidade: cartao.validade,
+          cartaoRecusaRenovacao: resultado.recusaRenovacao,
+        },
+      });
+      if (comCartao.status !== "pendente") return { row: comCartao, charge: null };
+      return this.payPending(tx, comCartao, agora, null);
+    });
+    return { assinatura: toSubscription(row, agora), cobranca: charge ? toCharge(charge) : null };
+  }
+
+  /**
+   * "Pagar agora": cobra de novo a pendência no cartão salvo, com as regras das renovações. A cobrança
+   * fica no histórico mesmo recusada; recusada → 402 e continua `pendente`.
+   */
+  async retry(session: TestSession): Promise<SubscriptionResult> {
+    const agora = now(session);
+    const hoje = brasiliaDay(agora);
+    const { row, charge } = await this.prisma.$transaction(async (tx) => {
+      const atual = await this.forAction(session, tx);
+      if (atual.status !== "pendente") throw new ProblemException(HttpStatus.CONFLICT, SEM_PENDENCIA);
+      const motivo = atual.cartaoRecusaRenovacao
+        ? RECUSADO_EMISSOR
+        : isCardExpiredOn(atual.cartaoValidade, hoje)
+          ? CARTAO_VENCIDO
+          : null;
+      return this.payPending(tx, atual, agora, motivo);
+    });
+    // Fora da transação: a cobrança recusada precisa ficar gravada.
+    if (charge.status === "recusada") {
+      throw new ProblemException(HttpStatus.PAYMENT_REQUIRED, charge.motivo ?? RECUSADO_EMISSOR);
+    }
+    return { assinatura: toSubscription(row, agora), cobranca: toCharge(charge) };
+  }
+
+  /**
+   * Cobra a pendência (tipo `pendencia`, preço cheio do plano) no cartão atual da linha. Aprovada → `ativa`
+   * com o período do ciclo que estava pendente (mesma âncora e mesma próxima cobrança); recusada → continua
+   * `pendente`, com o motivo novo.
+   */
+  private async payPending(
+    tx: Prisma.TransactionClient,
+    row: SubscriptionRow,
+    agora: Date,
+    motivo: string | null,
+  ): Promise<{ row: SubscriptionRow; charge: SubscriptionCharge }> {
+    const plano = row.plano as Plan;
+    const charge = await this.addCharge(tx, row, {
+      data: agora,
+      tipo: "pendencia",
+      plano,
+      valorCentavos: PLAN_PRICE[plano],
+      motivo,
+      cartaoFinal: row.cartaoFinal,
+    });
+    const where = { id: row.id };
+    if (motivo)
+      return { row: await tx.subscription.update({ where, data: { motivoRecusa: motivo } }), charge };
+    // Na pendente, `proximaCobranca` é o dia da cobrança recusada: ele abre o período pago agora.
+    const inicio = row.proximaCobranca;
+    const paga = await tx.subscription.update({
+      where,
+      data: {
+        status: "ativa",
+        periodoInicio: inicio,
+        proximaCobranca: nextChargeDay(inicio, row.diaAncora),
+        pendenteDesde: null,
+        motivoRecusa: null,
+      },
+    });
+    return { row: paga, charge };
+  }
+
+  /** Cobranças da caixa de areia, da mais nova para a mais antiga. */
+  async charges(session: TestSession): Promise<Charge[]> {
+    await this.catchUp(session);
+    const rows = await this.prisma.subscriptionCharge.findMany({
+      where: { sessionId: session.id },
+      orderBy: { numero: "desc" },
+    });
+    return rows.map(toCharge);
   }
 }

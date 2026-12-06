@@ -18,6 +18,12 @@ export function cliente(server: Server, token: string | null) {
     plans: () => auth(request(server).get("/api/plans")),
     get: () => auth(request(server).get("/api/subscription")),
     assinar: (body: object) => auth(request(server).post("/api/subscription")).send(body),
+    mudar: (plano: string) => auth(request(server).patch("/api/subscription")).send({ plano }),
+    cancelar: () => auth(request(server).delete("/api/subscription")),
+    reativar: () => auth(request(server).post("/api/subscription/reactivate")),
+    cartao: (cartao: object) => auth(request(server).put("/api/subscription/card")).send({ cartao }),
+    pagar: () => auth(request(server).post("/api/subscription/retry")),
+    cobrancas: () => auth(request(server).get("/api/subscription/charges")),
     reset: () => auth(request(server).post("/api/test/reset")),
   };
 }

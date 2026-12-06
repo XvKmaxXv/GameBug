@@ -3,6 +3,7 @@ import { brasiliaMidnight, isExpiryValid, parseExpiry } from "@gamebug/shared";
 export const RECUSADO_EMISSOR = "Pagamento recusado pelo emissor.";
 export const SALDO_INSUFICIENTE = "Saldo insuficiente.";
 export const CARTAO_VENCIDO = "Cartão vencido.";
+export const DADOS_INVALIDOS = "Os dados enviados são inválidos.";
 
 /**
  * Cartões mágicos recusados na hora (docs/produto/05-carrinho-e-compra.md): no checkout, ao assinar,
