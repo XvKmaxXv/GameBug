@@ -52,6 +52,10 @@ const EXEMPLO: Library = {
       pedidos: [{ id: "6c1f6f2e-0a3b-4d7e-8f19-2b5d9e4a7c33", numero: "GB-0003", tipo: "aluguel", dias: 7 }],
     },
   ],
+  do_plano: {
+    acesso: true,
+    jogos: [{ jogo_id: 31, slug: "noite-sem-lua", nome: "Noite sem Lua" }],
+  },
 };
 
 @ApiTags("Biblioteca")
@@ -82,7 +86,7 @@ export class LibraryController {
   async list(@CurrentSession() session: TestSession): Promise<Library> {
     const comprados = await this.state.library(session);
     const alugados = await this.rentals.list(session);
-    return { comprados, alugados };
+    return { comprados, alugados, do_plano: { acesso: false, jogos: [] } }; // provisório: a Task 6 liga
   }
 
   @Post(":jogo_id/play")

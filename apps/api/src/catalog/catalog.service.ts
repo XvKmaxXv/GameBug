@@ -209,6 +209,7 @@ export class CatalogService {
       promocao_termina_em: v.terminaEm?.toISOString() ?? null,
       destaque: v.row.destaque,
       na_biblioteca: await this.naBiblioteca(v.row.id, session),
+      incluso_na_assinatura: false, // provisório: a Task 6 liga
       aluguel_atual: await this.aluguelAtual(v.row.id, session),
     };
   }

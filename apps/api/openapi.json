@@ -543,6 +543,9 @@
           "id": {
             "type": "integer"
           },
+          "incluso_na_assinatura": {
+            "type": "boolean"
+          },
           "lancamento": {
             "format": "date-time",
             "type": "string"
@@ -623,6 +626,7 @@
           "promocao_termina_em",
           "destaque",
           "na_biblioteca",
+          "incluso_na_assinatura",
           "aluguel_atual"
         ],
         "type": "object"
@@ -1303,11 +1307,46 @@
               "type": "object"
             },
             "type": "array"
+          },
+          "do_plano": {
+            "properties": {
+              "acesso": {
+                "type": "boolean"
+              },
+              "jogos": {
+                "items": {
+                  "properties": {
+                    "jogo_id": {
+                      "type": "integer"
+                    },
+                    "nome": {
+                      "type": "string"
+                    },
+                    "slug": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "jogo_id",
+                    "slug",
+                    "nome"
+                  ],
+                  "type": "object"
+                },
+                "type": "array"
+              }
+            },
+            "required": [
+              "acesso",
+              "jogos"
+            ],
+            "type": "object"
           }
         },
         "required": [
           "comprados",
-          "alugados"
+          "alugados",
+          "do_plano"
         ],
         "type": "object"
       },
@@ -4032,6 +4071,18 @@
           },
           {
             "in": "query",
+            "name": "plano",
+            "required": false,
+            "schema": {
+              "enum": [
+                "basico",
+                "premium"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
             "name": "ordem",
             "required": false,
             "schema": {
@@ -4206,6 +4257,7 @@
                     }
                   ],
                   "id": 2,
+                  "incluso_na_assinatura": false,
                   "lancamento": "2024-11-02T00:00:00.000Z",
                   "na_biblioteca": false,
                   "nome": "Estrela de Ferro",
@@ -4920,7 +4972,17 @@
                       "nome": "Torres de Cristal",
                       "slug": "torres-de-cristal"
                     }
-                  ]
+                  ],
+                  "do_plano": {
+                    "acesso": true,
+                    "jogos": [
+                      {
+                        "jogo_id": 31,
+                        "nome": "Noite sem Lua",
+                        "slug": "noite-sem-lua"
+                      }
+                    ]
+                  }
                 },
                 "schema": {
                   "$ref": "#/components/schemas/LibraryDto"

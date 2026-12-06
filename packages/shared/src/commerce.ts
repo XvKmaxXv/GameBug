@@ -157,8 +157,8 @@ const comprador = z.object({
 });
 
 const parcelasMsg = "Parcelas precisa ser um número inteiro de 1 a 6.";
-const pagamentoCartao = z.object({
-  tipo: z.literal("cartao"),
+/** Campos do cartão compartilhados entre o checkout e a assinatura (mesmas regras e mensagens). */
+export const cardFields = {
   numero: texto("Número do cartão").refine(isValidCardNumber, "Número de cartão inválido."),
   nome: texto("Nome no cartão")
     .trim()
@@ -166,6 +166,11 @@ const pagamentoCartao = z.object({
     .max(50, "O nome no cartão pode ter no máximo 50 caracteres."),
   validade: texto("Validade").refine((v) => parseExpiry(v) !== null, "Validade inválida. Use MM/AA."),
   cvv: texto("CVV").regex(/^\d{3}$/, "CVV inválido. Use 3 dígitos."),
+};
+
+const pagamentoCartao = z.object({
+  tipo: z.literal("cartao"),
+  ...cardFields,
   parcelas: z
     .number({ required_error: "Informe as parcelas.", invalid_type_error: parcelasMsg })
     .int(parcelasMsg)
@@ -271,6 +276,11 @@ export type Rental = z.infer<typeof rentalSchema>;
 export const librarySchema = z.object({
   comprados: z.array(libraryItemSchema),
   alugados: z.array(rentalSchema),
+  /** Jogos do plano da assinatura; `acesso` é false sem assinatura com acesso (ou pendente). */
+  do_plano: z.object({
+    acesso: z.boolean(),
+    jogos: z.array(z.object({ jogo_id: z.number().int(), slug: z.string(), nome: z.string() })),
+  }),
 });
 export type Library = z.infer<typeof librarySchema>;
 

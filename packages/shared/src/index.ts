@@ -4,6 +4,8 @@ export * from "./commerce";
 export * from "./inbox";
 export * from "./rental-dates";
 export * from "./seed";
+export * from "./subscription";
+export * from "./subscription-dates";
 export * from "./test-tools";
 
 /** Formato de erro da API (Problem Details, RFC 9457). */

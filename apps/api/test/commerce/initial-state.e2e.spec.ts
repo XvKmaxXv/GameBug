@@ -126,7 +126,7 @@ describe("estado inicial da compra e biblioteca", () => {
     const ana = await login(server, "ana@exemplo.test", { senha: "segredo123" });
     const r = await biblioteca(ana.accessToken);
     expect(r.status).toBe(200);
-    expect(r.body).toEqual({ comprados: [], alugados: [] });
+    expect(r.body).toEqual({ comprados: [], alugados: [], do_plano: { acesso: false, jogos: [] } });
     const session = await prisma.testSession.findUniqueOrThrow({ where: { id: ana.sessionId } });
     expect(session.commerceInitAt).not.toBeNull();
     expect(session.orderSeq).toBe(0);

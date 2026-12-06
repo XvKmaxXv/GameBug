@@ -111,6 +111,7 @@ export class CatalogController {
       promocao_termina_em: null,
       destaque: false,
       na_biblioteca: false,
+      incluso_na_assinatura: false,
     },
   })
   @ApiNotFoundResponse({
