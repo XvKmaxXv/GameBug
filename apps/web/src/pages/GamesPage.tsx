@@ -13,12 +13,15 @@ const PRECO_MAXIMO = 300;
 const ESPERA_BUSCA_MS = 300;
 const ORDENS = ["relevancia", "menor_preco", "maior_preco", "nota", "lancamento", "nome"] as const;
 type Ordem = (typeof ORDENS)[number];
+const PLANOS = ["basico", "premium"] as const;
+type Plano = (typeof PLANOS)[number];
 
 /** Filtros da tela como estão na URL (sem a página, que é da rolagem). */
 interface Filtros {
   busca: string;
   genero: string[];
   plataforma: string;
+  plano: Plano | "";
   preco_max: number | undefined;
   ordem: Ordem;
 }
@@ -27,10 +30,12 @@ function lerFiltros(sp: URLSearchParams): Filtros {
   const preco = sp.get("preco_max");
   const precoNum = preco === null || preco === "" ? undefined : Number(preco);
   const ordem = sp.get("ordem") ?? "relevancia";
+  const plano = sp.get("plano") ?? "";
   return {
     busca: sp.get("busca") ?? "",
     genero: [...new Set(sp.getAll("genero"))],
     plataforma: sp.get("plataforma") ?? "",
+    plano: (PLANOS as readonly string[]).includes(plano) ? (plano as Plano) : "",
     preco_max: precoNum !== undefined && Number.isFinite(precoNum) ? precoNum : undefined,
     ordem: (ORDENS as readonly string[]).includes(ordem) ? (ordem as Ordem) : "relevancia",
   };
@@ -41,6 +46,7 @@ function paraParams(f: Filtros): GamesParams {
     ...(f.busca ? { busca: f.busca } : {}),
     ...(f.genero.length ? { genero: f.genero } : {}),
     ...(f.plataforma ? { plataforma: f.plataforma } : {}),
+    ...(f.plano ? { plano: f.plano } : {}),
     ...(f.preco_max !== undefined ? { preco_max: f.preco_max } : {}),
     ordem: f.ordem,
   };
@@ -216,6 +222,24 @@ function PainelDeFiltros({ filtros, generos, plataformas, alterar, limpar }: Pai
           ))}
         </select>
       </label>
+
+      <div role="radiogroup" aria-label={t.jogos.plano} className="flex flex-col gap-2">
+        <span aria-hidden="true" className="mb-1 text-sm font-semibold text-white">
+          {t.jogos.plano}
+        </span>
+        {(["", ...PLANOS] as const).map((p) => (
+          <label key={p || "todos"} className="flex items-center gap-2 text-sm text-slate-200">
+            <input
+              type="radio"
+              name="jogos-plano"
+              checked={filtros.plano === p}
+              onChange={() => alterar({ plano: p })}
+              className="h-4 w-4 accent-violet-500"
+            />
+            {p === "" ? t.jogos.todosPlanos : t.detalhe.planoNome[p]}
+          </label>
+        ))}
+      </div>
 
       <div className="flex flex-col gap-3">
         <span className="text-sm font-semibold text-white">{t.jogos.precoAteValor(preco)}</span>

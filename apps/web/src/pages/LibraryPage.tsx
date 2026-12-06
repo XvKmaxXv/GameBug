@@ -1,26 +1,32 @@
-import { brasiliaDay, formatDayBr, type Rental } from "@gamebug/shared";
-import { useMutation, useQuery } from "@tanstack/react-query";
+import { addDays, brasiliaDay, formatDayBr, type Rental } from "@gamebug/shared";
+import { useQuery } from "@tanstack/react-query";
 import { useRef, useState, type KeyboardEvent } from "react";
 import { Link } from "react-router-dom";
 import { errorMessage } from "@/api/errors";
 import { useAuth } from "@/auth/AuthProvider";
 import { fetchGame } from "@/catalog/api";
 import { GameCover } from "@/catalog/cover";
-import { fetchLibrary, fetchRentals, LIBRARY_GAME_KEY, LIBRARY_KEY, play, RENTALS_KEY } from "@/commerce/api";
+import { fetchLibrary, fetchRentals, LIBRARY_GAME_KEY, LIBRARY_KEY, RENTALS_KEY } from "@/commerce/api";
+import { PlayButton } from "@/commerce/PlayButton";
 import { RentPanel } from "@/commerce/RentPanel";
 import { Button } from "@/components/ui/button";
 import { t } from "@/i18n/pt-BR";
 import { formatDay } from "@/lib/dates";
 import { cn } from "@/lib/utils";
+import { fetchSubscription, SUBSCRIPTION_KEY } from "@/subscription/api";
 import { DATE_ORDER, LIST_QUIET } from "@/presentation/ids";
 import { useVariant } from "@/presentation/useVariant";
 
-const ABAS = ["comprados", "alugados"] as const;
+const ABAS = ["comprados", "alugados", "plano"] as const;
 type Aba = (typeof ABAS)[number];
 
 export function LibraryPage() {
   const [aba, setAba] = useState<Aba>("comprados");
-  const refs = useRef<Record<Aba, HTMLButtonElement | null>>({ comprados: null, alugados: null });
+  const refs = useRef<Record<Aba, HTMLButtonElement | null>>({
+    comprados: null,
+    alugados: null,
+    plano: null,
+  });
 
   const mover = (e: KeyboardEvent, atual: Aba) => {
     const i = ABAS.indexOf(atual);
@@ -64,7 +70,8 @@ export function LibraryPage() {
       </div>
       {ABAS.map((id) => (
         <div key={id} role="tabpanel" id={`painel-${id}`} aria-labelledby={`aba-${id}`} hidden={aba !== id}>
-          {aba === id && (id === "comprados" ? <Comprados /> : <Alugados />)}
+          {aba === id &&
+            (id === "comprados" ? <Comprados /> : id === "alugados" ? <Alugados /> : <DoPlano />)}
         </div>
       ))}
     </div>
@@ -101,28 +108,6 @@ function Carregando() {
   );
 }
 
-/** "Jogar": pede acesso à API; mostra o aviso de início ou a mensagem de recusa. */
-function Jogar({ jogoId, nome, desativado }: { jogoId: number; nome: string; desativado?: boolean }) {
-  const jogar = useMutation({ mutationFn: () => play(jogoId) });
-  return (
-    <div className="flex flex-col items-end gap-1">
-      <Button type="button" disabled={desativado || jogar.isPending} onClick={() => jogar.mutate()}>
-        {t.biblioteca.jogar}
-      </Button>
-      {jogar.isSuccess && (
-        <p role="status" className="text-sm text-emerald-300">
-          {t.biblioteca.iniciando(nome)}
-        </p>
-      )}
-      {jogar.isError && (
-        <p role="alert" className="text-sm text-red-300">
-          {errorMessage(jogar.error)}
-        </p>
-      )}
-    </div>
-  );
-}
-
 function Comprados() {
   const { status } = useAuth();
   const query = useQuery({ queryKey: LIBRARY_KEY, queryFn: fetchLibrary, enabled: status === "logado" });
@@ -145,10 +130,55 @@ function Comprados() {
               </span>
             </div>
           </Link>
-          <Jogar jogoId={item.jogo_id} nome={item.nome} />
+          <PlayButton jogoId={item.jogo_id} nome={item.nome} />
         </li>
       ))}
     </ul>
+  );
+}
+
+function DoPlano() {
+  const { status } = useAuth();
+  const query = useQuery({ queryKey: LIBRARY_KEY, queryFn: fetchLibrary, enabled: status === "logado" });
+  const doPlano = query.data?.do_plano;
+  const pendente = !!doPlano && !doPlano.acesso && doPlano.jogos.length > 0;
+  const assinatura = useQuery({ queryKey: SUBSCRIPTION_KEY, queryFn: fetchSubscription, enabled: pendente });
+
+  if (!doPlano) {
+    return query.isError ? <Erro onRetry={() => void query.refetch()} /> : <Carregando />;
+  }
+  if (doPlano.jogos.length === 0) {
+    return (
+      <div className="flex flex-col items-start gap-3">
+        <p className="text-slate-200">{t.biblioteca.semAssinatura}</p>
+        <Link to="/assinatura" className="text-violet-300 underline hover:text-violet-200">
+          {t.biblioteca.verAssinatura}
+        </Link>
+      </div>
+    );
+  }
+  const a = assinatura.data;
+  return (
+    <div className="flex flex-col gap-3">
+      {pendente && (
+        <p role="alert" className="rounded-md border border-amber-500 p-3 text-sm text-amber-200">
+          {a?.pendente_desde
+            ? t.assinatura.avisoPendente(a.motivo_recusa ?? "", formatDayBr(addDays(a.pendente_desde, 6)))
+            : t.biblioteca.pendente}
+        </p>
+      )}
+      <ul className="flex flex-col gap-3">
+        {doPlano.jogos.map((item) => (
+          <li key={item.jogo_id} className="flex items-center gap-3 rounded-lg border border-slate-800 p-3">
+            <Link to={`/jogos/${item.slug}`} className="flex flex-1 items-center gap-4">
+              <GameCover slug={item.slug} nome={item.nome} className="h-20 w-16 shrink-0 rounded" />
+              <span className="font-semibold text-white">{item.nome}</span>
+            </Link>
+            <PlayButton jogoId={item.jogo_id} nome={item.nome} desativado={!doPlano.acesso} />
+          </li>
+        ))}
+      </ul>
+    </div>
   );
 }
 
@@ -214,7 +244,7 @@ function ItemAlugado({ aluguel: a, fmt }: { aluguel: Rental; fmt: (dia: string) 
           </div>
         </Link>
         <div className="flex flex-col items-end gap-2">
-          <Jogar jogoId={a.jogo_id} nome={a.nome} desativado={a.status !== "ativo"} />
+          <PlayButton jogoId={a.jogo_id} nome={a.nome} desativado={a.status !== "ativo"} />
           {podeRenovar && (
             <Button type="button" variant="outline" onClick={() => setRenovando((v) => !v)}>
               {renovando ? t.biblioteca.fecharRenovacao : t.biblioteca.renovar}

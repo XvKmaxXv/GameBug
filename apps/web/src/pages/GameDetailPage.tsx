@@ -11,6 +11,7 @@ import { fetchGame, fetchReviews, postReview } from "@/catalog/api";
 import { useCoverSlug } from "@/catalog/GameCard";
 import { formatBRL, Price } from "@/catalog/Price";
 import { Stars } from "@/catalog/Stars";
+import { PlayButton } from "@/commerce/PlayButton";
 import { RentPanel } from "@/commerce/RentPanel";
 import { useCart } from "@/commerce/useCart";
 import { Gallery } from "@/components/Gallery";
@@ -442,7 +443,8 @@ function BotaoAlugar({
   const item = carrinho.data?.itens.find((i) => i.jogo_id === jogo.id);
   const comoCompra = item?.tipo === "compra";
   const comoAluguel = item?.tipo === "aluguel";
-  const inativo = jogo.na_biblioteca || comoCompra || comoAluguel;
+  const incluso = jogo.incluso_na_assinatura;
+  const inativo = jogo.na_biblioteca || comoCompra || comoAluguel || incluso;
 
   return (
     <>
@@ -450,7 +452,7 @@ function BotaoAlugar({
         type="button"
         aria-disabled={inativo || undefined}
         aria-expanded={inativo ? undefined : aberto}
-        aria-describedby={comoCompra ? dica : undefined}
+        aria-describedby={comoCompra || incluso ? dica : undefined}
         className="aria-disabled:pointer-events-none aria-disabled:opacity-50"
         onClick={() => {
           if (!inativo) onAlternar();
@@ -458,9 +460,9 @@ function BotaoAlugar({
       >
         {comoAluguel ? t.detalhe.noCarrinho : t.detalhe.alugar}
       </Button>
-      {comoCompra && (
+      {(comoCompra || incluso) && (
         <p id={dica} className="self-center text-sm text-slate-300">
-          {t.aluguel.dicaCompra}
+          {incluso ? t.detalhe.alugarInclusoDica : t.aluguel.dicaCompra}
         </p>
       )}
     </>
@@ -558,7 +560,21 @@ function Detalhe({
                 </li>
               </ul>
             </div>
-            {planos.length > 0 && <p className="text-sm text-emerald-300">{t.detalhe.planos(planos)}</p>}
+            {planos.length > 0 && (
+              <p className="text-sm text-emerald-300">
+                <Link to="/assinatura" className="underline hover:text-emerald-200">
+                  {t.detalhe.planos(planos)}
+                </Link>
+              </p>
+            )}
+            {logado && jogo.incluso_na_assinatura && (
+              <div className="flex flex-wrap items-start gap-3">
+                <span className="rounded bg-emerald-700 px-2 py-0.5 text-xs font-semibold text-white">
+                  {t.detalhe.inclusoNaAssinatura}
+                </span>
+                <PlayButton jogoId={jogo.id} nome={jogo.nome} className="items-start" />
+              </div>
+            )}
 
             <div className="mt-2 flex flex-wrap gap-3">
               <BotaoComprar jogo={jogo} logado={logado} />
