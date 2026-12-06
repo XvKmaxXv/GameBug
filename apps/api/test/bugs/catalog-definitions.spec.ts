@@ -1,4 +1,5 @@
 import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { CATALOG } from "../../src/bugs/catalog";
 import { CATALOG_BUGS, CHAOS_SEEDS } from "../../src/bugs/definitions/catalog";
@@ -81,13 +82,13 @@ describe("bugs do catálogo", () => {
   });
 
   it("as seeds citadas no README sorteiam o bug que dizem", () => {
-    const readme = readFileSync(new URL("../../src/bugs/README.md", import.meta.url), "utf8");
+    const readme = readFileSync(join(process.cwd(), "src/bugs/README.md"), "utf8");
     const citadas = new Map<string, Set<string>>();
     for (const linha of readme.split(/\r?\n/)) {
       const codigo = /^\|\s*`(CAT_[A-Z_]+)`/.exec(linha)?.[1];
       if (!codigo) continue;
       for (const m of linha.matchAll(/`(cat-\d{4})`/g)) {
-        citadas.set(codigo, (citadas.get(codigo) ?? new Set()).add(m[1]));
+        citadas.set(codigo, (citadas.get(codigo) ?? new Set()).add(m[1] as string));
       }
     }
     expect([...citadas.keys()].sort()).toEqual(Object.keys(CHAOS_SEEDS).sort());
