@@ -1,26 +1,37 @@
 import type { Rental } from "@gamebug/shared";
 import { cleanup, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { Route, Routes, useParams } from "react-router-dom";
+import { Route, Routes, useLocation, useParams } from "react-router-dom";
 import { afterEach, describe, expect, test, vi } from "vitest";
 import { jogo, ligarVariacoes, logado, renderComAuth } from "@/catalog/test-utils";
 import { cart } from "@/commerce/test-cart";
 import { DATE_ORDER, LIST_QUIET } from "@/presentation/ids";
 import { mockApi } from "@/test/api";
-import { LibraryPage } from "./LibraryPage";
+import { LibraryPage, normalizeSearch } from "./LibraryPage";
 
 function JogarFalso() {
   return <p>Tela do jogo {useParams().slug}</p>;
 }
 
-function abrir() {
+let urlAtual = "";
+
+function EspiaUrl() {
+  const { pathname, search } = useLocation();
+  urlAtual = pathname + search;
+  return null;
+}
+
+function abrir(caminho = "/biblioteca") {
   return renderComAuth(
-    <Routes>
-      <Route path="/biblioteca" element={<LibraryPage />} />
-      <Route path="/jogar/:slug" element={<JogarFalso />} />
-    </Routes>,
+    <>
+      <EspiaUrl />
+      <Routes>
+        <Route path="/biblioteca" element={<LibraryPage />} />
+        <Route path="/jogar/:slug" element={<JogarFalso />} />
+      </Routes>
+    </>,
     logado,
-    "/biblioteca",
+    caminho,
   );
 }
 
@@ -163,27 +174,27 @@ describe("LibraryPage: alugados", () => {
     }
   });
 
-  test("alugados com status e datas certas, na ordem da API", async () => {
+  test("alugados com status e datas certas, em ordem de nome", async () => {
     mockApi({ "GET /library": { status: 200, body: LIB }, "GET /rentals": { status: 200, body: RENTALS } });
     abrir();
     await abaAlugados();
     const itens = (await screen.findAllByRole("listitem")) as [HTMLElement, HTMLElement, HTMLElement];
     expect(itens).toHaveLength(3);
-    expect(itens[0]).toHaveTextContent("Noite sem Lua");
-    expect(itens[0]).toHaveTextContent("Ativo");
-    expect(itens[0]).toHaveTextContent("Vence em 08/12/2026 às 00:00");
-    expect(itens[0]).toHaveTextContent("Faltam 2 dias");
-    expect(itens[1]).toHaveTextContent("Expirado");
-    expect(itens[1]).toHaveTextContent("Expirou em 03/12/2026");
-    expect(itens[2]).toHaveTextContent("Agendado");
-    expect(itens[2]).toHaveTextContent("Começa em 20/12/2026");
-    expect(within(itens[0]).getByRole("img", { name: /Noite sem Lua/ })).toBeInTheDocument();
-    expect(within(itens[0]).getByRole("button", { name: "Renovar" })).toBeInTheDocument();
-    expect(within(itens[1]).getByRole("link", { name: "Alugar de novo" })).toHaveAttribute(
+    expect(itens[1]).toHaveTextContent("Noite sem Lua");
+    expect(itens[1]).toHaveTextContent("Ativo");
+    expect(itens[1]).toHaveTextContent("Vence em 08/12/2026 às 00:00");
+    expect(itens[1]).toHaveTextContent("Faltam 2 dias");
+    expect(itens[2]).toHaveTextContent("Expirado");
+    expect(itens[2]).toHaveTextContent("Expirou em 03/12/2026");
+    expect(itens[0]).toHaveTextContent("Agendado");
+    expect(itens[0]).toHaveTextContent("Começa em 20/12/2026");
+    expect(within(itens[1]).getByRole("img", { name: /Noite sem Lua/ })).toBeInTheDocument();
+    expect(within(itens[1]).getByRole("button", { name: "Renovar" })).toBeInTheDocument();
+    expect(within(itens[2]).getByRole("link", { name: "Alugar de novo" })).toHaveAttribute(
       "href",
       "/jogos/reino-de-quartzo",
     );
-    expect(within(itens[2]).getByRole("button", { name: "Renovar" })).toBeInTheDocument();
+    expect(within(itens[0]).getByRole("button", { name: "Renovar" })).toBeInTheDocument();
     expect(document.querySelector("[data-testid]")).toBeNull();
   });
 
@@ -215,7 +226,7 @@ describe("LibraryPage: alugados", () => {
     abrir();
     await abaAlugados();
     const itens = (await screen.findAllByRole("listitem")) as [HTMLElement, HTMLElement, HTMLElement];
-    await userEvent.click(within(itens[0]).getByRole("button", { name: "Jogar" }));
+    await userEvent.click(within(itens[1]).getByRole("button", { name: "Jogar" }));
     expect(await screen.findByText("Tela do jogo noite-sem-lua")).toBeInTheDocument();
     expect(fetchMock.mock.calls.some(([u]) => String(u).includes("/play"))).toBe(false);
     cleanup();
@@ -223,8 +234,8 @@ describe("LibraryPage: alugados", () => {
     await abaAlugados();
     const itens2 = (await screen.findAllByRole("listitem")) as [HTMLElement, HTMLElement, HTMLElement];
     itens.splice(0, 3, ...itens2);
-    expect(within(itens[1]).getByRole("button", { name: "Jogar" })).toBeDisabled();
     expect(within(itens[2]).getByRole("button", { name: "Jogar" })).toBeDisabled();
+    expect(within(itens[0]).getByRole("button", { name: "Jogar" })).toBeDisabled();
   });
 
   test("Renovar abre o painel de renovação", async () => {
@@ -250,10 +261,10 @@ describe("LibraryPage: alugados", () => {
     abrir();
     await abaAlugados();
     const itens = (await screen.findAllByRole("listitem")) as [HTMLElement, HTMLElement, HTMLElement];
-    await userEvent.click(within(itens[0]).getByRole("button", { name: "Renovar" }));
+    await userEvent.click(within(itens[1]).getByRole("button", { name: "Renovar" }));
     expect(await screen.findByRole("heading", { name: "Alugar Noite sem Lua" })).toBeInTheDocument();
     expect(screen.getByText("Alugado até 07/12/2026")).toBeInTheDocument();
-    expect(within(itens[0]).getByRole("button", { name: "Renovar" })).toBeInTheDocument();
+    expect(within(itens[1]).getByRole("button", { name: "Renovar" })).toBeInTheDocument();
   });
 
   test("com DATE_ORDER, datas em MM/DD/AAAA", async () => {
@@ -261,8 +272,8 @@ describe("LibraryPage: alugados", () => {
     mockApi({ "GET /library": { status: 200, body: LIB }, "GET /rentals": { status: 200, body: RENTALS } });
     abrir();
     await abaAlugados();
-    await waitFor(() => expect(screen.getAllByRole("listitem")[0]!).toHaveTextContent("Vence em 12/08/2026"));
-    expect(screen.getAllByRole("listitem")[2]!).toHaveTextContent("Começa em 12/20/2026");
+    await waitFor(() => expect(screen.getAllByRole("listitem")[1]!).toHaveTextContent("Vence em 12/08/2026"));
+    expect(screen.getAllByRole("listitem")[0]!).toHaveTextContent("Começa em 12/20/2026");
   });
 
   test("carregando; com LIST_QUIET, mostra vazio enquanto carrega", async () => {
@@ -357,5 +368,140 @@ describe("LibraryPage: do plano", () => {
       "Não conseguimos cobrar a sua assinatura: Saldo insuficiente. Atualize o cartão até 07/12/2026",
     );
     expect(screen.getByRole("button", { name: "Jogar" })).toBeDisabled();
+  });
+});
+
+describe("LibraryPage: busca e ordenação", () => {
+  const BUSCA_LIB = {
+    comprados: [
+      { jogo_id: 1, slug: "zumbi", nome: "Zumbi", comprado_em: "2026-03-01T12:00:00.000Z" },
+      { jogo_id: 2, slug: "arena-de-gelo", nome: "Arena de Gelo", comprado_em: "2026-01-01T12:00:00.000Z" },
+      {
+        jogo_id: 3,
+        slug: "cronicas-de-ambar",
+        nome: "Crônicas de Âmbar",
+        comprado_em: "2026-02-01T12:00:00.000Z",
+      },
+    ],
+    alugados: [],
+    do_plano: { acesso: true, jogos: [] },
+  };
+  const CONHECIDOS = [
+    "Arena de Gelo",
+    "Crônicas de Âmbar",
+    "Zumbi",
+    "Arena",
+    "Bola",
+    "Farol",
+    "Noite sem Lua",
+    "Reino de Quartzo",
+  ];
+  const nomes = () =>
+    screen
+      .getAllByRole("listitem")
+      .map(
+        (li) => CONHECIDOS.filter((n) => li.textContent?.includes(n)).sort((a, b) => b.length - a.length)[0],
+      );
+  const mock = () =>
+    mockApi({
+      "GET /library": { status: 200, body: BUSCA_LIB },
+      "GET /rentals": { status: 200, body: RENTALS },
+    });
+
+  test("normalizeSearch tira maiúsculas e acentos", () => {
+    expect(normalizeSearch("Crônicas de ÂMBAR")).toBe("cronicas de ambar");
+  });
+
+  test("campo de busca acima das abas e ordenação com três opções", async () => {
+    mock();
+    abrir();
+    const busca = await screen.findByRole("searchbox", { name: "Buscar na biblioteca" });
+    const abas = screen.getByRole("tablist");
+    expect(busca.compareDocumentPosition(abas) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    const ordem = screen.getByRole("combobox", { name: "Ordenar por" });
+    expect(
+      within(ordem)
+        .getAllByRole("option")
+        .map((o) => o.textContent),
+    ).toEqual(["Nome (A–Z)", "Nome (Z–A)", "Adicionados recentemente"]);
+    expect(ordem).toHaveValue("nome");
+    await screen.findByRole("link", { name: /Zumbi/ });
+    expect(nomes()).toEqual(["Arena de Gelo", "Crônicas de Âmbar", "Zumbi"]);
+    expect(document.querySelector("[data-testid]")).toBeNull();
+  });
+
+  test("busca sem diferenciar maiúsculas nem acentos", async () => {
+    mock();
+    abrir();
+    const busca = await screen.findByRole("searchbox", { name: "Buscar na biblioteca" });
+    await userEvent.type(busca, "arena");
+    expect(nomes()).toEqual(["Arena de Gelo"]);
+    await userEvent.clear(busca);
+    await userEvent.type(busca, "ARENA");
+    expect(nomes()).toEqual(["Arena de Gelo"]);
+    await userEvent.clear(busca);
+    await userEvent.type(busca, "cronicas");
+    expect(nomes()).toEqual(["Crônicas de Âmbar"]);
+  });
+
+  test("sem resultado mostra a mensagem com o termo", async () => {
+    mock();
+    abrir();
+    await userEvent.type(await screen.findByRole("searchbox", { name: "Buscar na biblioteca" }), "xyz");
+    expect(await screen.findByText('Nenhum jogo encontrado para "xyz".')).toBeInTheDocument();
+  });
+
+  test("Nome (Z–A) inverte e Adicionados recentemente põe a compra mais nova primeiro", async () => {
+    mock();
+    abrir();
+    const ordem = await screen.findByRole("combobox", { name: "Ordenar por" });
+    await screen.findByRole("link", { name: /Zumbi/ });
+    await userEvent.selectOptions(ordem, "Nome (Z–A)");
+    expect(nomes()).toEqual(["Zumbi", "Crônicas de Âmbar", "Arena de Gelo"]);
+    expect(urlAtual).toContain("ordem=nome_desc");
+    await userEvent.selectOptions(ordem, "Adicionados recentemente");
+    expect(nomes()).toEqual(["Zumbi", "Crônicas de Âmbar", "Arena de Gelo"]);
+    await userEvent.selectOptions(ordem, "Nome (A–Z)");
+    expect(urlAtual).not.toContain("ordem");
+  });
+
+  test("recentes em Comprados e Alugados", async () => {
+    mockApi({
+      "GET /library": {
+        status: 200,
+        body: {
+          ...BUSCA_LIB,
+          comprados: [
+            { jogo_id: 2, slug: "arena", nome: "Arena", comprado_em: "2026-01-01T12:00:00.000Z" },
+            { jogo_id: 1, slug: "zumbi", nome: "Zumbi", comprado_em: "2026-03-01T12:00:00.000Z" },
+            { jogo_id: 4, slug: "bola", nome: "Bola", comprado_em: "2026-02-01T12:00:00.000Z" },
+          ],
+        },
+      },
+      "GET /rentals": { status: 200, body: RENTALS },
+    });
+    abrir("/biblioteca?ordem=recentes");
+    await screen.findByRole("link", { name: /Zumbi/ });
+    expect(nomes()).toEqual(["Zumbi", "Bola", "Arena"]);
+    await userEvent.click(screen.getByRole("tab", { name: "Alugados" }));
+    await screen.findByRole("link", { name: /Farol/ });
+    expect(nomes()).toEqual(["Farol", "Noite sem Lua", "Reino de Quartzo"]);
+  });
+
+  test("a URL define aba, termo e ordem; mudar a aba mantém a busca", async () => {
+    mock();
+    abrir("/biblioteca?aba=alugados&busca=noite&ordem=nome_desc");
+    expect(await screen.findByRole("tab", { name: "Alugados" })).toHaveAttribute("aria-selected", "true");
+    expect(screen.getByRole("searchbox", { name: "Buscar na biblioteca" })).toHaveValue("noite");
+    expect(screen.getByRole("combobox", { name: "Ordenar por" })).toHaveValue("nome_desc");
+    expect(await screen.findByRole("link", { name: /Noite sem Lua/ })).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: /Farol/ })).toBeNull();
+    await userEvent.click(screen.getByRole("tab", { name: "Comprados" }));
+    expect(screen.getByRole("searchbox", { name: "Buscar na biblioteca" })).toHaveValue("noite");
+    expect(urlAtual).toContain("busca=noite");
+    expect(urlAtual).not.toContain("aba=");
+    await userEvent.click(screen.getByRole("tab", { name: "Do plano" }));
+    expect(urlAtual).toContain("aba=plano");
+    expect(urlAtual).toContain("busca=noite");
   });
 });
