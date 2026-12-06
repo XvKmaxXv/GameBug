@@ -76,6 +76,7 @@ O botão **"Alugar"** abre um painel na própria página, com:
 
 - Um jogo entra no carrinho **uma vez só**, como compra **ou** como aluguel. A segunda vez → **409** "Este jogo já está no carrinho.".
 - Aluguel de jogo comprado → **409** "Você já tem este jogo.".
+- Aluguel de jogo incluso na assinatura (`teste`, `ativa` ou `cancelada`) → **409** "Este jogo está incluso na sua assinatura." (no carrinho, na renovação e no checkout). Com assinatura `pendente`, pode alugar. Veja [Assinatura](07-assinatura).
 - Aluguel novo de jogo com aluguel `ativo` ou `agendado` → **409** "Você já aluga este jogo. Use a renovação.".
 - Jogo num Pix aguardando → **409** "Este jogo está num pedido aguardando pagamento." (vale para os dois tipos).
 - O limite de **10 itens** conta compras e aluguéis.
@@ -114,7 +115,7 @@ O botão **"Alugar"** abre um painel na própria página, com:
 
 ## Biblioteca (`/biblioteca`) e "Jogar"
 
-- Duas abas: **"Comprados"** (a lista descrita em carrinho e compra) e **"Alugados"**.
+- Duas abas: **"Comprados"** (a lista descrita em carrinho e compra) e **"Alugados"**. A assinatura acrescenta a terceira, **"Do plano"** (veja [Assinatura](07-assinatura)).
 - **Alugados:** capa, nome, status e a data que importa:
   - `agendado`: "Começa em DD/MM/AAAA";
   - `ativo`: "Vence em DD/MM/AAAA às 00:00" e "Faltam N dias" ("Último dia" quando N = 1);
@@ -125,8 +126,9 @@ O botão **"Alugar"** abre um painel na própria página, com:
 - Enquanto a lista não chega, a aba mostra o texto **"Carregando..."** (nunca o estado vazio).
 - Aba vazia: "Você ainda não alugou jogos" e link para `/jogos`.
 - **"Jogar"** (também nos comprados) pede acesso à API. Com acesso, mostra o aviso "Iniciando <nome do jogo>..." (simulado). Sem acesso, mostra a mensagem do status e o botão fica desativado na lista.
-  - Tem acesso quem **comprou** o jogo ou tem aluguel **ativo** dele.
+  - Tem acesso quem **comprou** o jogo, tem aluguel **ativo** dele ou tem o jogo no **plano** de uma assinatura `teste`, `ativa` ou `cancelada` (veja [Assinatura](07-assinatura)).
   - Sem acesso, a mensagem vem do aluguel `agendado`, se houver; senão, do expirado mais recente.
+  - Sem aluguel a considerar e com jogo de plano, a mensagem vem da assinatura: "Sua assinatura está com pagamento pendente.", "Este jogo está no plano Premium." ou "Assine o plano Básico para jogar." (ou "Premium"), todas **403**.
 
 ## Estado inicial
 
@@ -167,6 +169,7 @@ Tag "Aluguel" no Swagger. "Carrinho e Checkout" e "Biblioteca" ganham campos.
 | --------------------------------------------------- | -------------------- | ---------------------------------------------------------- |
 | Aluguel de jogo comprado                            | 409                  | "Você já tem este jogo."                                   |
 | Aluguel novo com aluguel ativo ou agendado          | 409                  | "Você já aluga este jogo. Use a renovação."                |
+| Aluguel de jogo incluso na assinatura               | 409                  | "Este jogo está incluso na sua assinatura."                |
 | Jogo no carrinho (qualquer tipo)                    | 409                  | "Este jogo já está no carrinho."                           |
 | `PATCH` em item de compra                           | 409                  | "Só aluguéis têm período."                                 |
 | `PATCH` com `inicio` numa renovação                 | 409                  | "A renovação não tem data de início."                      |
@@ -199,6 +202,8 @@ As mensagens do carrinho, do cupom e do Pix da Etapa 3 continuam valendo.
 - **Dado** `POST /api/cart/items` com `dias` 5, **quando** envio, **então** recebo 422 no campo `dias` com "Escolha 3, 7 ou 14 dias.".
 - **Dado** `POST /api/cart/items` com `inicio` de ontem, **quando** envio, **então** recebo 422 no campo `inicio`.
 - **Dado** um jogo da biblioteca, **quando** peço o aluguel dele, **então** recebo 409 "Você já tem este jogo.".
+- **Dado** uma assinatura `ativa` que inclui o jogo, **quando** peço o aluguel dele, **então** recebo 409 "Este jogo está incluso na sua assinatura.".
+- **Dado** uma assinatura `ativa` que inclui o jogo e nenhuma compra nem aluguel dele, **quando** uso "Jogar", **então** vejo "Iniciando <nome do jogo>...".
 - **Dado** um jogo no carrinho como aluguel, **quando** tento comprá-lo ou alugá-lo de novo, **então** recebo 409 "Este jogo já está no carrinho.".
 - **Dado** um jogo com aluguel ativo, **quando** peço um aluguel novo, **então** recebo 409 "Você já aluga este jogo. Use a renovação.".
 - **Dado** um item de compra no carrinho, **quando** faço `PATCH` nele, **então** recebo 409 "Só aluguéis têm período.".

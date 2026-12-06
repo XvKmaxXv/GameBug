@@ -115,12 +115,12 @@ export const CATALOG_BUGS: readonly BugDefinition[] = [
 
 /**
  * Seeds do chaos_user que sorteiam os bugs que não estão em nenhum pacote (com CHAOS_BUG_COUNT=5 e o
- * catálogo de bugs da Etapa 4, com 38 sorteáveis). Encontradas por busca a partir de "cat-0001"; ficam no gabarito.
+ * catálogo de bugs da Etapa 5, com 50 sorteáveis). Encontradas por busca a partir de "cat-0001"; ficam no gabarito.
  */
 export const CHAOS_SEEDS: Readonly<
   Record<"CAT_FILTRO_PRECO_EXCLUSIVO" | "CAT_ORDEM_NOTA_DESEMPATE" | "CAT_TOTAL_ERRADO", string>
 > = {
   CAT_FILTRO_PRECO_EXCLUSIVO: "cat-0010",
-  CAT_ORDEM_NOTA_DESEMPATE: "cat-0007",
-  CAT_TOTAL_ERRADO: "cat-0002",
+  CAT_ORDEM_NOTA_DESEMPATE: "cat-0045",
+  CAT_TOTAL_ERRADO: "cat-0004",
 };

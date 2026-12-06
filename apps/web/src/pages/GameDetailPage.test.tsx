@@ -17,6 +17,7 @@ function detalhe(over: Partial<GameDetail> = {}): GameDetail {
     promocao_termina_em: null,
     destaque: false,
     na_biblioteca: false,
+    incluso_na_assinatura: false,
     aluguel_atual: null,
     ...over,
   };
@@ -52,6 +53,8 @@ interface Opcoes {
   noCarrinho?: boolean;
   /** Jogo 7 no carrinho como aluguel. */
   comoAluguel?: boolean;
+  /** `POST /library/7/play` responde 200. */
+  jogar?: boolean;
 }
 
 const carrinho = (ids: number[]) => cart(ids.map((id) => ({ id, slug: "farol-de-cobre", preco: 89.9 })));
@@ -75,6 +78,8 @@ function api(o: Opcoes = {}) {
       itensCarrinho = [7];
       return json(201, carrinho(itensCarrinho));
     }
+    if (u.pathname === "/api/library/7/play" && o.jogar)
+      return json(200, { jogo: "Farol de Cobre", iniciado_em: "2026-12-06T12:00:00.000Z" });
     if (u.pathname === "/api/auth/me")
       return json(200, { ...ME_QA, sessao: { ...ME_QA.sessao, agora: o.agora ?? ME_QA.sessao.agora } });
     if (u.pathname === "/api/games/farol-de-cobre/reviews" && init?.method === "POST") {
@@ -169,6 +174,37 @@ describe("GameDetailPage", () => {
     expect(screen.getByText("Incluso nos planos Básico e Premium")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Alugar" })).toBeEnabled();
     expect(screen.getByRole("button", { name: "Comprar" })).toBeEnabled();
+  });
+
+  test('"Incluso no plano" leva a /assinatura', async () => {
+    api();
+    abrir();
+    expect(await screen.findByRole("link", { name: "Incluso nos planos Básico e Premium" })).toHaveAttribute(
+      "href",
+      "/assinatura",
+    );
+  });
+
+  test("incluso na assinatura: selo, Jogar, Alugar desativado com dica e Comprar ativo", async () => {
+    api({ jogo: detalhe({ incluso_na_assinatura: true }), jogar: true });
+    abrir(logado);
+    expect(await screen.findByText("Incluso na sua assinatura")).toBeInTheDocument();
+    const alugar = screen.getByRole("button", { name: "Alugar" });
+    expect(alugar).toHaveAttribute("aria-disabled", "true");
+    expect(alugar).toHaveAccessibleDescription("Este jogo está incluso na sua assinatura.");
+    await userEvent.click(alugar);
+    expect(screen.queryByRole("region", { name: /Alugar Farol/ })).toBeNull();
+    expect(screen.getByRole("button", { name: "Comprar" })).not.toHaveAttribute("aria-disabled");
+    await userEvent.click(screen.getByRole("button", { name: "Jogar" }));
+    expect(await screen.findByText("Iniciando Farol de Cobre...")).toBeInTheDocument();
+  });
+
+  test("sem incluso_na_assinatura não há selo nem Jogar", async () => {
+    api();
+    abrir(logado);
+    await screen.findByRole("button", { name: "Comprar" });
+    expect(screen.queryByText("Incluso na sua assinatura")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Jogar" })).toBeNull();
   });
 
   test("Comprar adiciona e vira No carrinho", async () => {

@@ -188,4 +188,36 @@ describe("Swagger, ReDoc e OpenAPI", () => {
       expect(JSON.stringify(op), `${metodo} ${rota} sem exemplos`).toMatch(/"example(s)?"/);
     }
   });
+  it("rotas da assinatura (Etapa 5) documentadas, com status, exemplos e security", () => {
+    type Op = {
+      tags?: string[];
+      description?: string;
+      security?: unknown[];
+      responses?: Record<string, unknown>;
+    };
+    const rotas: [string, string, string, string[]][] = [
+      ["get", "/api/plans", "Assinatura", ["200", "401"]],
+      ["get", "/api/subscription", "Assinatura", ["200", "401", "404"]],
+      ["post", "/api/subscription", "Assinatura", ["201", "401", "402", "409", "422"]],
+      ["patch", "/api/subscription", "Assinatura", ["200", "401", "402", "404", "409", "422"]],
+      ["delete", "/api/subscription", "Assinatura", ["200", "401", "404", "409"]],
+      ["post", "/api/subscription/reactivate", "Assinatura", ["200", "401", "404", "409"]],
+      ["put", "/api/subscription/card", "Assinatura", ["200", "401", "402", "404", "409", "422"]],
+      ["post", "/api/subscription/retry", "Assinatura", ["200", "401", "402", "404", "409"]],
+      ["get", "/api/subscription/charges", "Assinatura", ["200", "401"]],
+      ["get", "/api/library", "Biblioteca", ["200", "401"]],
+      ["post", "/api/library/{jogo_id}/play", "Biblioteca", ["200", "401", "403", "404", "422"]],
+      ["get", "/api/games", "Catálogo", ["200", "422"]],
+      ["get", "/api/games/{id}", "Catálogo", ["200", "404"]],
+    ];
+    for (const [metodo, rota, tag, status] of rotas) {
+      const op = schema.paths[rota]?.[metodo] as Op | undefined;
+      expect(op, `${metodo.toUpperCase()} ${rota} ausente`).toBeDefined();
+      expect(op!.tags, `${metodo} ${rota} na tag errada`).toEqual([tag]);
+      expect(op!.description, `${metodo} ${rota} sem descrição`).toBeTruthy();
+      for (const st of status) expect(op!.responses, `${metodo} ${rota} sem status ${st}`).toHaveProperty(st);
+      expect(JSON.stringify(op), `${metodo} ${rota} sem exemplos`).toMatch(/"example(s)?"/);
+      if (tag === "Assinatura") expect(op!.security, `${metodo} ${rota} sem security`).toBeTruthy();
+    }
+  });
 });

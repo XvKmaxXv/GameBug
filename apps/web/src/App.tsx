@@ -19,6 +19,7 @@ import { MySessionPage } from "./pages/MySessionPage";
 import { NotFoundPage } from "./pages/NotFoundPage";
 import { OrderPage } from "./pages/OrderPage";
 import { OrdersPage } from "./pages/OrdersPage";
+import { SubscriptionPage } from "./pages/SubscriptionPage";
 import { RegisterPage } from "./pages/RegisterPage";
 import { ResetPasswordPage } from "./pages/ResetPasswordPage";
 
@@ -37,6 +38,7 @@ export function App() {
           <Route index element={<HomePage />} />
           <Route path="jogos" element={<GamesPage />} />
           <Route path="jogos/:slug" element={<GameDetailPage />} />
+          <Route path="assinatura" element={<SubscriptionPage />} />
           <Route path="docs" element={<DocsPage />} />
           <Route path="docs/:slug" element={<DocsPage />} />
           <Route path="login" element={<LoginPage />} />

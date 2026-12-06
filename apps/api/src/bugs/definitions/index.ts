@@ -4,6 +4,7 @@ import { AUTH_BUGS } from "./auth";
 import { CATALOG_BUGS } from "./catalog";
 import { CHECKOUT_BUGS } from "./checkout";
 import { RENTAL_BUGS } from "./rental";
+import { SUBSCRIPTION_BUGS } from "./subscription";
 
 /** Todas as definições de bugs, uma lista por área (`definitions/<area>.ts`). */
 export const DEFINITIONS: readonly BugDefinition[] = [
@@ -11,4 +12,5 @@ export const DEFINITIONS: readonly BugDefinition[] = [
   ...CATALOG_BUGS,
   ...CHECKOUT_BUGS,
   ...RENTAL_BUGS,
+  ...SUBSCRIPTION_BUGS,
 ];

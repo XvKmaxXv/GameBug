@@ -16,3 +16,7 @@ export const DATE_ORDER = "331b5294b70bdb81";
 export const TOTAL_LAZY = "505b6ef61a83673e";
 export const GRID_PLAIN = "783b34a699cafa1d";
 export const LIST_QUIET = "0c2e3b8b05a9cc56";
+export const TRIAL_OPEN = "0142ee5596f7fe9b";
+export const BADGE_SWAP = "335f532dbea07fe9";
+export const MODAL_PLAIN = "c58f3173def4a423";
+export const CONFIRM_SLOW = "5730e2d02a1753a7";

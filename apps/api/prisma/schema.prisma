@@ -11,49 +11,51 @@ datasource db {
 
 /// Sessão de teste: criada a cada login. Guarda o gabarito (bugs ativos) e o relógio próprio.
 model TestSession {
-  id                     String          @id @default(uuid()) @db.Uuid
+  id                     String               @id @default(uuid()) @db.Uuid
   username               String
   seed                   String?
   /// Gabarito da sessão. Nunca é exposto fora do admin.
-  activeBugs             String[]        @map("active_bugs")
+  activeBugs             String[]             @map("active_bugs")
   /// 16 hexadecimais aleatórios, base dos tokens opacos do frontend.
   nonce                  String
   /// Deslocamento do relógio de teste, em segundos (CHECK >= 0 na migração).
-  clockOffsetSeconds     Int             @default(0) @map("clock_offset_seconds")
-  startedAt              DateTime        @default(now()) @map("started_at") @db.Timestamptz(3)
-  lastSeenAt             DateTime        @map("last_seen_at") @db.Timestamptz(3)
+  clockOffsetSeconds     Int                  @default(0) @map("clock_offset_seconds")
+  startedAt              DateTime             @default(now()) @map("started_at") @db.Timestamptz(3)
+  lastSeenAt             DateTime             @map("last_seen_at") @db.Timestamptz(3)
   /// Conta do cadastro dona da sessão (null para os usuários de teste pré-cadastrados).
-  accountId              String?         @map("account_id") @db.Uuid
-  account                Account?        @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  accountId              String?              @map("account_id") @db.Uuid
+  account                Account?             @relation(fields: [accountId], references: [id], onDelete: Cascade)
   /// Deslocamento do relógio do login (prazos da sessão), em segundos. Só cresce (CHECK >= 0).
-  authClockOffsetSeconds Int             @default(0) @map("auth_clock_offset_seconds")
+  authClockOffsetSeconds Int                  @default(0) @map("auth_clock_offset_seconds")
   /// Última atividade, na hora do RELÓGIO DO LOGIN.
-  lastActivityAt         DateTime        @default(now()) @map("last_activity_at") @db.Timestamptz(3)
-  revokedAt              DateTime?       @map("revoked_at") @db.Timestamptz(3)
+  lastActivityAt         DateTime             @default(now()) @map("last_activity_at") @db.Timestamptz(3)
+  revokedAt              DateTime?            @map("revoked_at") @db.Timestamptz(3)
   /// logout | inatividade | duracao_maxima | reuso_renovacao | senha_alterada
-  revokeReason           String?         @map("revoke_reason")
+  revokeReason           String?              @map("revoke_reason")
   /// Tentativas de renovação nesta sessão (base do bug de renovação instável).
-  refreshAttempts        Int             @default(0) @map("refresh_attempts")
+  refreshAttempts        Int                  @default(0) @map("refresh_attempts")
   /// Listagens válidas do catálogo nesta sessão (base do bug de listagem intermitente).
-  catalogListCalls       Int             @default(0) @map("catalog_list_calls")
+  catalogListCalls       Int                  @default(0) @map("catalog_list_calls")
   /// Avaliações criadas nesta sessão (base do bug de avaliação duplicada).
-  reviewsCreated         Int             @default(0) @map("reviews_created")
+  reviewsCreated         Int                  @default(0) @map("reviews_created")
   /// Código do cupom aplicado ao carrinho (null = sem cupom).
-  cartCoupon             String?         @map("cart_coupon")
+  cartCoupon             String?              @map("cart_coupon")
   /// Quando o estado inicial da compra foi criado (null = ainda não; o reset volta a null).
-  commerceInitAt         DateTime?       @map("commerce_init_at") @db.Timestamptz(3)
+  commerceInitAt         DateTime?            @map("commerce_init_at") @db.Timestamptz(3)
   /// Último número de pedido usado na sessão (GB-0001, GB-0002...).
-  orderSeq               Int             @default(0) @map("order_seq")
+  orderSeq               Int                  @default(0) @map("order_seq")
   /// Pedidos pagos com cartão nesta sessão (base de bugs intermitentes do checkout).
-  cardOrdersPaid         Int             @default(0) @map("card_orders_paid")
+  cardOrdersPaid         Int                  @default(0) @map("card_orders_paid")
   /// Hora REAL até a qual o carrinho fica retido depois de um pagamento (só o CHK_PAGAMENTO_DUPLICADO usa).
-  cartHoldUntil          DateTime?       @map("cart_hold_until") @db.Timestamptz(3)
+  cartHoldUntil          DateTime?            @map("cart_hold_until") @db.Timestamptz(3)
   sessionReviews         SessionReview[]
   cartItems              CartItem[]
   orders                 Order[]
   libraryEntries         LibraryEntry[]
   couponUses             CouponUse[]
   rentals                Rental[]
+  subscriptions          Subscription[]
+  subscriptionCharges    SubscriptionCharge[]
   events                 SessionEvent[]
   refreshTokens          RefreshToken[]
 
@@ -338,13 +340,13 @@ model Order {
 
 /// Item do pedido com o preço pago e o original (diferem quando havia promoção). Centavos.
 model OrderItem {
-  id                    Int    @id @default(autoincrement())
-  orderId               String @map("order_id") @db.Uuid
-  order                 Order  @relation(fields: [orderId], references: [id], onDelete: Cascade)
-  gameId                Int    @map("game_id")
-  game                  Game   @relation(fields: [gameId], references: [id], onDelete: Cascade)
-  precoPagoCentavos     Int    @map("preco_pago_centavos")
-  precoOriginalCentavos Int    @map("preco_original_centavos")
+  id                    Int      @id @default(autoincrement())
+  orderId               String   @map("order_id") @db.Uuid
+  order                 Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  gameId                Int      @map("game_id")
+  game                  Game     @relation(fields: [gameId], references: [id], onDelete: Cascade)
+  precoPagoCentavos     Int      @map("preco_pago_centavos")
+  precoOriginalCentavos Int      @map("preco_original_centavos")
   tipo                  ItemType @default(compra)
   dias                  Int?
   inicio                String?
@@ -414,4 +416,77 @@ model RentalOrder {
 
   @@id([rentalId, orderId])
   @@map("rental_orders")
+}
+
+enum SubscriptionStatus {
+  teste
+  ativa
+  cancelada
+  pendente
+  encerrada
+
+  @@map("subscription_status")
+}
+
+/// Assinatura da sessão (no máximo uma não encerrada por sessão; a trava é a linha da sessão).
+/// Os dias (`AAAA-MM-DD`) são de Brasília, pelo relógio do produto da sessão. Do cartão, só o final e a validade.
+model Subscription {
+  id                    String               @id @default(uuid()) @db.Uuid
+  sessionId             String               @map("session_id") @db.Uuid
+  session               TestSession          @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  /// "basico" | "premium"
+  plano                 String
+  status                SubscriptionStatus
+  /// Status de antes do cancelamento (`teste` ou `ativa`), para reativar; null fora da cancelada.
+  statusAntesCancelar   SubscriptionStatus?  @map("status_antes_cancelar")
+  /// Instante da assinatura, no relógio do produto da sessão.
+  iniciadaEm            DateTime             @map("iniciada_em") @db.Timestamptz(3)
+  /// Último dia do teste grátis (null sem teste).
+  testeAte              String?              @map("teste_ate")
+  /// Primeiro dia do período atual.
+  periodoInicio         String               @map("periodo_inicio")
+  /// Dia da próxima cobrança (00:00 de Brasília); na pendente, o dia da cobrança recusada.
+  proximaCobranca       String               @map("proxima_cobranca")
+  diaAncora             Int                  @map("dia_ancora")
+  /// "basico" quando há downgrade agendado para a próxima cobrança.
+  downgradePara         String?              @map("downgrade_para")
+  /// Dia da renovação recusada (só na pendente).
+  pendenteDesde         String?              @map("pendente_desde")
+  motivoRecusa          String?              @map("motivo_recusa")
+  /// Dia em que encerrou.
+  encerradaEm           String?              @map("encerrada_em")
+  cartaoFinal           String               @map("cartao_final")
+  /// `MM/AA`
+  cartaoValidade        String               @map("cartao_validade")
+  /// Cartão mágico que recusa toda cobrança no cartão salvo (`4000 0000 0000 0341`).
+  cartaoRecusaRenovacao Boolean              @map("cartao_recusa_renovacao")
+  charges               SubscriptionCharge[]
+
+  @@index([sessionId, iniciadaEm])
+  @@map("subscriptions")
+}
+
+/// Cobrança da assinatura, numerada por sessão (AS-0001), fora dos pedidos. Valor em centavos.
+model SubscriptionCharge {
+  id             String       @id @default(uuid()) @db.Uuid
+  sessionId      String       @map("session_id") @db.Uuid
+  session        TestSession  @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  subscriptionId String       @map("subscription_id") @db.Uuid
+  subscription   Subscription @relation(fields: [subscriptionId], references: [id], onDelete: Cascade)
+  numero         String
+  /// Quando aconteceu, no relógio do produto (renovação: 00:00 de Brasília do dia de cobrança).
+  data           DateTime     @db.Timestamptz(3)
+  /// "assinatura" | "renovacao" | "upgrade" | "pendencia"
+  tipo           String
+  /// "basico" | "premium"
+  plano          String
+  valorCentavos  Int          @map("valor_centavos")
+  /// "aprovada" | "recusada"
+  status         String
+  motivo         String?
+  cartaoFinal    String       @map("cartao_final")
+
+  @@unique([sessionId, numero])
+  @@index([subscriptionId])
+  @@map("subscription_charges")
 }

@@ -35,6 +35,7 @@ Todos os usuários de teste usam a senha `gamebug123`. O `qa_user` é a referên
 | Caixa de e-mail simulada                                | http://localhost:8080/inbox (o site nunca envia e-mail de verdade)                                   |
 | Carrinho e compra                                       | http://localhost:8080/carrinho (regras em [Carrinho e compra](docs/produto/05-carrinho-e-compra.md)) |
 | Aluguel                                                 | http://localhost:8080/biblioteca (regras em [Aluguel](docs/produto/06-aluguel.md))                   |
+| Assinatura                                              | http://localhost:8080/assinatura (regras em [Assinatura](docs/produto/07-assinatura.md))             |
 | Catálogo de jogos                                       | http://localhost:8080/jogos (regras em [Catálogo](docs/produto/04-catalogo.md))                      |
 
 ## Documentos

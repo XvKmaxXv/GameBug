@@ -4,6 +4,7 @@ import { REAL_NOW, realNow } from "../common/real-now";
 import { InboxModule } from "../inbox/inbox.module";
 import { SandboxModule } from "../sandbox/sandbox.module";
 import { SessionsModule } from "../sessions/sessions.module";
+import { SubscriptionModule } from "../subscription/subscription.module";
 import { CartController } from "./cart.controller";
 import { CartService } from "./cart.service";
 import { CheckoutController } from "./checkout.controller";
@@ -17,7 +18,14 @@ import { LibraryController } from "./library.controller";
 
 /** Compra: carrinho, cupons, checkout, pedidos e biblioteca, na caixa de areia da sessão. */
 @Module({
-  imports: [SessionsModule, SandboxModule, CatalogModule, CommerceStateModule, InboxModule],
+  imports: [
+    SessionsModule,
+    SandboxModule,
+    CatalogModule,
+    CommerceStateModule,
+    InboxModule,
+    SubscriptionModule,
+  ],
   controllers: [CartController, CheckoutController, OrdersController, LibraryController, RentalsController],
   providers: [
     CartService,

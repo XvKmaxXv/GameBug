@@ -35,6 +35,7 @@ describe("LibraryPage", () => {
             { jogo_id: 1, slug: "estrela", nome: "Estrela", comprado_em: "2026-01-10T12:00:00.000Z" },
           ],
           alugados: [],
+          do_plano: { acesso: false, jogos: [] },
         },
       },
     });
@@ -54,6 +55,7 @@ describe("LibraryPage", () => {
             { jogo_id: 1, slug: "estrela", nome: "Estrela", comprado_em: "2026-01-10T01:30:00.000Z" },
           ],
           alugados: [],
+          do_plano: { acesso: false, jogos: [] },
         },
       },
     });
@@ -61,7 +63,12 @@ describe("LibraryPage", () => {
     expect(await screen.findByRole("link", { name: /Estrela/ })).toHaveTextContent("Comprado em 09/01/2026");
     cleanup();
 
-    mockApi({ "GET /library": { status: 200, body: { comprados: [], alugados: [] } } });
+    mockApi({
+      "GET /library": {
+        status: 200,
+        body: { comprados: [], alugados: [], do_plano: { acesso: false, jogos: [] } },
+      },
+    });
     abrir();
     expect(await screen.findByText("Você ainda não tem jogos")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Ver os jogos" })).toHaveAttribute("href", "/jogos");
@@ -71,6 +78,7 @@ describe("LibraryPage", () => {
 const LIB = {
   comprados: [{ jogo_id: 1, slug: "estrela", nome: "Estrela", comprado_em: "2026-01-10T12:00:00.000Z" }],
   alugados: [],
+  do_plano: { acesso: false, jogos: [] },
 };
 
 function aluguel(over: Partial<Rental>): Rental {
@@ -285,7 +293,10 @@ describe("LibraryPage: alugados", () => {
 
   test("vazias com link para jogos", async () => {
     mockApi({
-      "GET /library": { status: 200, body: { comprados: [], alugados: [] } },
+      "GET /library": {
+        status: 200,
+        body: { comprados: [], alugados: [], do_plano: { acesso: false, jogos: [] } },
+      },
       "GET /rentals": { status: 200, body: [] },
     });
     abrir();
@@ -294,5 +305,56 @@ describe("LibraryPage: alugados", () => {
     await abaAlugados();
     expect(await screen.findByText("Você ainda não alugou jogos")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Ver os jogos" })).toHaveAttribute("href", "/jogos");
+  });
+});
+
+describe("LibraryPage: do plano", () => {
+  const abaPlano = async () => userEvent.click(await screen.findByRole("tab", { name: "Do plano" }));
+  const jogos = [{ jogo_id: 31, slug: "noite-sem-lua", nome: "Noite sem Lua" }];
+
+  test("lista os jogos do plano e Jogar inicia", async () => {
+    mockApi({
+      "GET /library": { status: 200, body: { ...LIB, do_plano: { acesso: true, jogos } } },
+      "POST /library/31/play": {
+        status: 200,
+        body: { jogo: "Noite sem Lua", iniciado_em: "2026-12-06T12:00:00.000Z" },
+      },
+    });
+    abrir();
+    await abaPlano();
+    expect(await screen.findByRole("link", { name: /Noite sem Lua/ })).toHaveAttribute(
+      "href",
+      "/jogos/noite-sem-lua",
+    );
+    await userEvent.click(screen.getByRole("button", { name: "Jogar" }));
+    expect(await screen.findByText("Iniciando Noite sem Lua...")).toBeInTheDocument();
+  });
+
+  test("sem assinatura: aviso e link para /assinatura", async () => {
+    mockApi({ "GET /library": { status: 200, body: LIB } });
+    abrir();
+    await abaPlano();
+    expect(await screen.findByText("Você não tem uma assinatura ativa")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Ver as assinaturas" })).toHaveAttribute("href", "/assinatura");
+  });
+
+  test("pendente: aviso da pendência e Jogar desativado", async () => {
+    mockApi({
+      "GET /library": { status: 200, body: { ...LIB, do_plano: { acesso: false, jogos } } },
+      "GET /subscription": {
+        status: 200,
+        body: {
+          status: "pendente",
+          pendente_desde: "2026-12-01",
+          motivo_recusa: "Saldo insuficiente.",
+        },
+      },
+    });
+    abrir();
+    await abaPlano();
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Não conseguimos cobrar a sua assinatura: Saldo insuficiente. Atualize o cartão até 07/12/2026",
+    );
+    expect(screen.getByRole("button", { name: "Jogar" })).toBeDisabled();
   });
 });

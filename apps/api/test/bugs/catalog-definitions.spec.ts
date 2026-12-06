@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { CATALOG } from "../../src/bugs/catalog";
 import { CATALOG_BUGS, CHAOS_SEEDS } from "../../src/bugs/definitions/catalog";
@@ -66,7 +68,7 @@ describe("bugs do catálogo", () => {
     expect([...PACKS.flaky].sort()).toEqual(["CAT_AVALIACAO_DUPLICADA", "CAT_LISTA_FALHA_INTERMITENTE"]);
   });
 
-  it("drawableCodes tem 38", () => expect(CATALOG.drawableCodes()).toHaveLength(38));
+  it("drawableCodes tem 50", () => expect(CATALOG.drawableCodes()).toHaveLength(50));
 
   it("cada CHAOS_SEEDS sorteia o seu bug com 5 bugs por login", () => {
     for (const [codigo, seed] of Object.entries(CHAOS_SEEDS)) {
@@ -77,5 +79,24 @@ describe("bugs do catálogo", () => {
       "CAT_ORDEM_NOTA_DESEMPATE",
       "CAT_TOTAL_ERRADO",
     ]);
+  });
+
+  it("as seeds citadas no README sorteiam o bug que dizem", () => {
+    const readme = readFileSync(join(process.cwd(), "src/bugs/README.md"), "utf8");
+    const citadas = new Map<string, Set<string>>();
+    for (const linha of readme.split(/\r?\n/)) {
+      const codigo = /^\|\s*`(CAT_[A-Z_]+)`/.exec(linha)?.[1];
+      if (!codigo) continue;
+      for (const m of linha.matchAll(/`(cat-\d{4})`/g)) {
+        citadas.set(codigo, (citadas.get(codigo) ?? new Set()).add(m[1] as string));
+      }
+    }
+    expect([...citadas.keys()].sort()).toEqual(Object.keys(CHAOS_SEEDS).sort());
+    for (const [codigo, seeds] of citadas) {
+      expect([...seeds], codigo).toEqual([CHAOS_SEEDS[codigo as keyof typeof CHAOS_SEEDS]]);
+      for (const seed of seeds) {
+        expect(draw(seed, CATALOG.drawableCodes(), 5), `${codigo} pela seed ${seed}`).toContain(codigo);
+      }
+    }
   });
 });

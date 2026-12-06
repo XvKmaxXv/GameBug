@@ -71,7 +71,8 @@ export class CatalogController {
     summary: "Listar jogos",
     description:
       "Busca (nome e descrição, sem diferenciar maiúsculas nem acentos), filtros (`genero` repetível = qualquer um, " +
-      "`plataforma`, `preco_max` ≤ preço vigente), ordem (desempate por nome A→Z) e paginação." +
+      "`plataforma`, `preco_max` ≤ preço vigente, `plano` = `basico` ou `premium`: os jogos inclusos no plano), " +
+      "ordem (desempate por nome A→Z) e paginação." +
       SESSAO_OPCIONAL,
   })
   @ApiOkResponse({
@@ -95,7 +96,8 @@ export class CatalogController {
     summary: "Detalhe de um jogo",
     description:
       "Aceita o id numérico ou o slug. `na_biblioteca` é `true` quando o jogo está na biblioteca da sessão " +
-      "(sempre `false` sem login)." +
+      "(sempre `false` sem login). `incluso_na_assinatura` é `true` quando a assinatura da sessão dá acesso ao " +
+      "jogo (`teste`, `ativa` ou `cancelada` dentro do período, com o jogo no plano; sempre `false` sem login)." +
       SESSAO_OPCIONAL,
   })
   @ApiParam({ name: "id", example: "estrela-de-ferro" })
@@ -111,6 +113,7 @@ export class CatalogController {
       promocao_termina_em: null,
       destaque: false,
       na_biblioteca: false,
+      incluso_na_assinatura: false,
     },
   })
   @ApiNotFoundResponse({

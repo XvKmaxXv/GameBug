@@ -19,6 +19,7 @@ import { SLEEP, type Sleep } from "../common/sleep";
 import { ENV } from "../config/env.module";
 import type { Env } from "../config/env";
 import { PrismaService } from "../prisma/prisma.service";
+import { SubscriptionService } from "../subscription/subscription.service";
 import {
   CARRINHO_VAZIO,
   COUPONS,
@@ -114,6 +115,7 @@ export class CartService {
     private readonly catalog: CatalogService,
     private readonly state: CommerceState,
     @Inject(REAL_NOW) private readonly realNow: RealNow,
+    private readonly subscription: SubscriptionService,
   ) {}
 
   async get(session: TestSession): Promise<Cart> {
@@ -150,6 +152,7 @@ export class CartService {
         throw new ProblemException(HttpStatus.CONFLICT, JA_NA_BIBLIOTECA);
       }
       if (aluguel) {
+        await this.subscription.assertRentable(session, [jogoId], tx);
         const agora = now(session);
         const alugueis = await tx.rental.findMany({ where: { ...where, gameId: jogoId } });
         if (alugueis.some((r) => ["ativo", "agendado"].includes(rentalStatus(r, agora)))) {

@@ -10,6 +10,7 @@ import { cn } from "@/lib/utils";
 const links = [
   { to: "/", label: t.nav.inicio, end: true },
   { to: "/jogos", label: t.nav.jogos, end: false },
+  { to: "/assinatura", label: t.nav.assinatura, end: false },
   { to: "/docs", label: t.nav.documentacao, end: false },
 ] as const;
 

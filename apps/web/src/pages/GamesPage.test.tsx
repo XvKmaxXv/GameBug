@@ -177,6 +177,25 @@ describe("GamesPage", () => {
     expect(ultima).not.toContain("genero=");
   });
 
+  test("filtro Plano: lê ?plano=, envia à API, troca e limpa com os outros filtros", async () => {
+    const f = api(30);
+    renderComAuth(<GamesPage />, {}, "/jogos?plano=premium&genero=acao");
+    const grupo = await screen.findByRole("radiogroup", { name: "Plano" });
+    expect(
+      within(grupo)
+        .getAllByRole("radio")
+        .map((r) => r.parentElement?.textContent),
+    ).toEqual(["Todos", "Básico", "Premium"]);
+    expect(within(grupo).getByRole("radio", { name: "Premium" })).toBeChecked();
+    await waitFor(() => expect(chamadasGames(f).at(-1)).toContain("plano=premium"));
+    await userEvent.click(within(grupo).getByRole("radio", { name: "Básico" }));
+    await waitFor(() => expect(chamadasGames(f).at(-1)).toContain("plano=basico"));
+    await userEvent.click(screen.getByTestId("jogos-limpar"));
+    await waitFor(() => expect(chamadasGames(f).at(-1)).not.toContain("plano="));
+    expect(chamadasGames(f).at(-1)).not.toContain("genero=");
+    expect(within(grupo).getByRole("radio", { name: "Todos" })).toBeChecked();
+  });
+
   test("503 na 2ª página: mantém os 12, Tentar novamente busca de novo a 2ª e não duplica", async () => {
     const f = api(30, (pagina, chamada) => pagina === 2 && chamada === 2);
     renderComAuth(<GamesPage />, {}, "/jogos");

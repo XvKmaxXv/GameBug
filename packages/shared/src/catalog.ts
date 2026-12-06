@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { PLANS } from "./subscription-dates";
 
 export const GENRE_IDS = [
   "acao",
@@ -43,6 +44,7 @@ export const gamesQuerySchema = z.object({
     .min(0, "preco_max vai de 0 a 300")
     .max(300, "preco_max vai de 0 a 300")
     .optional(),
+  plano: z.enum(PLANS, { message: "Plano inexistente." }).optional(),
   ordem: z.enum(GAME_ORDERS, { message: "Ordem desconhecida." }).default("relevancia"),
   pagina: inteiro("pagina", 1, null, 1),
   tamanho: inteiro("tamanho", 1, 48, 12),
@@ -86,6 +88,8 @@ export const gameDetailSchema = gameSummarySchema.extend({
   destaque: z.boolean(),
   /** Sempre false sem login. */
   na_biblioteca: z.boolean(),
+  /** Sempre false sem login; true quando a assinatura dá acesso ao jogo. */
+  incluso_na_assinatura: z.boolean(),
   /** Aluguel agendado ou ativo do jogo na sessão; null sem login ou sem aluguel. */
   aluguel_atual: z
     .object({
