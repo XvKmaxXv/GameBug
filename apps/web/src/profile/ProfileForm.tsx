@@ -69,7 +69,7 @@ export function ProfileForm({ perfil }: { readonly perfil: Profile }) {
           className={cn(campoClass, "resize-y")}
         />
         <p id="perfil-bio-contador" className="text-xs text-slate-400">
-          {Array.from(bio).length}/160
+          {bio.length}/160
         </p>
         {erros.bio && (
           <p id="perfil-bio-erro" className="text-sm text-red-300">

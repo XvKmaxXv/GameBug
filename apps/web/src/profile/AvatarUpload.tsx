@@ -1,6 +1,7 @@
 import type { Profile } from "@gamebug/shared";
 import { type ChangeEvent, useEffect, useState } from "react";
 import { ApiError } from "@/api/client";
+import { fieldErrors } from "@/api/errors";
 import { Button } from "@/components/ui/button";
 import { t } from "@/i18n/pt-BR";
 import { Avatar } from "./Avatar";
@@ -26,8 +27,10 @@ export function AvatarUpload({ perfil }: { readonly perfil: Profile }) {
     [previa],
   );
 
+  // 422: a mensagem fixa vem em errors[arquivo]; nos demais (413...), no detail.
   const mensagem = (e: unknown) =>
-    e instanceof ApiError && e.problem.detail ? e.problem.detail : t.perfil.erroFoto;
+    fieldErrors(e).arquivo ??
+    (e instanceof ApiError && e.problem.detail ? e.problem.detail : t.perfil.erroFoto);
 
   const escolher = async (e: ChangeEvent<HTMLInputElement>) => {
     const arquivo = e.target.files?.[0];

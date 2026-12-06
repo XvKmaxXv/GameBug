@@ -161,6 +161,35 @@ describe("ProfilePage", () => {
     expect(raiz.querySelector('[role="switch"]')?.getAttribute("aria-checked")).toBe("false");
   });
 
+  test("cartão: se o PATCH deu certo e só recarregar o me falha, o switch não reverte", async () => {
+    mockApi({
+      "GET /profile": { status: 200, body: perfil() },
+      "PATCH /profile": { status: 200, body: perfil() },
+    });
+    renderComAuth(
+      <Routes>
+        <Route path="/perfil" element={<ProfilePage />} />
+      </Routes>,
+      { ...logado, recarregar: () => Promise.reject(new Error("falhou")) },
+      "/perfil",
+    );
+    const cartao = await waitFor(() => {
+      const el = document.querySelector("gb-cartao-jogador");
+      expect(el).not.toBeNull();
+      return el as HTMLElement;
+    });
+    const raiz = cartao.shadowRoot!;
+    raiz.querySelector<HTMLElement>('[role="switch"]')!.click();
+    await waitFor(() => expect(raiz.querySelector('[role="status"]')?.textContent).toBe("Salvo"));
+    expect(raiz.querySelector('[role="switch"]')?.getAttribute("aria-checked")).toBe("true");
+  });
+
+  test("o contador conta como o servidor (unidades UTF-16): um emoji vale 2", async () => {
+    abrir(perfil({ bio: "" }));
+    await userEvent.type(await screen.findByLabelText("Bio"), "😀");
+    expect(screen.getByText("2/160")).toBeInTheDocument();
+  });
+
   test("a página não tem data-testid", async () => {
     abrir();
     await screen.findByLabelText("Bio");

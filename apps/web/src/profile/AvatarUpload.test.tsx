@@ -64,18 +64,34 @@ describe("AvatarUpload", () => {
   });
 
   test.each([
-    [422, "A imagem deve ter no máximo 1 MB."],
-    [413, "O arquivo passa do limite de envio (10 MB)."],
-  ])("erro %s mostra a mensagem em alerta", async (status, detail) => {
-    mockApi({ "POST /profile/avatar": problem(status, detail) });
+    "A imagem deve ter no máximo 1 MB.",
+    "Envie uma imagem PNG, JPEG ou WebP.",
+    "Escolha uma imagem.",
+  ])("422 mostra a mensagem de errors[arquivo]: %s", async (mensagem) => {
+    mockApi({
+      "POST /profile/avatar": problem(422, "Os dados enviados são inválidos.", [
+        { campo: "arquivo", mensagem },
+      ]),
+    });
     renderComAuth(<AvatarUpload perfil={perfil()} />, logado);
     await userEvent.upload(screen.getByLabelText("Enviar foto"), arquivo());
-    expect(await screen.findByRole("alert")).toHaveTextContent(detail);
+    const alerta = await screen.findByRole("alert");
+    expect(alerta).toHaveTextContent(mensagem);
+    expect(alerta).not.toHaveTextContent("Os dados enviados são inválidos.");
+  });
+
+  test("413 mostra a mensagem do detail", async () => {
+    mockApi({ "POST /profile/avatar": problem(413, "O arquivo passa do limite de envio (10 MB).") });
+    renderComAuth(<AvatarUpload perfil={perfil()} />, logado);
+    await userEvent.upload(screen.getByLabelText("Enviar foto"), arquivo());
+    expect(await screen.findByRole("alert")).toHaveTextContent("O arquivo passa do limite de envio (10 MB).");
   });
 
   test("não valida o arquivo no navegador: um .txt também vai ao servidor", async () => {
     const fetchMock = mockApi({
-      "POST /profile/avatar": problem(422, "Envie uma imagem PNG, JPEG ou WebP."),
+      "POST /profile/avatar": problem(422, "Os dados enviados são inválidos.", [
+        { campo: "arquivo", mensagem: "Envie uma imagem PNG, JPEG ou WebP." },
+      ]),
     });
     renderComAuth(<AvatarUpload perfil={perfil()} />, logado);
     const txt = new File(["oi"], "a.txt", { type: "text/plain" });

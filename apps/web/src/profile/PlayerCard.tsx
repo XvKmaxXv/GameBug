@@ -45,15 +45,17 @@ export function PlayerCard({ perfil }: { readonly perfil: Profile }) {
       const anterior = publicoRef.current;
       setPublico(novo);
       setEstado("");
-      updateProfile({ preferencias: { perfil_publico: novo } })
-        .then(() => {
+      updateProfile({ preferencias: { perfil_publico: novo } }).then(
+        () => {
           setEstado("salvo");
-          return afterChange();
-        })
-        .catch(() => {
+          // O servidor já gravou: se só reler o perfil falhar, o switch não volta.
+          afterChange().catch(() => undefined);
+        },
+        () => {
           setPublico(anterior);
           setEstado("erro");
-        });
+        },
+      );
     };
     el.addEventListener("gb-alterar", ouvir);
     return () => el.removeEventListener("gb-alterar", ouvir);
