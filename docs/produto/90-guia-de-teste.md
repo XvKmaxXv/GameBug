@@ -6,18 +6,19 @@ Este guia explica as **ferramentas de teste** do GameBug: os usuários disponív
 
 Todos usam a mesma senha: **`gamebug123`**.
 
-| Usuário                 | Para que serve                                                                   |
-| ----------------------- | -------------------------------------------------------------------------------- |
-| `qa_user`               | **Referência, sem bugs.** Sempre se comporta conforme a documentação             |
-| `auth_bug_user`         | Bugs de login e sessão                                                           |
-| `checkout_bug_user`     | Bugs de carrinho, cupom, checkout e pedidos (a partir da Etapa 3)                |
-| `rental_bug_user`       | Bugs de aluguel: datas, vencimento, calendário, renovação e "Jogar" (Etapa 4)    |
-| `subscription_bug_user` | Bugs de assinatura: planos, cobrança, upgrade, downgrade, cancelamento (Etapa 5) |
-| `visual_bug_user`       | Bugs visuais (no catálogo, a partir da Etapa 2)                                  |
-| `slow_user`             | Lentidão e carregamentos demorados (no catálogo, a partir da Etapa 2)            |
-| `flaky_user`            | Falhas intermitentes (no catálogo, a partir da Etapa 2)                          |
-| `unstable_user`         | Incidentes de surpresa (a partir da Etapa 7)                                     |
-| `chaos_user`            | Bugs sorteados a cada login, a partir de uma seed                                |
+| Usuário                 | Para que serve                                                                                |
+| ----------------------- | --------------------------------------------------------------------------------------------- |
+| `qa_user`               | **Referência, sem bugs.** Sempre se comporta conforme a documentação                          |
+| `auth_bug_user`         | Bugs de login e sessão                                                                        |
+| `checkout_bug_user`     | Bugs de carrinho, cupom, checkout e pedidos (a partir da Etapa 3)                             |
+| `rental_bug_user`       | Bugs de aluguel: datas, vencimento, calendário, renovação e "Jogar" (Etapa 4)                 |
+| `subscription_bug_user` | Bugs de assinatura: planos, cobrança, upgrade, downgrade, cancelamento (Etapa 5)              |
+| `profile_bug_user`      | Bugs da área do usuário: perfil, avatar, histórico, lista de desejos e tela do jogo (Etapa 6) |
+| `visual_bug_user`       | Bugs visuais (no catálogo, a partir da Etapa 2)                                               |
+| `slow_user`             | Lentidão e carregamentos demorados (no catálogo, a partir da Etapa 2)                         |
+| `flaky_user`            | Falhas intermitentes (no catálogo, a partir da Etapa 2)                                       |
+| `unstable_user`         | Incidentes de surpresa (a partir da Etapa 7)                                                  |
+| `chaos_user`            | Bugs sorteados a cada login, a partir de uma seed                                             |
 
 - Usuários de teste entram pelo nome de usuário e não têm e-mail.
 - Vários testes podem usar o mesmo usuário ao mesmo tempo: cada login tem a sua própria sessão.
@@ -34,7 +35,19 @@ Todos usam a mesma senha: **`gamebug123`**.
 - A cada login, o `chaos_user` recebe um conjunto de bugs sorteado a partir de uma **seed**.
 - Informe a seed no login (campo **"Seed (só chaos_user)"** em "Opções de teste", ou `seed` na API) para repetir exatamente o mesmo conjunto. Sem seed, o site gera uma, que aparece em `GET /api/auth/me`.
 
-> A seed vale para uma **versão do catálogo de bugs**. Quando uma etapa nova acrescenta bugs (como os de carrinho e compra da Etapa 3, os de aluguel da Etapa 4 e os de assinatura da Etapa 5), a mesma seed passa a sortear outro conjunto. Com a Etapa 5, o sorteio do `chaos_user` passa a ter **50 bugs** (eram 38), e as seeds já anotadas sorteiam outro conjunto. Para repetir um cenário antigo, anote também a versão (etapa) em que ele foi gravado.
+> A seed vale para uma **versão do catálogo de bugs**. Quando uma etapa nova acrescenta bugs (como os de carrinho e compra da Etapa 3, os de aluguel da Etapa 4, os de assinatura da Etapa 5 e os da área do usuário da Etapa 6), a mesma seed passa a sortear outro conjunto. Com a Etapa 6, o sorteio do `chaos_user` passa a ter **62 bugs** (eram 50), e as seeds já anotadas sorteiam outro conjunto. Para repetir um cenário antigo, anote também a versão (etapa) em que ele foi gravado.
+
+## Área do usuário
+
+Regras em [Área do usuário](08-area-do-usuario). Atalhos para testar:
+
+- **Passar de 10 linhas no histórico:** o usuário de teste começa com 3 linhas (`GB-0001` a `GB-0003`). Adicione **8 adições** à lista de desejos (8 jogos diferentes, que você não comprou) e o histórico fica com 11 linhas: a página 2 tem 1 linha.
+- **Arquivos para o avatar** (prepare antes, fora do site):
+  - uma imagem pequena válida (PNG, JPEG ou WebP de poucos KB);
+  - uma imagem **acima de 1 MB** (e abaixo de 10 MB), para o erro "A imagem deve ter no máximo 1 MB.";
+  - um arquivo **acima de 10 MB**, para o 413 "O arquivo passa do limite de envio (10 MB).";
+  - um **texto renomeado para `.png`**, para o erro "Envie uma imagem PNG, JPEG ou WebP." (a API olha o conteúdo, não a extensão).
+- O reset apaga perfil editado, foto e lista de desejos.
 
 ## Caixa de areia e reset
 

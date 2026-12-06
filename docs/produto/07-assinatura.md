@@ -131,7 +131,7 @@ Toda rota que lê ou depende da assinatura (as rotas da assinatura, a biblioteca
 
 ## Acesso e cruzamentos com compra e aluguel
 
-- **"Jogar"** abre o jogo se ele foi **comprado**, se tem **aluguel ativo** ou se está no **plano** de uma assinatura `teste`, `ativa` ou `cancelada` (dentro do período).
+- **"Jogar"** leva à tela do jogo (`/jogar/{slug}`, veja [Área do usuário](08-area-do-usuario)), que chama o `play` e abre o minijogo se ele foi **comprado**, se tem **aluguel ativo** ou se está no **plano** de uma assinatura `teste`, `ativa` ou `cancelada` (dentro do período).
 - **Sem acesso a um jogo de plano** (e sem compra nem aluguel ativo), a resposta é **403**:
   - assinatura `pendente` que cobriria o jogo: "Sua assinatura está com pagamento pendente.";
   - jogo fora do plano atual (por exemplo, jogo Premium com assinatura Básico): "Este jogo está no plano Premium.";

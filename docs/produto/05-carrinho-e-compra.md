@@ -126,6 +126,10 @@ Em radio: "Cartão de crédito" ou "Pix".
 - **Comprados:** capa, nome e data da compra, do mais novo para o mais antigo. Cada jogo leva ao detalhe.
 - Aba "Comprados" vazia: "Você ainda não tem jogos" e um link para `/jogos`.
 
+## Lista de desejos
+
+Quando um pedido é **pago** (cartão aprovado ou Pix confirmado), os jogos comprados nele saem da [lista de desejos](08-area-do-usuario). Aluguel não tira o jogo da lista. Pedido recusado, Pix aguardando ou expirado também não.
+
 ## E-mails
 
 Os dois e-mails do pedido estão descritos na [caixa de e-mail](03-caixa-de-email). O destinatário é o e-mail digitado no checkout.

@@ -100,6 +100,20 @@ describe("DocsPage", () => {
     expect(md).toContain("subscription_bug_user");
     expect(md).toContain("4000 0000 0000 0341");
     expect(md).toContain("teste grátis");
-    expect(md).toContain("50 bugs");
+  });
+
+  test("o índice lista Área do usuário", () => {
+    renderDocs();
+    expect(
+      within(screen.getByRole("navigation")).getByRole("link", { name: "Área do usuário" }),
+    ).toBeInTheDocument();
+  });
+
+  test("o guia cobre o profile_bug_user, o histórico e os arquivos do avatar", () => {
+    const md = DOC_PAGES.find((p) => p.slug === "90-guia-de-teste")!.markdown;
+    expect(md).toContain("profile_bug_user");
+    expect(md).toContain("8 adições");
+    expect(md).toContain("1 MB");
+    expect(md).toContain("62 bugs");
   });
 });
