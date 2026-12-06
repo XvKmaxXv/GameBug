@@ -70,7 +70,7 @@ O Matheus delegou tudo ao construtor ("pode fazer tudo sem pedir"). As regras ab
 - As três abas (Comprados, Alugados, Do plano) continuam como nas Etapas 3 a 5.
 - **Busca** por nome (sem diferenciar maiúsculas e acentos), num campo acima das abas. Vale para a aba aberta. Sem resultado: "Nenhum jogo encontrado para "<termo>"."
 - **Ordenação** num combobox: "Nome (A–Z)" (padrão), "Nome (Z–A)", "Adicionados recentemente".
-  - "Adicionados recentemente" usa a data em que o jogo entrou na biblioteca. Para alugados, o início do aluguel. Para os do plano, a ordem do catálogo.
+  - "Adicionados recentemente" usa a data em que o jogo entrou na biblioteca. Para alugados, o início do aluguel.
 - Busca e ordenação ficam na URL (`?busca=&ordem=&aba=`), para dar para abrir direto.
 - A busca e a ordenação são da tela; a API da biblioteca não muda.
   - Para os do plano, que não têm data, "Adicionados recentemente" usa a ordem por nome.
@@ -142,7 +142,7 @@ O Matheus delegou tudo ao construtor ("pode fazer tudo sem pedir"). As regras ab
 - **Adicionar:** no detalhe do jogo, o botão "Adicionar à lista de desejos" (com login). Já na lista: "Na sua lista de desejos" (clicar remove). Sem login: leva ao login.
 - **Não entra:** jogo já comprado → 409 "Você já tem este jogo." Jogo já na lista → 409 "Este jogo já está na sua lista de desejos." Limite de **30** jogos → 409 "Sua lista de desejos está cheia (30 jogos).". Jogo inexistente → 404.
 - Alugados e do plano podem entrar, já que não são do usuário para sempre.
-- **Cada item:** posição, capa, nome, preço atual (com a promoção, se houver, e o preço antigo riscado), selo "Em promoção", data em que entrou, "Adicionar ao carrinho" (compra) e "Remover".
+- **Cada item:** posição, capa (desenhada pelo slug), nome, preço atual (com a promoção, se houver, e o preço antigo riscado), selo "Em promoção", data em que entrou, "Adicionar ao carrinho" (compra) e "Remover".
 - **Novo item** entra no fim da lista.
 - **Reordenar:** arrastar pela alça "Arrastar <nome>" (mouse e toque) ou pelo teclado (foco na alça, espaço para pegar, setas, espaço para soltar, Esc cancela). A ordem salva na hora (`PUT /api/wishlist/order`) e sobrevive ao recarregar. Se a gravação falhar, a lista volta à ordem anterior e mostra o erro.
 - **Comprar remove:** quando um pedido com o jogo como compra é pago (cartão ou Pix confirmado), o jogo sai da lista. Aluguel não remove.
@@ -178,7 +178,7 @@ Tags novas **"Perfil"** e **"Lista de desejos"**.
 | `GET /api/profile/avatar` | A imagem, com o `Content-Type` certo e `Cache-Control: no-store`. Sem avatar → 404 "Você não tem foto de perfil." |
 | `DELETE /api/profile/avatar` | 204 (também sem avatar) |
 | `GET /api/profile/history` | `?pagina=1&ordem=data|valor&direcao=desc|asc` → `{ itens, pagina, por_pagina: 10, total, total_paginas }` |
-| `GET /api/wishlist` | Itens em ordem: `{ jogo_id, slug, nome, capa, posicao, preco, preco_original, em_promocao, adicionado_em }` |
+| `GET /api/wishlist` | Itens em ordem: `{ jogo_id, slug, nome, posicao, preco, preco_original, em_promocao, adicionado_em }` |
 | `POST /api/wishlist` | `{ jogo_id }` → 201 com o item |
 | `DELETE /api/wishlist/{jogo_id}` | 204. Fora da lista → 404 "Este jogo não está na sua lista de desejos." |
 | `PUT /api/wishlist/order` | `{ jogo_ids: [...] }` com exatamente os jogos da lista → 200 com a lista. Conjunto diferente → 422 "A lista enviada não corresponde à sua lista de desejos." |
@@ -261,3 +261,5 @@ Escolhas feitas pelo construtor (o Matheus delegou), registradas para conferênc
 - "Jogar" só navega; a tela do jogo chama `play` e trata 403/404.
 - `/api/auth/me` ganha `nome_exibicao` e `tem_avatar` para o cabeçalho.
 - "Esconder jogos 18+" vale para a listagem, a busca e a home.
+- A lista de desejos não manda `capa` na API: a capa é desenhada no navegador pelo `slug`, como em todo o site.
+- "Adicionados recentemente" na aba "Do plano" usa a ordem por nome (vale a linha da seção 5.1).
