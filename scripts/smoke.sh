@@ -73,4 +73,21 @@ if ! grep -q '"total":40' <<<"$games"; then
   exit 1
 fi
 
+# Planos: Básico e Premium.
+plans=$(curl -fsS -m 5 -H "Authorization: Bearer ${token}" "${BASE}/api/plans") || {
+  echo "FALHOU: /api/plans não respondeu 200 com o token"
+  exit 1
+}
+if [ "$(grep -o '"id":"\(basico\|premium\)"' <<<"$plans" | wc -l)" -ne 2 ]; then
+  echo "FALHOU: /api/plans não tem os 2 planos"
+  exit 1
+fi
+
+# Assinatura: o qa_user nunca assinou (404).
+status=$(curl -s -m 5 -o /dev/null -w '%{http_code}' -H "Authorization: Bearer ${token}" "${BASE}/api/subscription")
+if [ "$status" != "404" ]; then
+  echo "FALHOU: /api/subscription do qa_user deveria dar 404 (deu ${status})"
+  exit 1
+fi
+
 echo "smoke OK"

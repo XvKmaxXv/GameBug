@@ -2,9 +2,10 @@ import type { INestApplication } from "@nestjs/common";
 import { randomUUID } from "node:crypto";
 import { addDays, brasiliaDay } from "@gamebug/shared";
 import request from "supertest";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { CHECKOUT_BUGS } from "../src/bugs/definitions/checkout";
 import { RENTAL_BUGS } from "../src/bugs/definitions/rental";
+import { SUBSCRIPTION_BUGS } from "../src/bugs/definitions/subscription";
 import { SLEEP } from "../src/common/sleep";
 import { GAMES } from "../src/catalog/data/games";
 import { PrismaService } from "../src/prisma/prisma.service";
@@ -13,6 +14,7 @@ import { createTestApp } from "./helpers/create-test-app";
 import { truncateAll } from "./helpers/db";
 import { login } from "./helpers/login";
 import { fakeSessionGuard } from "./helpers/session-auth";
+import { CARTAO, CARTAO_RECUSA_RENOVACAO, acesso, brt, cliente, relogio } from "./subscription/helpers";
 
 const SEGREDO = "BUG_SECRETO_X";
 const PROIBIDOS = [SEGREDO, "activeBugs", "active_bugs"];
@@ -290,5 +292,78 @@ describe("rotas do aluguel não vazam código de bug nem sintoma (rental_bug_use
       await auth(request(server).get(`/api/games/${idDe("noite-sem-lua")}`)),
       200,
     );
+  }, 30_000);
+});
+
+describe("rotas da assinatura não vazam código de bug nem sintoma (subscription_bug_user, com os 12 bugs)", () => {
+  let app: INestApplication;
+  afterEach(() => vi.useRealTimers());
+  beforeAll(async () => {
+    // O SLEEP é trocado: o SUB_ASSINAR_LENTO atrasaria cada assinatura em 6 s.
+    const sleep = () => Promise.resolve();
+    app = await createTestApp({ configure: (b) => b.overrideProvider(SLEEP).useValue(sleep) });
+    await truncateAll(app.get(PrismaService));
+  });
+  afterAll(async () => app.close());
+
+  it("assinar, mudar de plano, cancelar, reativar, cartão, Pagar agora, histórico, Jogar, biblioteca e detalhe", async () => {
+    const server = app.getHttpServer();
+    const em = relogio(app.get(PrismaService));
+    const l = await login(server, "subscription_bug_user");
+    const sub = cliente(server, l.accessToken);
+    const jogos = acesso(server, l.accessToken);
+    const ir = (local: string) => em(l.sessionId, brt(local));
+    const proibidos = [
+      "SUB_",
+      ...SUBSCRIPTION_BUGS.map((b) => b.code),
+      ...SUBSCRIPTION_BUGS.map((b) => b.symptom),
+    ];
+    const confere = (rotulo: string, r: request.Response, status: number) => {
+      expect(r.status, `${rotulo} respondeu ${r.status}: ${r.text}`).toBe(status);
+      const partes = [r.text ?? "", JSON.stringify(r.headers)];
+      for (const proibido of proibidos)
+        for (const parte of partes) expect(parte, `${rotulo} vazou "${proibido}"`).not.toContain(proibido);
+      return r;
+    };
+    const rally = GAMES.find((g) => g.slug === "rally-das-dunas")!.id;
+    const reino = GAMES.find((g) => g.slug === "reino-de-quartzo")!;
+
+    await ir("2027-12-05T12:00:00");
+    confere("GET /api/plans", await sub.plans(), 200);
+    confere("GET /api/subscription sem assinatura", await sub.get(), 404);
+    confere("POST /api/subscription 422", await sub.assinar({ plano: "ouro" }), 422);
+    confere(
+      "POST /api/subscription",
+      await sub.assinar({ plano: "basico", teste_gratis: false, cartao: CARTAO_RECUSA_RENOVACAO }),
+      201,
+    );
+    confere(
+      "POST /api/subscription duplicada",
+      await sub.assinar({ plano: "basico", teste_gratis: false, cartao: CARTAO }),
+      409,
+    );
+    confere("GET /api/subscription", await sub.get(), 200);
+    confere("PATCH /api/subscription upgrade", await sub.mudar("premium"), 200);
+    confere("PATCH /api/subscription downgrade", await sub.mudar("basico"), 200);
+    confere("PATCH /api/subscription mesmo plano", await sub.mudar("basico"), 409);
+    confere("POST /api/library/{id}/play", await jogos.jogar(rally), 200);
+    confere("POST /api/library/{id}/play fora do plano", await jogos.jogar(reino.id), 403);
+    confere("GET /api/library", await jogos.biblioteca(), 200);
+    confere("GET /api/games/{id}", await jogos.detalhe(String(rally)), 200);
+    confere("DELETE /api/subscription", await sub.cancelar(), 200);
+    confere("DELETE /api/subscription repetido", await sub.cancelar(), 409);
+    confere("POST /api/subscription/reactivate", await sub.reativar(), 200);
+    confere("POST /api/subscription/retry sem pendência", await sub.pagar(), 409);
+    confere("PUT /api/subscription/card 422", await sub.cartao({ ...CARTAO, validade: "01/20" }), 422);
+
+    // A renovação recusa no cartão salvo (…0341): pendente, "Pagar agora" recusa e o cartão novo paga.
+    await ir("2028-01-06T10:00:00");
+    const pendente = confere("GET /api/subscription pendente", await sub.get(), 200);
+    expect(pendente.body.status).toBe("pendente");
+    confere("POST /api/subscription/retry recusado", await sub.pagar(), 402);
+    // Âncora: o SUB_RECUSA_MANTEM_ACESSO está ligado (pendente ainda joga: 200, e não 403).
+    confere("POST /api/library/{id}/play pendente", await jogos.jogar(rally), 200);
+    confere("PUT /api/subscription/card", await sub.cartao(CARTAO), 200);
+    confere("GET /api/subscription/charges", await sub.cobrancas(), 200);
   }, 30_000);
 });

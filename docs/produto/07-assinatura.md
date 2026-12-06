@@ -199,25 +199,25 @@ Tag "Assinatura" no Swagger. "Biblioteca", "Catálogo" e "Carrinho e Checkout" g
 
 ### Mensagens e status de erro
 
-| Situação                                                   | Status                                                | Mensagem                                                                   |
-| ---------------------------------------------------------- | ----------------------------------------------------- | -------------------------------------------------------------------------- |
-| Nunca assinou (`GET /api/subscription` e as rotas de ação) | 404                                                   | "Você não tem assinatura."                                                 |
-| Já tem assinatura não encerrada                            | 409                                                   | "Você já tem uma assinatura."                                              |
-| Teste grátis já usado                                      | 409                                                   | "Você já usou o teste grátis."                                             |
-| Mesmo plano, nada agendado                                 | 409                                                   | "Você já está neste plano."                                                |
-| Mudar de plano em `pendente`                               | 409                                                   | "Pague a cobrança pendente antes de mudar de plano."                       |
-| Mudar de plano em `cancelada`                              | 409                                                   | "Reative a assinatura antes de mudar de plano."                            |
-| Mudar de plano em `encerrada`                              | 409                                                   | "Esta assinatura terminou. Assine de novo."                                |
-| Cancelar `cancelada` ou `encerrada`                        | 409                                                   | "Esta assinatura já foi cancelada."                                        |
-| Reativar fora de `cancelada`                               | 409                                                   | "Só uma assinatura cancelada pode ser reativada."                          |
-| Trocar o cartão em `encerrada`                             | 409                                                   | "Esta assinatura terminou. Assine de novo."                                |
-| "Pagar agora" fora de `pendente`                           | 409                                                   | "Não há cobrança pendente."                                                |
-| Cartão recusado                                            | 402                                                   | "Pagamento recusado pelo emissor." / "Saldo insuficiente."                 |
-| Cartão vencido                                             | 422 (campo `cartao.validade`); na renovação, o motivo | "Cartão vencido."                                                          |
-| "Jogar" com `pendente` que cobriria o jogo                 | 403                                                   | "Sua assinatura está com pagamento pendente."                              |
-| "Jogar" jogo fora do plano atual                           | 403                                                   | "Este jogo está no plano Premium."                                         |
-| "Jogar" jogo de plano sem assinatura                       | 403                                                   | "Assine o plano Básico para jogar." / "Assine o plano Premium para jogar." |
-| Alugar jogo incluso na assinatura                          | 409                                                   | "Este jogo está incluso na sua assinatura."                                |
+| Situação                                                   | Status                                                                                                        | Mensagem                                                                   |
+| ---------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------- |
+| Nunca assinou (`GET /api/subscription` e as rotas de ação) | 404                                                                                                           | "Você não tem assinatura."                                                 |
+| Já tem assinatura não encerrada                            | 409                                                                                                           | "Você já tem uma assinatura."                                              |
+| Teste grátis já usado                                      | 409                                                                                                           | "Você já usou o teste grátis."                                             |
+| Mesmo plano, nada agendado                                 | 409                                                                                                           | "Você já está neste plano."                                                |
+| Mudar de plano em `pendente`                               | 409                                                                                                           | "Pague a cobrança pendente antes de mudar de plano."                       |
+| Mudar de plano em `cancelada`                              | 409                                                                                                           | "Reative a assinatura antes de mudar de plano."                            |
+| Mudar de plano em `encerrada`                              | 409                                                                                                           | "Esta assinatura terminou. Assine de novo."                                |
+| Cancelar `cancelada` ou `encerrada`                        | 409                                                                                                           | "Esta assinatura já foi cancelada."                                        |
+| Reativar fora de `cancelada`                               | 409                                                                                                           | "Só uma assinatura cancelada pode ser reativada."                          |
+| Trocar o cartão em `encerrada`                             | 409                                                                                                           | "Esta assinatura terminou. Assine de novo."                                |
+| "Pagar agora" fora de `pendente`                           | 409                                                                                                           | "Não há cobrança pendente."                                                |
+| Cartão recusado                                            | 402                                                                                                           | "Pagamento recusado pelo emissor." / "Saldo insuficiente."                 |
+| Cartão vencido                                             | 422 (campo `cartao.validade`); na renovação, o motivo; no upgrade com o cartão salvo vencido, 402 e nada muda | "Cartão vencido."                                                          |
+| "Jogar" com `pendente` que cobriria o jogo                 | 403                                                                                                           | "Sua assinatura está com pagamento pendente."                              |
+| "Jogar" jogo fora do plano atual                           | 403                                                                                                           | "Este jogo está no plano Premium."                                         |
+| "Jogar" jogo de plano sem assinatura                       | 403                                                                                                           | "Assine o plano Básico para jogar." / "Assine o plano Premium para jogar." |
+| Alugar jogo incluso na assinatura                          | 409                                                                                                           | "Este jogo está incluso na sua assinatura."                                |
 
 ## Critérios de aceite
 
