@@ -59,6 +59,19 @@ describe("perfil e preferências", () => {
     expect((await request(server).patch("/api/profile").send({})).status).toBe(401);
   });
 
+  it("dois PATCH parciais simultâneos gravam os dois (com e sem linha gravada)", async () => {
+    const c = await entrar();
+    for (let i = 0; i < 15; i++) {
+      await c.reset();
+      const [a, b] = await Promise.all([
+        c.patch({ preferencias: { avisos: false } }),
+        c.patch({ preferencias: { esconder_18: true } }),
+      ]);
+      expect([a.status, b.status]).toEqual([200, 200]);
+      expect((await c.get()).body.preferencias).toEqual({ ...PADRAO, avisos: false, esconder_18: true });
+    }
+  });
+
   it("PATCH grava nome (sem espaços nas pontas) e bio", async () => {
     const c = await entrar();
     const r = await c.patch({ nome_exibicao: "  Ana QA  ", bio: "Testo tudo." });

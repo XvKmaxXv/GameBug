@@ -151,7 +151,7 @@ Tags "Perfil" e "Lista de desejos" no Swagger.
 | `ordem` do histórico inválida            | 422    | `ordem`                | "Ordem inválida: use data ou valor."                      |
 | `direcao` do histórico inválida          | 422    | `direcao`              | "Direção inválida: use desc ou asc."                      |
 
-Nos 422, a mensagem aparece no `detail` e em `errors[].mensagem` com o `campo`. `jogo_id` não inteiro → 422 "jogo_id precisa ser um número inteiro". Sem login → 401.
+Nos 422, o `detail` é "Os dados enviados são inválidos." e a mensagem fixa da tabela vem em `errors[].mensagem`, com o `campo`. `jogo_id` não inteiro → 422 "jogo_id precisa ser um número inteiro". Sem login → 401.
 
 ## Critérios de aceite
 

@@ -35,8 +35,7 @@ export class ProfileService {
   }
 
   async update(session: TestSession, body: UpdateProfile): Promise<Profile> {
-    const atual = await this.state.values(session);
-    let nome = atual.nomeExibicao;
+    let nome: string | undefined;
     if (body.nome_exibicao !== undefined) {
       nome = body.nome_exibicao.trim();
       // ⚠️ Bug proposital (PRF_NOME_UM_CARACTERE): aceita nome de 1 caractere e só de espaços (vira vazio).
@@ -47,29 +46,33 @@ export class ProfileService {
       }
     }
     const pref = body.preferencias ?? {};
-    const pedido = {
-      ofertasEmail: pref.ofertas_email ?? atual.ofertasEmail,
-      avisos: pref.avisos ?? atual.avisos,
-      esconder18: pref.esconder_18 ?? atual.esconder18,
-      perfilPublico: pref.perfil_publico ?? atual.perfilPublico,
-    };
     // ⚠️ Bug proposital (PRF_PREFERENCIA_NAO_PERSISTE): `ofertas_email` responde com o valor novo, mas não grava.
-    const grava =
-      pref.ofertas_email !== undefined && isActive(session, "PRF_PREFERENCIA_NAO_PERSISTE", this.env)
-        ? { ...pedido, ofertasEmail: atual.ofertasEmail }
-        : pedido;
-    const dados = {
-      nomeExibicao: nome,
-      bio: body.bio !== undefined ? body.bio.trim() : atual.bio,
-      ...grava,
-      updatedAt: now(session),
+    const perdeOfertas =
+      pref.ofertas_email !== undefined && isActive(session, "PRF_PREFERENCIA_NAO_PERSISTE", this.env);
+    // Grava só os campos enviados: dois PATCH parciais simultâneos não se atropelam.
+    const campos = {
+      ...(nome !== undefined ? { nomeExibicao: nome } : {}),
+      ...(body.bio !== undefined ? { bio: body.bio.trim() } : {}),
+      ...(pref.ofertas_email !== undefined && !perdeOfertas ? { ofertasEmail: pref.ofertas_email } : {}),
+      ...(pref.avisos !== undefined ? { avisos: pref.avisos } : {}),
+      ...(pref.esconder_18 !== undefined ? { esconder18: pref.esconder_18 } : {}),
+      ...(pref.perfil_publico !== undefined ? { perfilPublico: pref.perfil_publico } : {}),
     };
-    await this.prisma.sessionProfile.upsert({
-      where: { sessionId: session.id },
-      create: { sessionId: session.id, ...dados },
-      update: dados,
+    // A linha nasce com os padrões (corrida entre dois criadores é inofensiva) e o UPDATE toca só o enviado.
+    await this.prisma.sessionProfile.createMany({
+      data: {
+        sessionId: session.id,
+        nomeExibicao: await this.state.defaultDisplayName(session),
+        updatedAt: now(session),
+      },
+      skipDuplicates: true,
     });
-    return this.build(session, { ...atual, ...dados, ofertasEmail: pedido.ofertasEmail });
+    await this.prisma.sessionProfile.update({
+      where: { sessionId: session.id },
+      data: { ...campos, updatedAt: now(session) },
+    });
+    const gravado = await this.state.values(session);
+    return this.build(session, perdeOfertas ? { ...gravado, ofertasEmail: pref.ofertas_email! } : gravado);
   }
 
   private async build(

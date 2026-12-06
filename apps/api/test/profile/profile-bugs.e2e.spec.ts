@@ -37,12 +37,16 @@ function suite(nome: string, env: Record<string, string>, ligado: boolean) {
       ] as const) {
         const c = await entrar(usuario);
         const curto = await c.patch({ nome_exibicao: "A" });
+        const gravouCurto = (await c.get()).body.nome_exibicao;
         const vazio = await c.patch({ nome_exibicao: "   " });
+        const gravouVazio = (await c.get()).body.nome_exibicao;
         if (aceita) {
           expect(curto.status).toBe(200);
           expect(curto.body.nome_exibicao).toBe("A");
+          expect(gravouCurto).toBe("A");
           expect(vazio.status).toBe(200);
           expect(vazio.body.nome_exibicao).toBe("");
+          expect(gravouVazio).toBe("");
         } else {
           expect(curto.status).toBe(422);
           expect(vazio.status).toBe(422);
