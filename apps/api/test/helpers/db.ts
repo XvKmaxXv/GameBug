@@ -11,6 +11,7 @@ export const EMPTY_PACKS = {
   checkout: [],
   rental: [],
   subscription: [],
+  profile: [],
   visual: [],
   slow: [],
   flaky: [],

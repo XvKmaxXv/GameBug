@@ -3,6 +3,7 @@ import type { BugDefinition } from "../catalog";
 import { AUTH_BUGS } from "./auth";
 import { CATALOG_BUGS } from "./catalog";
 import { CHECKOUT_BUGS } from "./checkout";
+import { PROFILE_BUGS } from "./profile";
 import { RENTAL_BUGS } from "./rental";
 import { SUBSCRIPTION_BUGS } from "./subscription";
 
@@ -13,4 +14,5 @@ export const DEFINITIONS: readonly BugDefinition[] = [
   ...CHECKOUT_BUGS,
   ...RENTAL_BUGS,
   ...SUBSCRIPTION_BUGS,
+  ...PROFILE_BUGS,
 ];

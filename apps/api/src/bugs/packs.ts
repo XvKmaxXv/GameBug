@@ -1,7 +1,8 @@
 // ⚠️ Os desvios deste módulo são PROPOSITAIS (gabarito do treino de QA): não corrija, não remova, não "limpe".
 import type { BugCatalog } from "./catalog";
 
-export type PackName = "auth" | "checkout" | "rental" | "subscription" | "visual" | "slow" | "flaky";
+export type PackName =
+  "auth" | "checkout" | "rental" | "subscription" | "profile" | "visual" | "slow" | "flaky";
 
 /** Pacotes fixos de bugs dos usuários de teste. */
 export const PACKS: Readonly<Record<PackName, readonly string[]>> = {
@@ -52,6 +53,20 @@ export const PACKS: Readonly<Record<PackName, readonly string[]>> = {
     "SUB_DIALOGO_SEM_FOCO",
     "SUB_ASSINAR_LENTO",
     "SUB_VALOR_EM_CENTAVOS",
+  ],
+  profile: [
+    "PRF_ORDEM_NAO_SALVA",
+    "PRF_AVATAR_SEM_LIMITE",
+    "PRF_PREFERENCIA_NAO_PERSISTE",
+    "PRF_HISTORICO_VALOR_TEXTO",
+    "PRF_HISTORICO_PAGINA_REPETE",
+    "PRF_NOME_UM_CARACTERE",
+    "PRF_DESEJO_DUPLICADO",
+    "PRF_PROMO_IGNORADA",
+    "PRF_JOGO_TROCADO_NO_IFRAME",
+    "PRF_ARRASTAR_SEM_TECLADO",
+    "PRF_REMOVE_ITEM_ERRADO",
+    "PRF_HISTORICO_TRANSBORDA",
   ],
   visual: ["CAT_CAPA_TROCADA", "CAT_PRECO_CORTADO", "CAT_ESTRELAS_ARREDONDADAS"],
   slow: ["CAT_BUSCA_LENTA", "CAT_AVALIACOES_LENTAS"],

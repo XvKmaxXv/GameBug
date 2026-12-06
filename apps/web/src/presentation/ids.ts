@@ -20,3 +20,7 @@ export const TRIAL_OPEN = "0142ee5596f7fe9b";
 export const BADGE_SWAP = "335f532dbea07fe9";
 export const MODAL_PLAIN = "c58f3173def4a423";
 export const CONFIRM_SLOW = "5730e2d02a1753a7";
+export const FRAME_SHIFT = "11c165c5d5a9db04";
+export const HANDLE_PLAIN = "fadf36623d9ce194";
+export const ROW_NEXT = "29d902a8d626f81d";
+export const TABLE_WIDE = "8abdcd97eaec7fea";

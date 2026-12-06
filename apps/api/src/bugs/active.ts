@@ -55,7 +55,19 @@ export type BugCode =
   | "SUB_SELO_PLANO_TROCADO"
   | "SUB_DIALOGO_SEM_FOCO"
   | "SUB_ASSINAR_LENTO"
-  | "SUB_VALOR_EM_CENTAVOS";
+  | "SUB_VALOR_EM_CENTAVOS"
+  | "PRF_ORDEM_NAO_SALVA"
+  | "PRF_AVATAR_SEM_LIMITE"
+  | "PRF_PREFERENCIA_NAO_PERSISTE"
+  | "PRF_HISTORICO_VALOR_TEXTO"
+  | "PRF_HISTORICO_PAGINA_REPETE"
+  | "PRF_NOME_UM_CARACTERE"
+  | "PRF_DESEJO_DUPLICADO"
+  | "PRF_PROMO_IGNORADA"
+  | "PRF_JOGO_TROCADO_NO_IFRAME"
+  | "PRF_ARRASTAR_SEM_TECLADO"
+  | "PRF_REMOVE_ITEM_ERRADO"
+  | "PRF_HISTORICO_TRANSBORDA";
 
 /** Contas do cadastro com este domínio recebem os bugs de autenticação (documentado no guia de teste). */
 export const AUTH_BUG_DOMAIN = "@auth-bug.test";
