@@ -105,8 +105,9 @@ Toda rota que lê ou depende da assinatura (as rotas da assinatura, a biblioteca
 **Outros casos:**
 
 - **Voltar ao plano atual com downgrade agendado** (Premium com mudança para Básico agendada, pedindo Premium): desfaz o agendamento, sem cobrança.
+- **Pedir o Básico com o downgrade já agendado:** **200**, nada muda (o downgrade continua agendado, sem cobrança).
 - Mesmo plano sem nada agendado: **409** "Você já está neste plano.".
-- Em `pendente`: **409** "Pague a cobrança pendente antes de mudar de plano.". Em `cancelada`: **409** "Reative a assinatura antes de mudar de plano.".
+- Em `pendente`: **409** "Pague a cobrança pendente antes de mudar de plano.". Em `cancelada`: **409** "Reative a assinatura antes de mudar de plano.". Em `encerrada`: **409** "Esta assinatura terminou. Assine de novo.".
 - Resposta **200** com a assinatura (e a cobrança do upgrade, quando houve).
 
 ## Cancelar, reativar, trocar o cartão e pagar a pendência
@@ -122,6 +123,7 @@ Toda rota que lê ou depende da assinatura (as rotas da assinatura, a biblioteca
 **Trocar o cartão** (`PUT /api/subscription/card`), em `teste`, `ativa`, `cancelada` ou `pendente`:
 
 - O cartão novo é verificado como ao assinar (402 nos de recusa; o cartão antigo continua).
+- Cartão vencido: **422** "Cartão vencido." no campo `cartao.validade`, antes de olhar o status da assinatura (inclusive em `encerrada`).
 - Em `pendente`, trocar o cartão **paga a pendência na hora** com o cartão novo. Aprovado: `ativa`, com o período do ciclo que estava pendente (mesma âncora, mesma próxima cobrança, cobrança pelo preço cheio do plano). Recusado: 402, continua `pendente` e o cartão não é trocado.
 - Em `encerrada`: **409** "Esta assinatura terminou. Assine de novo.".
 
@@ -193,33 +195,36 @@ Tag "Assinatura" no Swagger. "Biblioteca", "Catálogo" e "Carrinho e Checkout" g
 - **Cobrança na resposta:** `id`, `numero` (`AS-0001`), `data`, `tipo` (`assinatura`, `renovacao`, `upgrade`, `pendencia`), `plano`, `valor`, `status` (`aprovada`, `recusada`), `motivo` (na recusada) e `cartao_final`.
 - **Validação → 422**, com o campo errado: `plano` fora de `basico` e `premium`, `teste_gratis` não booleano, cartão com formato inválido (mesmas regras do checkout).
 - Pagamento recusado: **402** com o motivo, como no checkout.
+- **Nunca assinou:** `PATCH` e `DELETE /api/subscription`, `POST /api/subscription/reactivate`, `PUT /api/subscription/card` e `POST /api/subscription/retry` respondem **404** "Você não tem assinatura."; `GET /api/subscription/charges` responde **200** com a lista vazia (`[]`).
 
 ### Mensagens e status de erro
 
-| Situação                                   | Status                                                | Mensagem                                                                   |
-| ------------------------------------------ | ----------------------------------------------------- | -------------------------------------------------------------------------- |
-| Nunca assinou (`GET /api/subscription`)    | 404                                                   | "Você não tem assinatura."                                                 |
-| Já tem assinatura não encerrada            | 409                                                   | "Você já tem uma assinatura."                                              |
-| Teste grátis já usado                      | 409                                                   | "Você já usou o teste grátis."                                             |
-| Mesmo plano, nada agendado                 | 409                                                   | "Você já está neste plano."                                                |
-| Mudar de plano em `pendente`               | 409                                                   | "Pague a cobrança pendente antes de mudar de plano."                       |
-| Mudar de plano em `cancelada`              | 409                                                   | "Reative a assinatura antes de mudar de plano."                            |
-| Cancelar `cancelada` ou `encerrada`        | 409                                                   | "Esta assinatura já foi cancelada."                                        |
-| Reativar fora de `cancelada`               | 409                                                   | "Só uma assinatura cancelada pode ser reativada."                          |
-| Trocar o cartão em `encerrada`             | 409                                                   | "Esta assinatura terminou. Assine de novo."                                |
-| "Pagar agora" fora de `pendente`           | 409                                                   | "Não há cobrança pendente."                                                |
-| Cartão recusado                            | 402                                                   | "Pagamento recusado pelo emissor." / "Saldo insuficiente."                 |
-| Cartão vencido                             | 422 (campo `cartao.validade`); na renovação, o motivo | "Cartão vencido."                                                          |
-| "Jogar" com `pendente` que cobriria o jogo | 403                                                   | "Sua assinatura está com pagamento pendente."                              |
-| "Jogar" jogo fora do plano atual           | 403                                                   | "Este jogo está no plano Premium."                                         |
-| "Jogar" jogo de plano sem assinatura       | 403                                                   | "Assine o plano Básico para jogar." / "Assine o plano Premium para jogar." |
-| Alugar jogo incluso na assinatura          | 409                                                   | "Este jogo está incluso na sua assinatura."                                |
+| Situação                                                   | Status                                                | Mensagem                                                                   |
+| ---------------------------------------------------------- | ----------------------------------------------------- | -------------------------------------------------------------------------- |
+| Nunca assinou (`GET /api/subscription` e as rotas de ação) | 404                                                   | "Você não tem assinatura."                                                 |
+| Já tem assinatura não encerrada                            | 409                                                   | "Você já tem uma assinatura."                                              |
+| Teste grátis já usado                                      | 409                                                   | "Você já usou o teste grátis."                                             |
+| Mesmo plano, nada agendado                                 | 409                                                   | "Você já está neste plano."                                                |
+| Mudar de plano em `pendente`                               | 409                                                   | "Pague a cobrança pendente antes de mudar de plano."                       |
+| Mudar de plano em `cancelada`                              | 409                                                   | "Reative a assinatura antes de mudar de plano."                            |
+| Mudar de plano em `encerrada`                              | 409                                                   | "Esta assinatura terminou. Assine de novo."                                |
+| Cancelar `cancelada` ou `encerrada`                        | 409                                                   | "Esta assinatura já foi cancelada."                                        |
+| Reativar fora de `cancelada`                               | 409                                                   | "Só uma assinatura cancelada pode ser reativada."                          |
+| Trocar o cartão em `encerrada`                             | 409                                                   | "Esta assinatura terminou. Assine de novo."                                |
+| "Pagar agora" fora de `pendente`                           | 409                                                   | "Não há cobrança pendente."                                                |
+| Cartão recusado                                            | 402                                                   | "Pagamento recusado pelo emissor." / "Saldo insuficiente."                 |
+| Cartão vencido                                             | 422 (campo `cartao.validade`); na renovação, o motivo | "Cartão vencido."                                                          |
+| "Jogar" com `pendente` que cobriria o jogo                 | 403                                                   | "Sua assinatura está com pagamento pendente."                              |
+| "Jogar" jogo fora do plano atual                           | 403                                                   | "Este jogo está no plano Premium."                                         |
+| "Jogar" jogo de plano sem assinatura                       | 403                                                   | "Assine o plano Básico para jogar." / "Assine o plano Premium para jogar." |
+| Alugar jogo incluso na assinatura                          | 409                                                   | "Este jogo está incluso na sua assinatura."                                |
 
 ## Critérios de aceite
 
 - **Dado** um usuário de teste novo, **quando** abro `/assinatura`, **então** vejo o comparativo com Básico (R$ 29,90/mês) e Premium (R$ 49,90/mês), os dois botões "Começar teste grátis de 7 dias" e nenhum selo "Seu plano".
 - **Dado** um visitante sem login, **quando** abro `/assinatura` e clico em "Assinar", **então** vou ao login.
 - **Dado** `GET /api/subscription` de quem nunca assinou, **quando** envio, **então** recebo 404 "Você não tem assinatura.".
+- **Dado** que nunca assinei, **quando** envio `PATCH` ou `DELETE /api/subscription`, `POST /api/subscription/reactivate`, `PUT /api/subscription/card` ou `POST /api/subscription/retry`, **então** recebo 404 "Você não tem assinatura.", e `GET /api/subscription/charges` responde 200 com `[]`.
 - **Dado** hoje 05/12, **quando** começo o teste grátis do Premium com o cartão `4111 1111 1111 1111`, **então** o status é `teste`, `teste_ate` é 11/12, a primeira cobrança é em 12/12 (`dia_ancora` 12) e `cobranca` é null.
 - **Dado** o teste grátis em curso, **quando** avanço o relógio até 00:00 de 12/12 e leio a assinatura, **então** o status é `ativa` e o histórico tem a cobrança `AS-0001` de R$ 49,90, tipo `renovacao`, na data 12/12.
 - **Dado** o teste grátis em curso, **quando** avanço o relógio até 23:59 de 11/12, **então** o status ainda é `teste`.
@@ -239,6 +244,7 @@ Tag "Assinatura" no Swagger. "Biblioteca", "Catálogo" e "Carrinho e Checkout" g
 - **Dado** um Premium `ativa`, **quando** peço o Básico, **então** a assinatura continua Premium com `downgrade_para` "basico", a tela mostra "Muda para Básico em DD/MM/AAAA" e os 20 jogos continuam abrindo.
 - **Dado** o downgrade agendado, **quando** o relógio chega na data da cobrança, **então** o plano é Básico e a cobrança é de R$ 29,90.
 - **Dado** o downgrade agendado, **quando** peço Premium de novo, **então** o agendamento some, sem cobrança.
+- **Dado** o downgrade agendado, **quando** peço o Básico de novo, **então** recebo 200, sem cobrança, e `downgrade_para` continua "basico".
 - **Dado** um Premium em `teste`, **quando** peço o Básico, **então** vale na hora.
 - **Dado** o plano atual sem nada agendado, **quando** peço o mesmo plano, **então** recebo 409 "Você já está neste plano.".
 - **Dado** uma assinatura `ativa`, **quando** cancelo, **então** o status é `cancelada`, `acesso_ate` é a véspera da próxima cobrança, os jogos do plano continuam abrindo e nada mais é cobrado.
@@ -255,6 +261,8 @@ Tag "Assinatura" no Swagger. "Biblioteca", "Catálogo" e "Carrinho e Checkout" g
 - **Dado** uma assinatura `pendente`, **quando** peço upgrade ou downgrade, **então** recebo 409 "Pague a cobrança pendente antes de mudar de plano.".
 - **Dado** uma assinatura `ativa`, **quando** uso "Pagar agora", **então** recebo 409 "Não há cobrança pendente.".
 - **Dado** uma assinatura `encerrada`, **quando** troco o cartão, **então** recebo 409 "Esta assinatura terminou. Assine de novo.".
+- **Dado** uma assinatura `encerrada`, **quando** peço upgrade ou downgrade, **então** recebo 409 "Esta assinatura terminou. Assine de novo.".
+- **Dado** um cartão com validade anterior ao mês atual do relógio, **quando** troco o cartão (em qualquer status, inclusive `encerrada`), **então** recebo 422 no campo `cartao.validade` com "Cartão vencido.".
 - **Dado** uma assinatura `encerrada`, **quando** assino de novo, **então** é uma assinatura nova e o teste grátis não é oferecido.
 - **Dado** o cartão salvo com validade `12/26`, **quando** o relógio chega na renovação de janeiro de 2027, **então** a assinatura fica `pendente` com o motivo "Cartão vencido.".
 - **Dado** uma assinatura `ativa` com o `…0341`, **quando** avanço o relógio 3 meses de uma vez, **então** a primeira renovação fica recusada no histórico e, como os 7 dias de pendência já passaram, a assinatura está `encerrada`.

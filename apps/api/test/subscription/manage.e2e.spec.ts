@@ -150,6 +150,12 @@ describe("mudar de plano, cancelar, reativar, cartão, pagar agora e histórico 
       });
 
       expect((await c.mudar("basico")).status).toBe(200);
+      // Pedir o Básico de novo com o downgrade já agendado: 200, nada muda.
+      const repete = await c.mudar("basico");
+      expect(repete.status, repete.text).toBe(200);
+      expect(repete.body.cobranca).toBeNull();
+      expect(repete.body.assinatura).toMatchObject({ plano: "premium", downgrade_para: "basico" });
+      expect(await cobrancas(c.sessionId)).toHaveLength(1);
       await c.ir("2027-04-10T00:00:00");
       const g = await c.get();
       expect(g.body).toMatchObject({ plano: "basico", status: "ativa", downgrade_para: null });
@@ -220,7 +226,9 @@ describe("mudar de plano, cancelar, reativar, cartão, pagar agora e histórico 
       expect(r.status).toBe(404);
       expect(r.body.detail).toBe("Você não tem assinatura.");
     }
-    expect((await c.cartao(CARTAO)).status).toBe(404);
+    const card = await c.cartao(CARTAO);
+    expect(card.status).toBe(404);
+    expect(card.body.detail).toBe("Você não tem assinatura.");
     const charges = await c.cobrancas();
     expect(charges.status).toBe(200);
     expect(charges.body).toEqual([]);
@@ -357,6 +365,15 @@ describe("mudar de plano, cancelar, reativar, cartão, pagar agora e histórico 
       const p = await c.pagar();
       expect(p.status).toBe(409);
       expect(p.body.detail).toBe("Não há cobrança pendente.");
+      for (const plano of ["premium", "basico"]) {
+        const m = await c.mudar(plano);
+        expect(m.status).toBe(409);
+        expect(m.body.detail).toBe("Esta assinatura terminou. Assine de novo.");
+      }
+      // O vencimento (422) vem antes do status.
+      const v2 = await c.cartao({ ...CARTAO, validade: "02/27" });
+      expect(v2.status).toBe(422);
+      expect(v2.body.errors).toEqual([{ campo: "cartao.validade", mensagem: "Cartão vencido." }]);
     });
   });
 
