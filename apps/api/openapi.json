@@ -925,6 +925,73 @@
         ],
         "type": "object"
       },
+      "HistoryPageDto": {
+        "properties": {
+          "itens": {
+            "items": {
+              "properties": {
+                "data": {
+                  "format": "date-time",
+                  "type": "string"
+                },
+                "descricao": {
+                  "type": "string"
+                },
+                "numero": {
+                  "nullable": true,
+                  "type": "string"
+                },
+                "status": {
+                  "nullable": true,
+                  "type": "string"
+                },
+                "tipo": {
+                  "enum": [
+                    "pedido",
+                    "assinatura",
+                    "lista_desejos"
+                  ],
+                  "type": "string"
+                },
+                "valor": {
+                  "nullable": true,
+                  "type": "number"
+                }
+              },
+              "required": [
+                "data",
+                "tipo",
+                "numero",
+                "descricao",
+                "valor",
+                "status"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "pagina": {
+            "type": "integer"
+          },
+          "por_pagina": {
+            "type": "integer"
+          },
+          "total": {
+            "type": "integer"
+          },
+          "total_paginas": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "itens",
+          "pagina",
+          "por_pagina",
+          "total",
+          "total_paginas"
+        ],
+        "type": "object"
+      },
       "HomeDto": {
         "properties": {
           "destaques": {
@@ -6813,6 +6880,179 @@
           }
         ],
         "summary": "Enviar a foto de perfil",
+        "tags": [
+          "Perfil"
+        ]
+      }
+    },
+    "/api/profile/history": {
+      "get": {
+        "description": "Exige login. Reúne os pedidos (`GB-XXXX`, valor total e status como em `/api/orders`), as cobranças da assinatura (`AS-XXXX`, `aprovada` ou `recusada`) e cada adição à lista de desejos (sem número, valor nem status; a linha continua mesmo que o jogo saia da lista). 10 linhas por página. `ordem` = `data` (padrão) ou `valor`; `direcao` = `desc` (padrão) ou `asc`. Ordenar por valor deixa as linhas sem valor por último nos dois sentidos; empate vai para a data decrescente. `pagina` acima da última responde 200 com `itens` vazio. Usuários de teste começam com 3 linhas; contas do cadastro, com 0.",
+        "operationId": "ProfileController_historico",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "pagina",
+            "required": false,
+            "schema": {
+              "default": 1,
+              "exclusiveMaximum": false,
+              "exclusiveMinimum": false,
+              "maximum": 9007199254740991,
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "ordem",
+            "required": false,
+            "schema": {
+              "default": "data",
+              "enum": [
+                "data",
+                "valor"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "direcao",
+            "required": false,
+            "schema": {
+              "default": "desc",
+              "enum": [
+                "desc",
+                "asc"
+              ],
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "itens": [
+                    {
+                      "data": "2026-12-07T15:00:00.000Z",
+                      "descricao": "Adicionou Pista Neon",
+                      "numero": null,
+                      "status": null,
+                      "tipo": "lista_desejos",
+                      "valor": null
+                    },
+                    {
+                      "data": "2026-12-06T15:00:00.000Z",
+                      "descricao": "Reino de Quartzo, Noite sem Lua",
+                      "numero": "GB-0003",
+                      "status": "pago",
+                      "tipo": "pedido",
+                      "valor": 31.8
+                    },
+                    {
+                      "data": "2026-12-05T03:00:00.000Z",
+                      "descricao": "Assinatura — plano Básico",
+                      "numero": "AS-0001",
+                      "status": "aprovada",
+                      "tipo": "assinatura",
+                      "valor": 29.9
+                    }
+                  ],
+                  "pagina": 1,
+                  "por_pagina": 10,
+                  "total": 3,
+                  "total_paginas": 1
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/HistoryPageDto"
+                }
+              }
+            },
+            "description": "Uma página do histórico."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "Sessão expirada ou inválida.",
+                  "status": 401,
+                  "title": "Não autenticado",
+                  "type": "about:blank"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "Sem sessão válida."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "examples": {
+                  "direcao": {
+                    "summary": "Direção inválida: use desc ou asc.",
+                    "value": {
+                      "detail": "Os dados enviados são inválidos.",
+                      "errors": [
+                        {
+                          "campo": "direcao",
+                          "mensagem": "Direção inválida: use desc ou asc."
+                        }
+                      ],
+                      "status": 422,
+                      "title": "Dados inválidos",
+                      "type": "about:blank"
+                    }
+                  },
+                  "ordem": {
+                    "summary": "Ordem inválida: use data ou valor.",
+                    "value": {
+                      "detail": "Os dados enviados são inválidos.",
+                      "errors": [
+                        {
+                          "campo": "ordem",
+                          "mensagem": "Ordem inválida: use data ou valor."
+                        }
+                      ],
+                      "status": 422,
+                      "title": "Dados inválidos",
+                      "type": "about:blank"
+                    }
+                  },
+                  "pagina": {
+                    "summary": "pagina precisa ser no mínimo 1",
+                    "value": {
+                      "detail": "Os dados enviados são inválidos.",
+                      "errors": [
+                        {
+                          "campo": "pagina",
+                          "mensagem": "pagina precisa ser no mínimo 1"
+                        }
+                      ],
+                      "status": 422,
+                      "title": "Dados inválidos",
+                      "type": "about:blank"
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "`pagina` inválida, `ordem` diferente de data/valor ou `direcao` diferente de desc/asc."
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Histórico da conta",
         "tags": [
           "Perfil"
         ]

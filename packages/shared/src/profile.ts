@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { inteiro } from "./catalog";
 
 /** Preferências do perfil, na ordem da tela. */
 export const PREFERENCE_KEYS = ["ofertas_email", "avisos", "esconder_18", "perfil_publico"] as const;
@@ -68,3 +69,42 @@ export const updateProfileSchema = z.object({
     .optional(),
 });
 export type UpdateProfile = z.infer<typeof updateProfileSchema>;
+
+/** Linhas por página do histórico da conta. */
+export const HISTORY_PAGE_SIZE = 10;
+export const HISTORY_ORDERS = ["data", "valor"] as const;
+export const HISTORY_DIRECTIONS = ["desc", "asc"] as const;
+export const HISTORY_TYPES = ["pedido", "assinatura", "lista_desejos"] as const;
+
+export const ORDEM_HISTORICO_INVALIDA = "Ordem inválida: use data ou valor.";
+export const DIRECAO_HISTORICO_INVALIDA = "Direção inválida: use desc ou asc.";
+
+/** Query de `GET /api/profile/history`. */
+export const historyQuerySchema = z.object({
+  pagina: inteiro("pagina", 1, null, 1),
+  ordem: z.enum(HISTORY_ORDERS, { message: ORDEM_HISTORICO_INVALIDA }).default("data"),
+  direcao: z.enum(HISTORY_DIRECTIONS, { message: DIRECAO_HISTORICO_INVALIDA }).default("desc"),
+});
+export type HistoryQuery = z.infer<typeof historyQuerySchema>;
+
+/** Uma linha do histórico. `numero`, `valor` e `status` são null nas adições à lista de desejos. */
+export const historyItemSchema = z.object({
+  data: z.string().datetime({ offset: true }),
+  tipo: z.enum(HISTORY_TYPES),
+  numero: z.string().nullable(),
+  descricao: z.string(),
+  /** Em reais. */
+  valor: z.number().nullable(),
+  /** Código: pago, aguardando_pagamento, recusado, expirado (pedidos); aprovada, recusada (assinatura). */
+  status: z.string().nullable(),
+});
+export type HistoryItem = z.infer<typeof historyItemSchema>;
+
+export const historyPageSchema = z.object({
+  itens: z.array(historyItemSchema),
+  pagina: z.number().int(),
+  por_pagina: z.number().int(),
+  total: z.number().int(),
+  total_paginas: z.number().int(),
+});
+export type HistoryPage = z.infer<typeof historyPageSchema>;

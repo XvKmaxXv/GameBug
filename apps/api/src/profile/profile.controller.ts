@@ -7,6 +7,7 @@ import {
   HttpStatus,
   Patch,
   Post,
+  Query,
   Res,
   StreamableFile,
   UploadedFile,
@@ -27,7 +28,16 @@ import {
   ApiUnauthorizedResponse,
   ApiUnprocessableEntityResponse,
 } from "@nestjs/swagger";
-import { type Profile, profileSchema, updateProfileSchema } from "@gamebug/shared";
+import {
+  DIRECAO_HISTORICO_INVALIDA,
+  type HistoryPage,
+  historyPageSchema,
+  historyQuerySchema,
+  ORDEM_HISTORICO_INVALIDA,
+  type Profile,
+  profileSchema,
+  updateProfileSchema,
+} from "@gamebug/shared";
 import type { TestSession } from "@prisma/client";
 import type { Response } from "express";
 import { createZodDto } from "nestjs-zod";
@@ -36,6 +46,7 @@ import { ProblemDetailsDto, UNAUTHORIZED_EXAMPLE } from "../common/problem-detai
 import { CurrentSession } from "../sessions/current-session.decorator";
 import { CurrentSessionGuard } from "../sessions/current-session.guard";
 import { AvatarUploadInterceptor } from "./avatar-upload.interceptor";
+import { HistoryService } from "./history.service";
 import { ProfileService } from "./profile.service";
 import {
   ARQUIVO_AUSENTE,
@@ -50,6 +61,41 @@ import {
 
 class ProfileDto extends createZodDto(profileSchema) {}
 class UpdateProfileDto extends createZodDto(updateProfileSchema) {}
+class HistoryQueryDto extends createZodDto(historyQuerySchema) {}
+class HistoryPageDto extends createZodDto(historyPageSchema) {}
+
+const HISTORICO: HistoryPage = {
+  itens: [
+    {
+      data: "2026-12-07T15:00:00.000Z",
+      tipo: "lista_desejos",
+      numero: null,
+      descricao: "Adicionou Pista Neon",
+      valor: null,
+      status: null,
+    },
+    {
+      data: "2026-12-06T15:00:00.000Z",
+      tipo: "pedido",
+      numero: "GB-0003",
+      descricao: "Reino de Quartzo, Noite sem Lua",
+      valor: 31.8,
+      status: "pago",
+    },
+    {
+      data: "2026-12-05T03:00:00.000Z",
+      tipo: "assinatura",
+      numero: "AS-0001",
+      descricao: "Assinatura — plano Básico",
+      valor: 29.9,
+      status: "aprovada",
+    },
+  ],
+  pagina: 1,
+  por_pagina: 10,
+  total: 3,
+  total_paginas: 1,
+};
 
 const PERFIL: Profile = {
   usuario: "qa_user",
@@ -78,7 +124,10 @@ const invalido = (campo: string, mensagem: string) => ({
 @UseGuards(CurrentSessionGuard)
 @Controller("profile")
 export class ProfileController {
-  constructor(private readonly profile: ProfileService) {}
+  constructor(
+    private readonly profile: ProfileService,
+    private readonly history: HistoryService,
+  ) {}
 
   @Get()
   @ApiOperation({
@@ -99,6 +148,36 @@ export class ProfileController {
   })
   get(@CurrentSession() session: TestSession): Promise<Profile> {
     return this.profile.get(session);
+  }
+
+  @Get("history")
+  @ApiOperation({
+    summary: "Histórico da conta",
+    description:
+      "Exige login. Reúne os pedidos (`GB-XXXX`, valor total e status como em `/api/orders`), as cobranças " +
+      "da assinatura (`AS-XXXX`, `aprovada` ou `recusada`) e cada adição à lista de desejos (sem número, " +
+      "valor nem status; a linha continua mesmo que o jogo saia da lista). 10 linhas por página. " +
+      "`ordem` = `data` (padrão) ou `valor`; `direcao` = `desc` (padrão) ou `asc`. Ordenar por valor deixa " +
+      "as linhas sem valor por último nos dois sentidos; empate vai para a data decrescente. `pagina` acima " +
+      "da última responde 200 com `itens` vazio. Usuários de teste começam com 3 linhas; contas do cadastro, com 0.",
+  })
+  @ApiOkResponse({ description: "Uma página do histórico.", type: HistoryPageDto, example: HISTORICO })
+  @ApiUnprocessableEntityResponse({
+    description: "`pagina` inválida, `ordem` diferente de data/valor ou `direcao` diferente de desc/asc.",
+    type: ProblemDetailsDto,
+    examples: {
+      pagina: invalido("pagina", "pagina precisa ser no mínimo 1"),
+      ordem: invalido("ordem", ORDEM_HISTORICO_INVALIDA),
+      direcao: invalido("direcao", DIRECAO_HISTORICO_INVALIDA),
+    },
+  })
+  @ApiUnauthorizedResponse({
+    description: "Sem sessão válida.",
+    type: ProblemDetailsDto,
+    example: UNAUTHORIZED_EXAMPLE,
+  })
+  historico(@CurrentSession() session: TestSession, @Query() query: HistoryQueryDto): Promise<HistoryPage> {
+    return this.history.page(session, query);
   }
 
   @Patch()
