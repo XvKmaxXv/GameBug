@@ -86,6 +86,7 @@ export function PlayPage() {
   if (!jogo.data) return <p className="text-slate-300">{t.jogar.carregando}</p>;
 
   const j = jogo.data;
+  // O iframe só monta com a biblioteca resolvida (com ou sem a variação), para o src nunca mudar.
   const abrir = deslocado ? slugDoFrame(biblioteca.data, j.slug) : j.slug;
 
   return (
@@ -103,7 +104,7 @@ export function PlayPage() {
             {t.jogar.voltar}
           </Link>
         </div>
-      ) : acesso.estado === "pedindo" ? (
+      ) : acesso.estado === "pedindo" || biblioteca.isPending ? (
         <p className="text-slate-300">{t.jogar.carregando}</p>
       ) : (
         <>

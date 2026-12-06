@@ -158,4 +158,57 @@ describe("PlayPage", () => {
     await screen.findByTitle("Jogo: Noite sem Lua");
     expect(fetchMock.mock.calls.some(([u]) => u === "/api/library")).toBe(true);
   });
+
+  test("espera a biblioteca: sem iframe enquanto pendente e o src nunca muda", async () => {
+    ligarVariacoes(FRAME_SHIFT);
+    const fetchMock = api();
+    let liberar: () => void = () => undefined;
+    const porta = new Promise<void>((r) => (liberar = r));
+    vi.stubGlobal("fetch", (url: string, init?: RequestInit) =>
+      url === "/api/library" ? porta.then(() => fetchMock(url, init)) : fetchMock(url, init),
+    );
+    abrir();
+    await waitFor(() => expect(fetchMock.mock.calls.some(([u]) => u === "/api/library/5/play")).toBe(true));
+    await screen.findByRole("heading", { level: 1, name: "Noite sem Lua" });
+    expect(screen.queryByTitle(/Jogo:/)).toBeNull();
+    expect(screen.getByText("Carregando...")).toBeInTheDocument();
+    liberar();
+    const frame = await screen.findByTitle("Jogo: Noite sem Lua");
+    expect(frame).toHaveAttribute("src", "/player/index.html?jogo=arena-de-gelo");
+    await new Promise((r) => setTimeout(r, 50));
+    expect(frame).toHaveAttribute("src", "/player/index.html?jogo=arena-de-gelo");
+  });
+
+  test("biblioteca que falha abre com o próprio slug", async () => {
+    ligarVariacoes(FRAME_SHIFT);
+    mockApi({
+      "GET /games/noite-sem-lua": {
+        status: 200,
+        body: { id: 5, slug: "noite-sem-lua", nome: "Noite sem Lua" },
+      },
+      "POST /library/5/play": {
+        status: 200,
+        body: { jogo: "Noite sem Lua", iniciado_em: "2026-12-06T12:00:00.000Z" },
+      },
+      "GET /library": problem(500, "Erro."),
+    });
+    abrir();
+    const frame = await screen.findByTitle("Jogo: Noite sem Lua");
+    expect(frame).toHaveAttribute("src", "/player/index.html?jogo=noite-sem-lua");
+  });
+
+  test("play 404: alerta, link para a biblioteca e nenhum iframe", async () => {
+    mockApi({
+      "GET /games/noite-sem-lua": {
+        status: 200,
+        body: { id: 5, slug: "noite-sem-lua", nome: "Noite sem Lua" },
+      },
+      "POST /library/5/play": problem(404, "Jogo não encontrado na sua biblioteca."),
+      "GET /library": { status: 200, body: lib(QA) },
+    });
+    abrir();
+    expect(await screen.findByRole("alert")).toHaveTextContent("Jogo não encontrado na sua biblioteca.");
+    expect(screen.getByRole("link", { name: "Voltar à biblioteca" })).toHaveAttribute("href", "/biblioteca");
+    expect(screen.queryByTitle(/Jogo:/)).toBeNull();
+  });
 });
