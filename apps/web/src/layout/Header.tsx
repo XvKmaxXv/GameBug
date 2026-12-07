@@ -4,6 +4,8 @@ import { useAuth } from "@/auth/AuthProvider";
 import { CartBadge } from "@/commerce/CartBadge";
 import { Button } from "@/components/ui/button";
 import { MOBILE_QUERY, useMediaQuery } from "@/hooks/useMediaQuery";
+import { Avatar } from "@/profile/Avatar";
+import { currentAvatarVersion } from "@/profile/api";
 import { t } from "@/i18n/pt-BR";
 import { cn } from "@/lib/utils";
 
@@ -57,9 +59,29 @@ function UserArea({ vertical }: { vertical: boolean }) {
       className={cn("flex gap-2 text-sm", vertical ? "flex-col" : "items-center")}
       aria-label={t.auth.menuUsuario}
     >
-      <span data-testid="header-usuario" className="px-3 py-2 text-slate-200">
-        {me.usuario.nome}
+      <span className="flex items-center gap-2 px-3 py-2 text-slate-200">
+        <Avatar
+          nome={me.usuario.nome_exibicao}
+          temAvatar={me.usuario.tem_avatar}
+          versao={currentAvatarVersion()}
+          tamanho={28}
+        />
+        <span data-testid="header-usuario">{me.usuario.nome_exibicao}</span>
       </span>
+      <Link
+        to="/perfil"
+        data-testid="header-perfil"
+        className="block rounded-md px-3 py-2 text-slate-300 hover:bg-slate-800 hover:text-white"
+      >
+        {t.nav.perfil}
+      </Link>
+      <Link
+        to="/lista-de-desejos"
+        data-testid="header-lista-desejos"
+        className="block rounded-md px-3 py-2 text-slate-300 hover:bg-slate-800 hover:text-white"
+      >
+        {t.nav.listaDesejos}
+      </Link>
       <Link
         to="/minha-sessao"
         data-testid="header-minha-sessao"

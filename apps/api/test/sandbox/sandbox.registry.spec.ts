@@ -35,20 +35,38 @@ describe("SandboxRegistry", () => {
     const session = await sessions.create("qa_user");
     const nomes = await registry.reset(session);
 
-    // "compras" (estado da compra, importado pelo catálogo), "assinatura" (importada pelo catálogo) e "avaliacoes" (catálogo) são registrados na subida; os do teste vêm depois, na ordem de registro.
-    expect(nomes).toEqual(["compras", "assinatura", "avaliacoes", "carrinho", "biblioteca"]);
+    // "perfil" (estado do perfil, importado pela autenticação), "compras" (estado da compra, importado pelo catálogo), "assinatura" (importada pelo catálogo) , "avaliacoes" (catálogo) e "lista_desejos" (lista de desejos) são registrados na subida; os do teste vêm depois, na ordem de registro.
+    expect(nomes).toEqual([
+      "perfil",
+      "compras",
+      "assinatura",
+      "avaliacoes",
+      "lista_desejos",
+      "carrinho",
+      "biblioteca",
+    ]);
     expect(chamadas).toEqual(["carrinho:qa_user", "biblioteca:qa_user"]);
     const eventos = await prisma.sessionEvent.findMany({ where: { sessionId: session.id } });
     expect(eventos).toHaveLength(1);
     expect(eventos[0]).toMatchObject({
       kind: "sandbox_reset",
-      data: { handlers: ["compras", "assinatura", "avaliacoes", "carrinho", "biblioteca"] },
+      data: {
+        handlers: [
+          "perfil",
+          "compras",
+          "assinatura",
+          "avaliacoes",
+          "lista_desejos",
+          "carrinho",
+          "biblioteca",
+        ],
+      },
     });
   });
 
   it("handler duplicado falha", () => {
-    registry.register("perfil", () => Promise.resolve());
-    expect(() => registry.register("perfil", () => Promise.resolve())).toThrow(/perfil/);
+    registry.register("teste", () => Promise.resolve());
+    expect(() => registry.register("teste", () => Promise.resolve())).toThrow(/teste/);
   });
 });
 
@@ -62,7 +80,13 @@ describe("SandboxRegistry só com os handlers das áreas", () => {
 
   it("reset devolve os handlers registrados pelas áreas e grava o evento", async () => {
     const session = await app.get(SessionsService).create("qa_user");
-    expect(await app.get(SandboxRegistry).reset(session)).toEqual(["compras", "assinatura", "avaliacoes"]);
+    expect(await app.get(SandboxRegistry).reset(session)).toEqual([
+      "perfil",
+      "compras",
+      "assinatura",
+      "avaliacoes",
+      "lista_desejos",
+    ]);
     const eventos = await app.get(PrismaService).sessionEvent.findMany({ where: { sessionId: session.id } });
     expect(eventos.map((e) => e.kind)).toEqual(["sandbox_reset"]);
   });

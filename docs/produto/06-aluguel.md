@@ -121,11 +121,11 @@ O botão **"Alugar"** abre um painel na própria página, com:
   - `ativo`: "Vence em DD/MM/AAAA às 00:00" e "Faltam N dias" ("Último dia" quando N = 1);
   - `expirado`: "Expirou em DD/MM/AAAA";
   - `encerrado`: "Comprado em DD/MM/AAAA".
-- **Ordem:** ativos (vencimento mais próximo primeiro), agendados, expirados, encerrados.
+- **Ordem da API:** `GET /api/library` e `GET /api/rentals` devolvem ativos (vencimento mais próximo primeiro), agendados, expirados, encerrados. A tela abre as abas por nome (A–Z); a busca e a ordenação estão descritas em [Área do usuário](08-area-do-usuario).
 - **Botões:** "Jogar", "Renovar" (ativo e agendado), "Alugar de novo" (expirado).
 - Enquanto a lista não chega, a aba mostra o texto **"Carregando..."** (nunca o estado vazio).
 - Aba vazia: "Você ainda não alugou jogos" e link para `/jogos`.
-- **"Jogar"** (também nos comprados) pede acesso à API. Com acesso, mostra o aviso "Iniciando <nome do jogo>..." (simulado). Sem acesso, mostra a mensagem do status e o botão fica desativado na lista.
+- **"Jogar"** (também nos comprados) pede acesso à API. Com acesso, a tela do jogo (`/jogar/{slug}`, veja [Área do usuário](08-area-do-usuario)) abre o minijogo. Sem acesso, mostra a mensagem do status e o botão fica desativado na lista.
   - Tem acesso quem **comprou** o jogo, tem aluguel **ativo** dele ou tem o jogo no **plano** de uma assinatura `teste`, `ativa` ou `cancelada` (veja [Assinatura](07-assinatura)).
   - Sem acesso, a mensagem vem do aluguel `agendado`, se houver; senão, do expirado mais recente.
   - Sem aluguel a considerar e com jogo de plano, a mensagem vem da assinatura: "Sua assinatura está com pagamento pendente.", "Este jogo está no plano Premium." ou "Assine o plano Básico para jogar." (ou "Premium"), todas **403**.
@@ -203,7 +203,7 @@ As mensagens do carrinho, do cupom e do Pix da Etapa 3 continuam valendo.
 - **Dado** `POST /api/cart/items` com `inicio` de ontem, **quando** envio, **então** recebo 422 no campo `inicio`.
 - **Dado** um jogo da biblioteca, **quando** peço o aluguel dele, **então** recebo 409 "Você já tem este jogo.".
 - **Dado** uma assinatura `ativa` que inclui o jogo, **quando** peço o aluguel dele, **então** recebo 409 "Este jogo está incluso na sua assinatura.".
-- **Dado** uma assinatura `ativa` que inclui o jogo e nenhuma compra nem aluguel dele, **quando** uso "Jogar", **então** vejo "Iniciando <nome do jogo>...".
+- **Dado** uma assinatura `ativa` que inclui o jogo e nenhuma compra nem aluguel dele, **quando** uso "Jogar", **então** abro a tela do jogo com o minijogo.
 - **Dado** um jogo no carrinho como aluguel, **quando** tento comprá-lo ou alugá-lo de novo, **então** recebo 409 "Este jogo já está no carrinho.".
 - **Dado** um jogo com aluguel ativo, **quando** peço um aluguel novo, **então** recebo 409 "Você já aluga este jogo. Use a renovação.".
 - **Dado** um item de compra no carrinho, **quando** faço `PATCH` nele, **então** recebo 409 "Só aluguéis têm período.".
@@ -222,7 +222,7 @@ As mensagens do carrinho, do cupom e do Pix da Etapa 3 continuam valendo.
 - **Dado** uma renovação no carrinho, **quando** o aluguel vence e eu pago, **então** recebo 409 "Este aluguel expirou. Alugue de novo." e nenhum pedido é criado.
 - **Dado** uma renovação com `PATCH` e `inicio`, **quando** envio, **então** recebo 409 "A renovação não tem data de início.".
 - **Dado** um aluguel ativo, **quando** compro o mesmo jogo, **então** o aluguel fica `encerrado` ("Comprado em") e o jogo aparece em "Comprados".
-- **Dado** um aluguel ativo, **quando** uso "Jogar", **então** vejo "Iniciando <nome do jogo>...".
+- **Dado** um aluguel ativo, **quando** uso "Jogar", **então** abro a tela do jogo com o minijogo.
 - **Dado** um aluguel expirado, **quando** uso `POST /api/library/{jogo_id}/play`, **então** recebo 403 "Seu aluguel expirou.".
 - **Dado** um aluguel agendado, **quando** uso `POST /api/library/{jogo_id}/play`, **então** recebo 403 "Seu aluguel começa em DD/MM/AAAA.".
 - **Dado** um jogo que não é meu nem alugado, **quando** uso `POST /api/library/{jogo_id}/play`, **então** recebo 404 "Este jogo não está na sua biblioteca.".

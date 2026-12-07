@@ -86,7 +86,13 @@ Esta página define como se entra e se sai do GameBug e como a sessão se compor
 
 ```json
 {
-  "usuario": { "login": "qa_user", "nome": "qa_user", "tipo": "pre_cadastrado" },
+  "usuario": {
+    "login": "qa_user",
+    "nome": "qa_user",
+    "tipo": "pre_cadastrado",
+    "nome_exibicao": "qa_user",
+    "tem_avatar": false
+  },
   "sessao": {
     "id": "…",
     "inicio": "2026-01-10T12:00:00.000Z",
@@ -98,6 +104,7 @@ Esta página define como se entra e se sai do GameBug e como a sessão se compor
 ```
 
 - `tipo` é `pre_cadastrado` (usuário de teste) ou `conta` (conta do cadastro). Para contas, `login` é o e-mail e `nome` é o nome cadastrado.
+- `nome_exibicao` é o nome mostrado no menu do usuário (começa igual ao nome) e `tem_avatar` diz se há foto de perfil (veja [Área do usuário](08-area-do-usuario)).
 - `expira_em` é o fim da duração máxima. `agora` é a hora do relógio de teste do produto.
 - `seed` só aparece preenchida para o `chaos_user`.
 - Sem sessão válida → **401**.

@@ -107,6 +107,17 @@
         ],
         "type": "object"
       },
+      "AddWishlistDto": {
+        "properties": {
+          "jogo_id": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "jogo_id"
+        ],
+        "type": "object"
+      },
       "ApplyCouponDto": {
         "properties": {
           "codigo": {
@@ -672,6 +683,9 @@
           "na_biblioteca": {
             "type": "boolean"
           },
+          "na_lista_desejos": {
+            "type": "boolean"
+          },
           "nome": {
             "type": "string"
           },
@@ -745,6 +759,7 @@
           "promocao_termina_em",
           "destaque",
           "na_biblioteca",
+          "na_lista_desejos",
           "incluso_na_assinatura",
           "aluguel_atual"
         ],
@@ -907,6 +922,73 @@
         "required": [
           "status",
           "database"
+        ],
+        "type": "object"
+      },
+      "HistoryPageDto": {
+        "properties": {
+          "itens": {
+            "items": {
+              "properties": {
+                "data": {
+                  "format": "date-time",
+                  "type": "string"
+                },
+                "descricao": {
+                  "type": "string"
+                },
+                "numero": {
+                  "nullable": true,
+                  "type": "string"
+                },
+                "status": {
+                  "nullable": true,
+                  "type": "string"
+                },
+                "tipo": {
+                  "enum": [
+                    "pedido",
+                    "assinatura",
+                    "lista_desejos"
+                  ],
+                  "type": "string"
+                },
+                "valor": {
+                  "nullable": true,
+                  "type": "number"
+                }
+              },
+              "required": [
+                "data",
+                "tipo",
+                "numero",
+                "descricao",
+                "valor",
+                "status"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "pagina": {
+            "type": "integer"
+          },
+          "por_pagina": {
+            "type": "integer"
+          },
+          "total": {
+            "type": "integer"
+          },
+          "total_paginas": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "itens",
+          "pagina",
+          "por_pagina",
+          "total",
+          "total_paginas"
         ],
         "type": "object"
       },
@@ -1557,6 +1639,12 @@
               "nome": {
                 "type": "string"
               },
+              "nome_exibicao": {
+                "type": "string"
+              },
+              "tem_avatar": {
+                "type": "boolean"
+              },
               "tipo": {
                 "enum": [
                   "pre_cadastrado",
@@ -1568,7 +1656,9 @@
             "required": [
               "login",
               "nome",
-              "tipo"
+              "tipo",
+              "nome_exibicao",
+              "tem_avatar"
             ],
             "type": "object"
           }
@@ -1904,6 +1994,84 @@
         ],
         "type": "object"
       },
+      "ProfileDto": {
+        "properties": {
+          "bio": {
+            "type": "string"
+          },
+          "contagem": {
+            "properties": {
+              "biblioteca": {
+                "type": "integer"
+              },
+              "lista_desejos": {
+                "type": "integer"
+              },
+              "pedidos": {
+                "type": "integer"
+              }
+            },
+            "required": [
+              "biblioteca",
+              "lista_desejos",
+              "pedidos"
+            ],
+            "type": "object"
+          },
+          "email": {
+            "nullable": true,
+            "type": "string"
+          },
+          "membro_desde": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "nome_exibicao": {
+            "type": "string"
+          },
+          "preferencias": {
+            "properties": {
+              "avisos": {
+                "type": "boolean"
+              },
+              "esconder_18": {
+                "type": "boolean"
+              },
+              "ofertas_email": {
+                "type": "boolean"
+              },
+              "perfil_publico": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "ofertas_email",
+              "avisos",
+              "esconder_18",
+              "perfil_publico"
+            ],
+            "type": "object"
+          },
+          "tem_avatar": {
+            "type": "boolean"
+          },
+          "usuario": {
+            "nullable": true,
+            "type": "string"
+          }
+        },
+        "required": [
+          "usuario",
+          "email",
+          "nome_exibicao",
+          "bio",
+          "tem_avatar",
+          "membro_desde",
+          "preferencias",
+          "contagem"
+        ],
+        "type": "object"
+      },
       "RegisterRequestDto": {
         "properties": {
           "email": {
@@ -2027,6 +2195,20 @@
           "dias_restantes",
           "encerrado_em",
           "pedidos"
+        ],
+        "type": "object"
+      },
+      "ReorderWishlistDto": {
+        "properties": {
+          "jogo_ids": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "jogo_ids"
         ],
         "type": "object"
       },
@@ -2530,6 +2712,34 @@
           "cartao"
         ],
         "type": "object"
+      },
+      "UpdateProfileDto": {
+        "properties": {
+          "bio": {
+            "type": "string"
+          },
+          "nome_exibicao": {
+            "type": "string"
+          },
+          "preferencias": {
+            "properties": {
+              "avisos": {
+                "type": "boolean"
+              },
+              "esconder_18": {
+                "type": "boolean"
+              },
+              "ofertas_email": {
+                "type": "boolean"
+              },
+              "perfil_publico": {
+                "type": "boolean"
+              }
+            },
+            "type": "object"
+          }
+        },
+        "type": "object"
       }
     },
     "securitySchemes": {
@@ -2811,6 +3021,8 @@
                   "usuario": {
                     "login": "qa_user",
                     "nome": "qa_user",
+                    "nome_exibicao": "qa_user",
+                    "tem_avatar": false,
                     "tipo": "pre_cadastrado"
                   }
                 },
@@ -6159,6 +6371,693 @@
         ]
       }
     },
+    "/api/profile": {
+      "get": {
+        "description": "Exige login. `usuario` é o nome de usuário (usuários de teste) ou null; `email` é o e-mail da conta do cadastro ou null. `nome_exibicao` começa igual ao nome de usuário (ou aos 40 primeiros caracteres do nome do cadastro); `bio` começa vazia. Preferências padrão: `ofertas_email` false, `avisos` true, `esconder_18` false, `perfil_publico` false. `contagem.biblioteca` conta os jogos distintos da biblioteca (comprados, aluguéis ativos e jogos do plano com acesso). O reset dos dados de teste volta tudo ao padrão.",
+        "operationId": "ProfileController_get",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "bio": "Testo tudo.",
+                  "contagem": {
+                    "biblioteca": 3,
+                    "lista_desejos": 0,
+                    "pedidos": 3
+                  },
+                  "email": null,
+                  "membro_desde": "2026-12-07T12:00:00.000Z",
+                  "nome_exibicao": "Ana QA",
+                  "preferencias": {
+                    "avisos": true,
+                    "esconder_18": false,
+                    "ofertas_email": false,
+                    "perfil_publico": false
+                  },
+                  "tem_avatar": false,
+                  "usuario": "qa_user"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ProfileDto"
+                }
+              }
+            },
+            "description": "O perfil da sessão."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "Sessão expirada ou inválida.",
+                  "status": 401,
+                  "title": "Não autenticado",
+                  "type": "about:blank"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "Sem sessão válida."
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Ver o perfil",
+        "tags": [
+          "Perfil"
+        ]
+      },
+      "patch": {
+        "description": "Exige login. Todos os campos são opcionais; `preferencias` aceita só as chaves que mudam. `nome_exibicao`: de 2 a 40 caracteres depois de tirar os espaços das pontas. `bio`: até 160 caracteres. Com `esconder_18` ligado, `GET /api/games` e `GET /api/home` não trazem jogos com classificação 18 para esta sessão (o detalhe do jogo continua abrindo).",
+        "operationId": "ProfileController_update",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "examples": {
+                "dados": {
+                  "summary": "Nome e bio",
+                  "value": {
+                    "bio": "Testo tudo.",
+                    "nome_exibicao": "Ana QA"
+                  }
+                },
+                "preferencia": {
+                  "summary": "Uma preferência",
+                  "value": {
+                    "preferencias": {
+                      "esconder_18": true
+                    }
+                  }
+                }
+              },
+              "schema": {
+                "$ref": "#/components/schemas/UpdateProfileDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "bio": "Testo tudo.",
+                  "contagem": {
+                    "biblioteca": 3,
+                    "lista_desejos": 0,
+                    "pedidos": 3
+                  },
+                  "email": null,
+                  "membro_desde": "2026-12-07T12:00:00.000Z",
+                  "nome_exibicao": "Ana QA",
+                  "preferencias": {
+                    "avisos": true,
+                    "esconder_18": false,
+                    "ofertas_email": false,
+                    "perfil_publico": false
+                  },
+                  "tem_avatar": false,
+                  "usuario": "qa_user"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ProfileDto"
+                }
+              }
+            },
+            "description": "O perfil atualizado."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "Sessão expirada ou inválida.",
+                  "status": 401,
+                  "title": "Não autenticado",
+                  "type": "about:blank"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "Sem sessão válida."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "examples": {
+                  "bio": {
+                    "summary": "A bio pode ter no máximo 160 caracteres.",
+                    "value": {
+                      "detail": "Os dados enviados são inválidos.",
+                      "errors": [
+                        {
+                          "campo": "bio",
+                          "mensagem": "A bio pode ter no máximo 160 caracteres."
+                        }
+                      ],
+                      "status": 422,
+                      "title": "Dados inválidos",
+                      "type": "about:blank"
+                    }
+                  },
+                  "nome": {
+                    "summary": "O nome de exibição precisa ter de 2 a 40 caracteres.",
+                    "value": {
+                      "detail": "Os dados enviados são inválidos.",
+                      "errors": [
+                        {
+                          "campo": "nome_exibicao",
+                          "mensagem": "O nome de exibição precisa ter de 2 a 40 caracteres."
+                        }
+                      ],
+                      "status": 422,
+                      "title": "Dados inválidos",
+                      "type": "about:blank"
+                    }
+                  },
+                  "preferencia": {
+                    "summary": "A preferência precisa ser true ou false.",
+                    "value": {
+                      "detail": "Os dados enviados são inválidos.",
+                      "errors": [
+                        {
+                          "campo": "preferencias.avisos",
+                          "mensagem": "A preferência precisa ser true ou false."
+                        }
+                      ],
+                      "status": 422,
+                      "title": "Dados inválidos",
+                      "type": "about:blank"
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "Nome fora de 2 a 40 caracteres, bio acima de 160 ou preferência que não é true/false."
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Atualizar o perfil",
+        "tags": [
+          "Perfil"
+        ]
+      }
+    },
+    "/api/profile/avatar": {
+      "delete": {
+        "description": "Exige login. Responde 204 também quando não havia foto.",
+        "operationId": "ProfileController_deleteAvatar",
+        "parameters": [],
+        "responses": {
+          "204": {
+            "description": "Foto removida (ou já não existia)."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "Sessão expirada ou inválida.",
+                  "status": 401,
+                  "title": "Não autenticado",
+                  "type": "about:blank"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "Sem sessão válida."
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Remover a foto de perfil",
+        "tags": [
+          "Perfil"
+        ]
+      },
+      "get": {
+        "description": "Exige login. Devolve a imagem enviada, com o tipo detectado no envio e `Cache-Control: no-store`.",
+        "operationId": "ProfileController_getAvatar",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "image/jpeg": {
+                "schema": {
+                  "format": "binary",
+                  "type": "string"
+                }
+              },
+              "image/png": {
+                "schema": {
+                  "format": "binary",
+                  "type": "string"
+                }
+              },
+              "image/webp": {
+                "schema": {
+                  "format": "binary",
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Os bytes da imagem."
+          },
+          "401": {
+            "content": {
+              "image/jpeg": {
+                "example": {
+                  "detail": "Sessão expirada ou inválida.",
+                  "status": 401,
+                  "title": "Não autenticado",
+                  "type": "about:blank"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              },
+              "image/png": {
+                "example": {
+                  "detail": "Sessão expirada ou inválida.",
+                  "status": 401,
+                  "title": "Não autenticado",
+                  "type": "about:blank"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              },
+              "image/webp": {
+                "example": {
+                  "detail": "Sessão expirada ou inválida.",
+                  "status": 401,
+                  "title": "Não autenticado",
+                  "type": "about:blank"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "Sem sessão válida."
+          },
+          "404": {
+            "content": {
+              "image/jpeg": {
+                "example": {
+                  "detail": "Você não tem foto de perfil.",
+                  "status": 404,
+                  "title": "Não encontrado",
+                  "type": "about:blank"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              },
+              "image/png": {
+                "example": {
+                  "detail": "Você não tem foto de perfil.",
+                  "status": 404,
+                  "title": "Não encontrado",
+                  "type": "about:blank"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              },
+              "image/webp": {
+                "example": {
+                  "detail": "Você não tem foto de perfil.",
+                  "status": 404,
+                  "title": "Não encontrado",
+                  "type": "about:blank"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "A sessão não tem foto de perfil."
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Baixar a foto de perfil",
+        "tags": [
+          "Perfil"
+        ]
+      },
+      "post": {
+        "description": "Exige login. Corpo `multipart/form-data` com o arquivo no campo `arquivo`. PNG, JPEG ou WebP, reconhecidos pelo conteúdo do arquivo (o nome e o Content-Type informados não valem), até 1 MB (1.048.576 bytes); o tamanho é conferido antes do tipo. Enviar de novo troca a foto. Corpos acima de 10 MB respondem 413. Devolve o perfil atualizado (`tem_avatar` true).",
+        "operationId": "ProfileController_setAvatar",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "properties": {
+                  "arquivo": {
+                    "description": "PNG, JPEG ou WebP de até 1 MB.",
+                    "format": "binary",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "arquivo"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "bio": "Testo tudo.",
+                  "contagem": {
+                    "biblioteca": 3,
+                    "lista_desejos": 0,
+                    "pedidos": 3
+                  },
+                  "email": null,
+                  "membro_desde": "2026-12-07T12:00:00.000Z",
+                  "nome_exibicao": "Ana QA",
+                  "preferencias": {
+                    "avisos": true,
+                    "esconder_18": false,
+                    "ofertas_email": false,
+                    "perfil_publico": false
+                  },
+                  "tem_avatar": true,
+                  "usuario": "qa_user"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ProfileDto"
+                }
+              }
+            },
+            "description": "O perfil com `tem_avatar` true."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "Sessão expirada ou inválida.",
+                  "status": 401,
+                  "title": "Não autenticado",
+                  "type": "about:blank"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "Sem sessão válida."
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "O arquivo passa do limite de envio (10 MB).",
+                  "status": 413,
+                  "title": "Conteúdo grande demais",
+                  "type": "about:blank"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "Corpo acima de 10 MB."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "examples": {
+                  "grande": {
+                    "summary": "A imagem deve ter no máximo 1 MB.",
+                    "value": {
+                      "detail": "Os dados enviados são inválidos.",
+                      "errors": [
+                        {
+                          "campo": "arquivo",
+                          "mensagem": "A imagem deve ter no máximo 1 MB."
+                        }
+                      ],
+                      "status": 422,
+                      "title": "Dados inválidos",
+                      "type": "about:blank"
+                    }
+                  },
+                  "semArquivo": {
+                    "summary": "Escolha uma imagem.",
+                    "value": {
+                      "detail": "Os dados enviados são inválidos.",
+                      "errors": [
+                        {
+                          "campo": "arquivo",
+                          "mensagem": "Escolha uma imagem."
+                        }
+                      ],
+                      "status": 422,
+                      "title": "Dados inválidos",
+                      "type": "about:blank"
+                    }
+                  },
+                  "tipo": {
+                    "summary": "Envie uma imagem PNG, JPEG ou WebP.",
+                    "value": {
+                      "detail": "Os dados enviados são inválidos.",
+                      "errors": [
+                        {
+                          "campo": "arquivo",
+                          "mensagem": "Envie uma imagem PNG, JPEG ou WebP."
+                        }
+                      ],
+                      "status": 422,
+                      "title": "Dados inválidos",
+                      "type": "about:blank"
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "Sem arquivo, arquivo acima de 1 MB ou que não é PNG, JPEG nem WebP."
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Enviar a foto de perfil",
+        "tags": [
+          "Perfil"
+        ]
+      }
+    },
+    "/api/profile/history": {
+      "get": {
+        "description": "Exige login. Reúne os pedidos (`GB-XXXX`, valor total e status como em `/api/orders`), as cobranças da assinatura (`AS-XXXX`, `aprovada` ou `recusada`) e cada adição à lista de desejos (sem número, valor nem status; a linha continua mesmo que o jogo saia da lista). 10 linhas por página. `ordem` = `data` (padrão) ou `valor`; `direcao` = `desc` (padrão) ou `asc`. Ordenar por valor deixa as linhas sem valor por último nos dois sentidos; empate vai para a data decrescente. `pagina` acima da última responde 200 com `itens` vazio. Usuários de teste começam com 3 linhas; contas do cadastro, com 0.",
+        "operationId": "ProfileController_historico",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "pagina",
+            "required": false,
+            "schema": {
+              "default": 1,
+              "exclusiveMaximum": false,
+              "exclusiveMinimum": false,
+              "maximum": 9007199254740991,
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "ordem",
+            "required": false,
+            "schema": {
+              "default": "data",
+              "enum": [
+                "data",
+                "valor"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "direcao",
+            "required": false,
+            "schema": {
+              "default": "desc",
+              "enum": [
+                "desc",
+                "asc"
+              ],
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "itens": [
+                    {
+                      "data": "2026-12-07T15:00:00.000Z",
+                      "descricao": "Adicionou Pista Neon",
+                      "numero": null,
+                      "status": null,
+                      "tipo": "lista_desejos",
+                      "valor": null
+                    },
+                    {
+                      "data": "2026-12-06T15:00:00.000Z",
+                      "descricao": "Reino de Quartzo, Noite sem Lua",
+                      "numero": "GB-0003",
+                      "status": "pago",
+                      "tipo": "pedido",
+                      "valor": 31.8
+                    },
+                    {
+                      "data": "2026-12-05T03:00:00.000Z",
+                      "descricao": "Assinatura — plano Básico",
+                      "numero": "AS-0001",
+                      "status": "aprovada",
+                      "tipo": "assinatura",
+                      "valor": 29.9
+                    }
+                  ],
+                  "pagina": 1,
+                  "por_pagina": 10,
+                  "total": 3,
+                  "total_paginas": 1
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/HistoryPageDto"
+                }
+              }
+            },
+            "description": "Uma página do histórico."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "Sessão expirada ou inválida.",
+                  "status": 401,
+                  "title": "Não autenticado",
+                  "type": "about:blank"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "Sem sessão válida."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "examples": {
+                  "direcao": {
+                    "summary": "Direção inválida: use desc ou asc.",
+                    "value": {
+                      "detail": "Os dados enviados são inválidos.",
+                      "errors": [
+                        {
+                          "campo": "direcao",
+                          "mensagem": "Direção inválida: use desc ou asc."
+                        }
+                      ],
+                      "status": 422,
+                      "title": "Dados inválidos",
+                      "type": "about:blank"
+                    }
+                  },
+                  "ordem": {
+                    "summary": "Ordem inválida: use data ou valor.",
+                    "value": {
+                      "detail": "Os dados enviados são inválidos.",
+                      "errors": [
+                        {
+                          "campo": "ordem",
+                          "mensagem": "Ordem inválida: use data ou valor."
+                        }
+                      ],
+                      "status": 422,
+                      "title": "Dados inválidos",
+                      "type": "about:blank"
+                    }
+                  },
+                  "pagina": {
+                    "summary": "pagina precisa ser no mínimo 1",
+                    "value": {
+                      "detail": "Os dados enviados são inválidos.",
+                      "errors": [
+                        {
+                          "campo": "pagina",
+                          "mensagem": "pagina precisa ser no mínimo 1"
+                        }
+                      ],
+                      "status": 422,
+                      "title": "Dados inválidos",
+                      "type": "about:blank"
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "`pagina` inválida, `ordem` diferente de data/valor ou `direcao` diferente de desc/asc."
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Histórico da conta",
+        "tags": [
+          "Perfil"
+        ]
+      }
+    },
     "/api/rentals": {
       "get": {
         "description": "Exige login. Aluguéis da sessão: `ativo` (vencimento mais próximo primeiro), `agendado` (início mais próximo), `expirado` (mais recente primeiro) e `encerrado` (jogo comprado depois). `dias_restantes` conta os dias de Brasília até o vencimento no `ativo` e é 0 nos outros.",
@@ -8398,6 +9297,418 @@
         "summary": "Volta a caixa de areia da sessão ao estado inicial",
         "tags": [
           "Ferramentas de teste"
+        ]
+      }
+    },
+    "/api/wishlist": {
+      "get": {
+        "description": "Exige login. Os jogos na ordem da lista (`posicao` de 1 a N). `preco` é o vigente no relógio da sessão; `preco_original` é o preço cheio, só quando o jogo está em promoção.",
+        "operationId": "WishlistController_list",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "example": [
+                  {
+                    "adicionado_em": "2026-12-07T12:00:00.000Z",
+                    "em_promocao": true,
+                    "jogo_id": 11,
+                    "nome": "Pista Neon",
+                    "posicao": 1,
+                    "preco": 39.9,
+                    "preco_original": 59.9,
+                    "slug": "pista-neon"
+                  },
+                  {
+                    "adicionado_em": "2026-12-07T12:05:00.000Z",
+                    "em_promocao": false,
+                    "jogo_id": 2,
+                    "nome": "Estrela de Ferro",
+                    "posicao": 2,
+                    "preco": 100,
+                    "preco_original": null,
+                    "slug": "estrela-de-ferro"
+                  }
+                ]
+              }
+            },
+            "description": "A lista (vazia no início)."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "Sessão expirada ou inválida.",
+                  "status": 401,
+                  "title": "Não autenticado",
+                  "type": "about:blank"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "Sem sessão válida."
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Ver a lista de desejos",
+        "tags": [
+          "Lista de desejos"
+        ]
+      },
+      "post": {
+        "description": "Exige login. O jogo entra no fim da lista. Jogo da biblioteca não entra; um jogo alugado pode entrar. Cada jogo entra uma vez só e a lista guarda no máximo 30 jogos.",
+        "operationId": "WishlistController_add",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "examples": {
+                "jogo": {
+                  "value": {
+                    "jogo_id": 11
+                  }
+                }
+              },
+              "schema": {
+                "$ref": "#/components/schemas/AddWishlistDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "adicionado_em": "2026-12-07T12:00:00.000Z",
+                  "em_promocao": true,
+                  "jogo_id": 11,
+                  "nome": "Pista Neon",
+                  "posicao": 1,
+                  "preco": 39.9,
+                  "preco_original": 59.9,
+                  "slug": "pista-neon"
+                }
+              }
+            },
+            "description": "Jogo adicionado; devolve o item."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "Sessão expirada ou inválida.",
+                  "status": 401,
+                  "title": "Não autenticado",
+                  "type": "about:blank"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "Sem sessão válida."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "Jogo não encontrado.",
+                  "status": 404,
+                  "title": "Não encontrado",
+                  "type": "about:blank"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "Jogo inexistente."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "examples": {
+                  "cheia": {
+                    "summary": "Sua lista de desejos está cheia (30 jogos).",
+                    "value": {
+                      "detail": "Sua lista de desejos está cheia (30 jogos).",
+                      "status": 409,
+                      "title": "Conflito",
+                      "type": "about:blank"
+                    }
+                  },
+                  "naBiblioteca": {
+                    "summary": "Você já tem este jogo.",
+                    "value": {
+                      "detail": "Você já tem este jogo.",
+                      "status": 409,
+                      "title": "Conflito",
+                      "type": "about:blank"
+                    }
+                  },
+                  "naLista": {
+                    "summary": "Este jogo já está na sua lista de desejos.",
+                    "value": {
+                      "detail": "Este jogo já está na sua lista de desejos.",
+                      "status": 409,
+                      "title": "Conflito",
+                      "type": "about:blank"
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "Jogo já comprado, já na lista ou lista cheia."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "examples": {
+                  "validacao": {
+                    "summary": "jogo_id precisa ser um número inteiro",
+                    "value": {
+                      "detail": "Os dados enviados são inválidos.",
+                      "errors": [
+                        {
+                          "campo": "jogo_id",
+                          "mensagem": "jogo_id precisa ser um número inteiro"
+                        }
+                      ],
+                      "status": 422,
+                      "title": "Dados inválidos",
+                      "type": "about:blank"
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "`jogo_id` ausente ou não inteiro."
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Adicionar um jogo à lista",
+        "tags": [
+          "Lista de desejos"
+        ]
+      }
+    },
+    "/api/wishlist/order": {
+      "put": {
+        "description": "Exige login. `jogo_ids` precisa ter exatamente os jogos da lista (nem a mais, nem a menos, sem repetir), na nova ordem. Devolve a lista na ordem salva.",
+        "operationId": "WishlistController_reorder",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "examples": {
+                "ordem": {
+                  "value": {
+                    "jogo_ids": [
+                      2,
+                      11
+                    ]
+                  }
+                }
+              },
+              "schema": {
+                "$ref": "#/components/schemas/ReorderWishlistDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "example": [
+                  {
+                    "adicionado_em": "2026-12-07T12:05:00.000Z",
+                    "em_promocao": false,
+                    "jogo_id": 2,
+                    "nome": "Estrela de Ferro",
+                    "posicao": 1,
+                    "preco": 100,
+                    "preco_original": null,
+                    "slug": "estrela-de-ferro"
+                  },
+                  {
+                    "adicionado_em": "2026-12-07T12:00:00.000Z",
+                    "em_promocao": true,
+                    "jogo_id": 11,
+                    "nome": "Pista Neon",
+                    "posicao": 2,
+                    "preco": 39.9,
+                    "preco_original": 59.9,
+                    "slug": "pista-neon"
+                  }
+                ]
+              }
+            },
+            "description": "A lista na nova ordem."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "Sessão expirada ou inválida.",
+                  "status": 401,
+                  "title": "Não autenticado",
+                  "type": "about:blank"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "Sem sessão válida."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "examples": {
+                  "outroConjunto": {
+                    "summary": "A lista enviada não corresponde à sua lista de desejos.",
+                    "value": {
+                      "detail": "Os dados enviados são inválidos.",
+                      "errors": [
+                        {
+                          "campo": "jogo_ids",
+                          "mensagem": "A lista enviada não corresponde à sua lista de desejos."
+                        }
+                      ],
+                      "status": 422,
+                      "title": "Dados inválidos",
+                      "type": "about:blank"
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "`jogo_ids` com um conjunto diferente da lista, ou fora do formato."
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Reordenar a lista",
+        "tags": [
+          "Lista de desejos"
+        ]
+      }
+    },
+    "/api/wishlist/{jogo_id}": {
+      "delete": {
+        "description": "Exige login. As posições dos demais voltam a 1..N.",
+        "operationId": "WishlistController_remove",
+        "parameters": [
+          {
+            "description": "Id numérico do jogo.",
+            "in": "path",
+            "name": "jogo_id",
+            "required": true,
+            "schema": {
+              "example": 11,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Jogo removido."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "Sessão expirada ou inválida.",
+                  "status": 401,
+                  "title": "Não autenticado",
+                  "type": "about:blank"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "Sem sessão válida."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "Este jogo não está na sua lista de desejos.",
+                  "status": 404,
+                  "title": "Não encontrado",
+                  "type": "about:blank"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "O jogo não está na lista."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "examples": {
+                  "validacao": {
+                    "summary": "jogo_id precisa ser um número inteiro",
+                    "value": {
+                      "detail": "Os dados enviados são inválidos.",
+                      "errors": [
+                        {
+                          "campo": "jogo_id",
+                          "mensagem": "jogo_id precisa ser um número inteiro"
+                        }
+                      ],
+                      "status": 422,
+                      "title": "Dados inválidos",
+                      "type": "about:blank"
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "`jogo_id` não é um número inteiro."
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Remover um jogo da lista",
+        "tags": [
+          "Lista de desejos"
         ]
       }
     }

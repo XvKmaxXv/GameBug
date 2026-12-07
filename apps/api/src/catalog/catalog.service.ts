@@ -17,6 +17,7 @@ import { SLEEP, type Sleep } from "../common/sleep";
 import { ENV } from "../config/env.module";
 import type { Env } from "../config/env";
 import { PrismaService } from "../prisma/prisma.service";
+import { ProfileState } from "../profile/profile-state";
 import { SubscriptionService } from "../subscription/subscription.service";
 import { normalizeText } from "./catalog-seed.service";
 import { GENRES } from "./data/genres";
@@ -66,6 +67,7 @@ export class CatalogService {
     @Inject(SLEEP) private readonly sleep: Sleep,
     private readonly commerce: CommerceState,
     private readonly subscription: SubscriptionService,
+    private readonly profile: ProfileState,
   ) {}
 
   /** Os 40 jogos fixos, lidos do banco uma vez e mantidos em memória. */
@@ -156,8 +158,10 @@ export class CatalogService {
     const exclusivo = bug("CAT_FILTRO_PRECO_EXCLUSIVO");
     const generos = query.genero ? new Set<string>(query.genero) : null;
     const max = query.preco_max === undefined ? null : Math.round(query.preco_max * 100);
+    const esconde18 = await this.profile.hides18(session);
     const filtrados = (await this.ver(session)).filter(
       (v) =>
+        (!esconde18 || v.row.classificacao !== "18") &&
         (!busca || v.row.searchText.includes(busca)) &&
         (!generos || v.row.genres.some((g) => generos.has(g.genreId))) &&
         (!query.plataforma || v.row.platforms.some((p) => p.platformId === query.plataforma)) &&
@@ -213,6 +217,9 @@ export class CatalogService {
       promocao_termina_em: v.terminaEm?.toISOString() ?? null,
       destaque: v.row.destaque,
       na_biblioteca: await this.naBiblioteca(v.row.id, session),
+      na_lista_desejos: session
+        ? (await this.prisma.wishlistItem.count({ where: { sessionId: session.id, gameId: v.row.id } })) > 0
+        : false,
       incluso_na_assinatura: await this.inclusoNaAssinatura(v.row.planos, session),
       aluguel_atual: await this.aluguelAtual(v.row.id, session),
     };
@@ -265,7 +272,8 @@ export class CatalogService {
 
   /** Home: não passa pela listagem (não conta para a listagem intermitente nem sofre os bugs dela). */
   async home(session: TestSession | undefined): Promise<Home> {
-    const vistos = await this.ver(session);
+    const esconde18 = await this.profile.hides18(session);
+    const vistos = (await this.ver(session)).filter((v) => !esconde18 || v.row.classificacao !== "18");
     const nota = this.criterio("nota", "");
     return {
       destaques: vistos

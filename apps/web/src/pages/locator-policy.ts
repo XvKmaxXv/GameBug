@@ -13,6 +13,8 @@ export const LOCATOR_POLICY: Readonly<Record<string, "com_testid" | "sem_nada">>
   "/inbox": "sem_nada",
   "/inbox/:id": "sem_nada",
   "/minha-sessao": "sem_nada",
+  "/perfil": "sem_nada",
+  "/lista-de-desejos": "com_testid",
   "/jogos": "com_testid",
   "/jogos/:slug": "sem_nada",
   "/carrinho": "com_testid",
@@ -21,5 +23,7 @@ export const LOCATOR_POLICY: Readonly<Record<string, "com_testid" | "sem_nada">>
   "/pedidos/:id": "com_testid",
   "/assinatura": "com_testid",
   "/biblioteca": "sem_nada",
+  "/jogar/:slug": "sem_nada",
+  "/player/index.html": "sem_nada",
   "/": "sem_nada",
 };

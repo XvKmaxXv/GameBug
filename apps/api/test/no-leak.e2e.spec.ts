@@ -4,6 +4,7 @@ import { addDays, brasiliaDay } from "@gamebug/shared";
 import request from "supertest";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { CHECKOUT_BUGS } from "../src/bugs/definitions/checkout";
+import { PROFILE_BUGS } from "../src/bugs/definitions/profile";
 import { RENTAL_BUGS } from "../src/bugs/definitions/rental";
 import { SUBSCRIPTION_BUGS } from "../src/bugs/definitions/subscription";
 import { SLEEP } from "../src/common/sleep";
@@ -13,6 +14,7 @@ import { CurrentSessionGuard } from "../src/sessions/current-session.guard";
 import { createTestApp } from "./helpers/create-test-app";
 import { truncateAll } from "./helpers/db";
 import { login } from "./helpers/login";
+import { fixarMeioDia } from "./helpers/meio-dia";
 import { fakeSessionGuard } from "./helpers/session-auth";
 import { CARTAO, CARTAO_RECUSA_RENOVACAO, acesso, brt, cliente, relogio } from "./subscription/helpers";
 
@@ -159,11 +161,16 @@ describe("rotas do aluguel não vazam código de bug nem sintoma (rental_bug_use
   let app: INestApplication;
   const sleep = async () => {};
   beforeAll(async () => {
+    // Relógio fixo ao meio-dia de Brasília: o aluguel inicial do rental_bug_user vence às 21:00.
+    fixarMeioDia();
     // O SLEEP é trocado: o RNT_LISTA_LENTA ficaria 6 s em GET /api/rentals.
     app = await createTestApp({ configure: (b) => b.overrideProvider(SLEEP).useValue(sleep) });
     await truncateAll(app.get(PrismaService));
   });
-  afterAll(async () => app.close());
+  afterAll(async () => {
+    vi.useRealTimers();
+    await app.close();
+  });
 
   it("alugar, trocar o período, renovar, checkout, lista, Jogar e biblioteca", async () => {
     const server = app.getHttpServer();
@@ -366,4 +373,105 @@ describe("rotas da assinatura não vazam código de bug nem sintoma (subscriptio
     confere("PUT /api/subscription/card", await sub.cartao(CARTAO), 200);
     confere("GET /api/subscription/charges", await sub.cobrancas(), 200);
   }, 30_000);
+});
+
+describe("rotas da área do usuário não vazam código de bug nem sintoma (profile_bug_user, com os 12 bugs)", () => {
+  let app: INestApplication;
+  beforeAll(async () => {
+    app = await createTestApp();
+    await truncateAll(app.get(PrismaService));
+  });
+  afterAll(async () => app.close());
+
+  it("perfil, preferências, avatar, histórico, lista de desejos, detalhe, catálogo, home e me", async () => {
+    const server = app.getHttpServer();
+    const { accessToken } = await login(server, "profile_bug_user");
+    const auth = (r: request.Test) => r.set("Authorization", `Bearer ${accessToken}`);
+    const proibidos = ["PRF_", ...PROFILE_BUGS.map((b) => b.code), ...PROFILE_BUGS.map((b) => b.symptom)];
+    const confere = (rotulo: string, r: request.Response, status: number) => {
+      expect(r.status, `${rotulo} respondeu ${r.status}: ${r.text}`).toBe(status);
+      const partes = [r.text ?? "", JSON.stringify(r.headers)];
+      for (const proibido of proibidos)
+        for (const parte of partes) expect(parte, `${rotulo} vazou "${proibido}"`).not.toContain(proibido);
+      return r;
+    };
+    const png = (tamanho: number) => {
+      const b = Buffer.alloc(tamanho);
+      Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]).copy(b);
+      return b;
+    };
+    const envia = (tamanho: number) =>
+      auth(request(server).post("/api/profile/avatar")).attach("arquivo", png(tamanho), {
+        filename: "a.png",
+        contentType: "image/png",
+      });
+
+    // Perfil e preferências.
+    confere("GET /api/profile", await auth(request(server).get("/api/profile")), 200);
+    confere(
+      "PATCH /api/profile",
+      await auth(request(server).patch("/api/profile")).send({ nome_exibicao: "A", bio: "Testo tudo." }),
+      200,
+    );
+    confere(
+      "PATCH /api/profile preferência",
+      await auth(request(server).patch("/api/profile")).send({ preferencias: { avisos: false } }),
+      200,
+    );
+    confere(
+      "PATCH /api/profile 422",
+      await auth(request(server).patch("/api/profile")).send({ bio: "x".repeat(161) }),
+      422,
+    );
+    confere("GET /api/profile", await auth(request(server).get("/api/profile")), 200);
+
+    // Avatar: sem foto, 3 MB (aceito com o PRF_AVATAR_SEM_LIMITE), 6 MB (422), 11 MB (413).
+    confere("GET /api/profile/avatar 404", await auth(request(server).get("/api/profile/avatar")), 404);
+    confere("POST avatar 3 MB", await envia(3 * 1_048_576), 200);
+    confere("POST avatar 6 MB", await envia(6 * 1_048_576), 422);
+    confere("POST avatar 11 MB", await envia(11 * 1_048_576), 413);
+    confere("GET /api/profile/avatar", await auth(request(server).get("/api/profile/avatar")), 200);
+    confere("DELETE /api/profile/avatar", await auth(request(server).delete("/api/profile/avatar")), 204);
+
+    // Histórico.
+    confere("GET /api/profile/history", await auth(request(server).get("/api/profile/history")), 200);
+    confere(
+      "GET /api/profile/history valor",
+      await auth(request(server).get("/api/profile/history?ordem=valor&direcao=asc&pagina=2")),
+      200,
+    );
+    confere(
+      "GET /api/profile/history 422",
+      await auth(request(server).get("/api/profile/history?ordem=x")),
+      422,
+    );
+
+    // Lista de desejos: adicionar (duplicado aceito com o PRF_DESEJO_DUPLICADO), reordenar, remover.
+    const add = (id: number) => auth(request(server).post("/api/wishlist")).send({ jogo_id: id });
+    confere("POST /api/wishlist", await add(3), 201);
+    confere("POST /api/wishlist", await add(5), 201);
+    confere("POST /api/wishlist", await add(7), 201);
+    confere("POST /api/wishlist 404", await add(9999), 404);
+    confere("POST /api/wishlist 422", await auth(request(server).post("/api/wishlist")).send({}), 422);
+    const lista = confere("GET /api/wishlist", await auth(request(server).get("/api/wishlist")), 200);
+    const ids = (lista.body as { jogo_id: number }[]).map((i) => i.jogo_id);
+    confere(
+      "PUT /api/wishlist/order",
+      await auth(request(server).put("/api/wishlist/order")).send({ jogo_ids: [...ids].reverse() }),
+      200,
+    );
+    confere(
+      "PUT /api/wishlist/order 422",
+      await auth(request(server).put("/api/wishlist/order")).send({ jogo_ids: [1] }),
+      422,
+    );
+    confere("DELETE /api/wishlist/3", await auth(request(server).delete("/api/wishlist/3")), 204);
+    confere("DELETE /api/wishlist/3 404", await auth(request(server).delete("/api/wishlist/3")), 404);
+
+    // Detalhe, catálogo, home e me.
+    confere("GET /api/games/{id}", await auth(request(server).get("/api/games/5")), 200);
+    confere("GET /api/games", await auth(request(server).get("/api/games")), 200);
+    confere("GET /api/home", await auth(request(server).get("/api/home")), 200);
+    confere("GET /api/auth/me", await auth(request(server).get("/api/auth/me")), 200);
+  }, 60_000);
 });

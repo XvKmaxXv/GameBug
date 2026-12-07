@@ -2,11 +2,13 @@ export * from "./auth";
 export * from "./catalog";
 export * from "./commerce";
 export * from "./inbox";
+export * from "./profile";
 export * from "./rental-dates";
 export * from "./seed";
 export * from "./subscription";
 export * from "./subscription-dates";
 export * from "./test-tools";
+export * from "./wishlist";
 
 /** Formato de erro da API (Problem Details, RFC 9457). */
 export interface ProblemDetails {

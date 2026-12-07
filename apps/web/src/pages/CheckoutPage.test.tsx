@@ -6,6 +6,7 @@ import { Route, Routes, useLocation } from "react-router-dom";
 import { afterEach, describe, expect, test, vi } from "vitest";
 import { ligarVariacoes, logado, renderComAuth } from "@/catalog/test-utils";
 import { cart } from "@/commerce/test-cart";
+import { WISHLIST_KEY } from "@/wishlist/api";
 import { ERRORS_PLAIN, EXPIRY_LOOSE, PAY_OPEN } from "@/presentation/ids";
 import { mockApi, problem, sentBody } from "@/test/api";
 import { CheckoutPage } from "./CheckoutPage";
@@ -517,5 +518,20 @@ describe("CheckoutPage", () => {
       pagamento: { tipo: "pix" },
       total_esperado: 100,
     });
+  });
+
+  test("depois de pagar, a lista de desejos do cache é invalidada", async () => {
+    mockApi({
+      "GET /cart": { status: 200, body: cart([A]) },
+      "POST /checkout": { status: 201, body: { id: "px1", status: "aguardando_pagamento" } },
+    });
+    abrir();
+    cliente!.setQueryData(WISHLIST_KEY, []);
+    expect(cliente!.getQueryState(WISHLIST_KEY)?.isInvalidated).toBe(false);
+    await preencherComprador();
+    await userEvent.click(screen.getByRole("radio", { name: "Pix" }));
+    await userEvent.click(screen.getByRole("button", { name: "Pagar" }));
+    await screen.findByText(/pedido \/pedidos\/px1/);
+    await waitFor(() => expect(cliente!.getQueryState(WISHLIST_KEY)?.isInvalidated).toBe(true));
   });
 });

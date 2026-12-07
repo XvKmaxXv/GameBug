@@ -90,4 +90,45 @@ if [ "$status" != "404" ]; then
   exit 1
 fi
 
+# Perfil: o nome de exibição do qa_user começa igual ao nome de usuário.
+profile=$(curl -fsS -m 5 -H "Authorization: Bearer ${token}" "${BASE}/api/profile") || {
+  echo "FALHOU: /api/profile não respondeu 200 com o token"
+  exit 1
+}
+if ! grep -q '"nome_exibicao":"qa_user"' <<<"$profile"; then
+  echo "FALHOU: /api/profile do qa_user sem nome_exibicao qa_user"
+  exit 1
+fi
+
+# Minijogo estático do player.
+status=$(curl -s -m 5 -o /dev/null -w '%{http_code}' "${BASE}/player/index.html")
+if [ "$status" != "200" ]; then
+  echo "FALHOU: /player/index.html deveria dar 200 (deu ${status})"
+  exit 1
+fi
+
+# Envio de 6 MB pelo nginx: passa do limite de 1 MB do avatar (422), mas não do teto do nginx (11m).
+# Um 413 aqui significaria que o client_max_body_size do nginx voltou a ser pequeno.
+tmp=$(mktemp -d)
+trap 'rm -rf "$tmp"' EXIT
+head -c 6291456 /dev/zero >"$tmp/grande.png"
+# cd para o diretório temporário e caminho relativo: o curl do Windows não entende /tmp do Git Bash.
+status=$(cd "$tmp" && curl -s -m 30 -o /dev/null -w '%{http_code}' -H "Authorization: Bearer ${token}"   -F "arquivo=@grande.png;type=image/png" "${BASE}/api/profile/avatar") || status="erro do curl ($?)"
+if [ "$status" != "422" ]; then
+  echo "FALHOU: avatar de 6 MB deveria dar 422 pelo nginx (deu ${status})"
+  exit 1
+fi
+
+# Envio de 12 MB: passa do client_max_body_size (11m), então o nginx responde o 413. Tem de vir em
+# Problem Details (application/problem+json) com a mensagem do limite, como o 413 da API, e não em HTML.
+head -c 12582912 /dev/zero >"$tmp/enorme.png"
+resposta=$(cd "$tmp" && curl -s -m 60 -D - -H "Authorization: Bearer ${token}" -F "arquivo=@enorme.png;type=image/png" "${BASE}/api/profile/avatar") || resposta="erro do curl ($?)"
+if ! grep -qi '^HTTP/[0-9.]* 413' <<<"$resposta" ||
+  ! grep -qi '^content-type: application/problem+json' <<<"$resposta" ||
+  ! grep -q 'O arquivo passa do limite de envio (10 MB).' <<<"$resposta"; then
+  echo "FALHOU: avatar de 12 MB deveria dar 413 em Problem Details pelo nginx"
+  echo "$resposta" | head -20
+  exit 1
+fi
+
 echo "smoke OK"

@@ -8,6 +8,7 @@ import { PrismaService } from "../../src/prisma/prisma.service";
 import { createTestApp } from "../helpers/create-test-app";
 import { truncateAll } from "../helpers/db";
 import { login } from "../helpers/login";
+import { fixarMeioDia } from "../helpers/meio-dia";
 
 const HORA = 3_600_000;
 
@@ -37,6 +38,7 @@ function suite(nome: string, env: Record<string, string>, ligado: boolean) {
     const certo = (inicio: string, dias: number) => brasiliaMidnight(addDays(inicio, dias)).getTime();
 
     beforeAll(async () => {
+      fixarMeioDia();
       app = await createTestApp({
         env,
         configure: (b) => b.overrideProvider(SLEEP).useValue(vi.fn(() => Promise.resolve())),
@@ -44,7 +46,10 @@ function suite(nome: string, env: Record<string, string>, ligado: boolean) {
       server = app.getHttpServer();
       prisma = app.get(PrismaService);
     });
-    afterAll(async () => app.close());
+    afterAll(async () => {
+      vi.useRealTimers();
+      await app.close();
+    });
     beforeEach(async () => truncateAll(prisma));
 
     it("qa_user: vencimentos iniciais certos (00:00 de Brasília de início + N)", async () => {

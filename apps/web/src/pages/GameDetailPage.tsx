@@ -18,6 +18,7 @@ import { Gallery } from "@/components/Gallery";
 import { inputClass } from "@/components/Field";
 import { Button } from "@/components/ui/button";
 import { t } from "@/i18n/pt-BR";
+import { WishlistButton } from "@/wishlist/WishlistButton";
 import { cn } from "@/lib/utils";
 
 const DIA_MS = 24 * 60 * 60 * 1000;
@@ -572,12 +573,13 @@ function Detalhe({
                 <span className="rounded bg-emerald-700 px-2 py-0.5 text-xs font-semibold text-white">
                   {t.detalhe.inclusoNaAssinatura}
                 </span>
-                <PlayButton jogoId={jogo.id} nome={jogo.nome} className="items-start" />
+                <PlayButton slug={jogo.slug} className="items-start" />
               </div>
             )}
 
             <div className="mt-2 flex flex-wrap gap-3">
               <BotaoComprar jogo={jogo} logado={logado} />
+              <WishlistButton jogo={jogo} />
               <BotaoAlugar
                 jogo={jogo}
                 logado={logado}

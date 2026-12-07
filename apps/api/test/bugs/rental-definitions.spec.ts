@@ -57,5 +57,5 @@ describe("bugs do aluguel", () => {
     expect([...PACKS.rental].sort()).toEqual(RENTAL_BUGS.map((b) => b.code).sort());
   });
 
-  it("o catálogo sorteável tem 50", () => expect(CATALOG.drawableCodes()).toHaveLength(50));
+  it("o catálogo sorteável tem 62", () => expect(CATALOG.drawableCodes()).toHaveLength(62));
 });

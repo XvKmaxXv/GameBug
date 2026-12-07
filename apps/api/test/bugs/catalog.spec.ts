@@ -61,11 +61,12 @@ describe("packs", () => {
     expect(() => validatePacks(c, { ...EMPTY_PACKS, checkout: ["BUG_A"] })).not.toThrow();
   });
   it("PACKS atuais são válidos contra o CATALOG", () => expect(() => validatePacks(CATALOG)).not.toThrow());
-  it("PACKS tem os sete pacotes", () =>
+  it("PACKS tem os oito pacotes", () =>
     expect(Object.keys(PACKS).sort()).toEqual([
       "auth",
       "checkout",
       "flaky",
+      "profile",
       "rental",
       "slow",
       "subscription",

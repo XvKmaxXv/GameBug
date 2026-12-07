@@ -220,4 +220,46 @@ describe("Swagger, ReDoc e OpenAPI", () => {
       if (tag === "Assinatura") expect(op!.security, `${metodo} ${rota} sem security`).toBeTruthy();
     }
   });
+  it("rotas da área do usuário (Etapa 6) documentadas, com status, exemplos e security", () => {
+    type Op = {
+      tags?: string[];
+      description?: string;
+      security?: unknown[];
+      responses?: Record<string, unknown>;
+      requestBody?: { content?: Record<string, unknown> };
+    };
+    const rotas: [string, string, string, string[]][] = [
+      ["get", "/api/profile", "Perfil", ["200", "401"]],
+      ["patch", "/api/profile", "Perfil", ["200", "401", "422"]],
+      ["post", "/api/profile/avatar", "Perfil", ["200", "401", "413", "422"]],
+      ["get", "/api/profile/avatar", "Perfil", ["200", "401", "404"]],
+      ["delete", "/api/profile/avatar", "Perfil", ["204", "401"]],
+      ["get", "/api/profile/history", "Perfil", ["200", "401", "422"]],
+      ["get", "/api/wishlist", "Lista de desejos", ["200", "401"]],
+      ["post", "/api/wishlist", "Lista de desejos", ["201", "401", "404", "409", "422"]],
+      ["put", "/api/wishlist/order", "Lista de desejos", ["200", "401", "422"]],
+      ["delete", "/api/wishlist/{jogo_id}", "Lista de desejos", ["204", "401", "404", "422"]],
+      ["get", "/api/games", "Catálogo", ["200", "422"]],
+      ["get", "/api/games/{id}", "Catálogo", ["200", "404"]],
+      ["get", "/api/home", "Catálogo", ["200"]],
+      ["get", "/api/auth/me", "Autenticação", ["200", "401"]],
+    ];
+    const faltas: string[] = [];
+    for (const [metodo, rota, tag, status] of rotas) {
+      const op = schema.paths[rota]?.[metodo] as Op | undefined;
+      if (!op) {
+        faltas.push(`${metodo.toUpperCase()} ${rota} ausente`);
+        continue;
+      }
+      if (!op.tags?.includes(tag)) faltas.push(`${metodo} ${rota} fora da tag ${tag}`);
+      if (!op.description) faltas.push(`${metodo} ${rota} sem descrição`);
+      for (const st of status)
+        if (!(st in (op.responses ?? {}))) faltas.push(`${metodo} ${rota} sem status ${st}`);
+      if (!/"example(s)?"/.test(JSON.stringify(op))) faltas.push(`${metodo} ${rota} sem exemplos`);
+      if (tag !== "Catálogo" && !op.security) faltas.push(`${metodo} ${rota} sem security`);
+    }
+    expect(faltas).toEqual([]);
+    const upload = schema.paths["/api/profile/avatar"]?.post as Op | undefined;
+    expect(Object.keys(upload?.requestBody?.content ?? {})).toContain("multipart/form-data");
+  });
 });

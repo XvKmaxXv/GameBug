@@ -1,7 +1,9 @@
+import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { apiPost } from "@/api/client";
 import { useAuth } from "@/auth/AuthProvider";
 import { Button } from "@/components/ui/button";
+import { RAIZES } from "@/commerce/useCart";
 import { t } from "@/i18n/pt-BR";
 
 const data = (iso: string) => new Date(iso).toLocaleString("pt-BR");
@@ -9,6 +11,7 @@ const data = (iso: string) => new Date(iso).toLocaleString("pt-BR");
 /** Dados da sessão atual e o reset dos dados de teste. */
 export function MySessionPage() {
   const { me } = useAuth();
+  const client = useQueryClient();
   const [mensagem, setMensagem] = useState<string | null>(null);
   if (!me) return null;
 
@@ -16,6 +19,8 @@ export function MySessionPage() {
     setMensagem(null);
     try {
       await apiPost("/test/reset");
+      // O reset zera compras, lista, perfil e histórico no servidor: o que o cache guarda deixa de valer.
+      client.removeQueries({ predicate: (q) => RAIZES.includes(q.queryKey[0]) });
       setMensagem(t.sessao.resetado);
     } catch {
       setMensagem(t.sessao.erroReset);

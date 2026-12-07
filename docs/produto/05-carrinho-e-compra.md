@@ -123,8 +123,12 @@ Em radio: "Cartão de crédito" ou "Pix".
 ## Biblioteca (`/biblioteca`)
 
 - A página tem duas abas: **"Comprados"** e **"Alugados"** (descrita em [Aluguel](06-aluguel)).
-- **Comprados:** capa, nome e data da compra, do mais novo para o mais antigo. Cada jogo leva ao detalhe.
+- **Comprados:** capa, nome e data da compra. Cada jogo leva ao detalhe. A API (`GET /api/library`) devolve do mais novo para o mais antigo; a tela abre por nome (A–Z), com a ordenação descrita em [Área do usuário](08-area-do-usuario).
 - Aba "Comprados" vazia: "Você ainda não tem jogos" e um link para `/jogos`.
+
+## Lista de desejos
+
+Quando um pedido é **pago** (cartão aprovado ou Pix confirmado), os jogos comprados nele saem da [lista de desejos](08-area-do-usuario). Aluguel não tira o jogo da lista. Pedido recusado, Pix aguardando ou expirado também não.
 
 ## E-mails
 

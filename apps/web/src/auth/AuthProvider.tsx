@@ -33,6 +33,8 @@ export interface AuthValue {
   readonly motivo?: SessionEndReason | null;
   readonly login: (usuario: string, senha: string, seed?: string) => Promise<void>;
   readonly logout: () => Promise<void>;
+  /** Lê `/api/auth/me` de novo (nome de exibição e foto mudam no perfil). */
+  readonly recarregar?: () => Promise<void>;
 }
 
 export const AuthContext = createContext<AuthValue | null>(null);
@@ -120,8 +122,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [navigate]);
 
   const value = useMemo<AuthValue>(
-    () => ({ status, me, motivo, login, logout }),
-    [status, me, motivo, login, logout],
+    () => ({ status, me, motivo, login, logout, recarregar: carregar }),
+    [status, me, motivo, login, logout, carregar],
   );
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }

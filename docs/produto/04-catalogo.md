@@ -99,6 +99,12 @@ A tela mostra:
 - os botões **"Comprar" e "Alugar" desativados**, com "Em breve";
 - as avaliações.
 
+- **Com login**, o detalhe traz também `na_lista_desejos` (se o jogo está na [lista de desejos](08-area-do-usuario)).
+
+## Esconder jogos 18+
+
+Com a preferência "Esconder jogos 18+" ligada no perfil ([Área do usuário](08-area-do-usuario)), `GET /api/games` (listagem e busca) e `GET /api/home` não mostram jogos com classificação "18" para a sessão. **O detalhe não é afetado**: o jogo continua abrindo pelo link.
+
 ## Avaliações
 
 - Cada jogo vem com algumas **avaliações fixas**, que todos veem.

@@ -128,7 +128,7 @@ type Resultado =
 
 /**
  * Efeitos de um pedido que ficou pago (cartão aprovado ou Pix confirmado): os jogos entram na biblioteca
- * (uma entrada por jogo, a data é a do 1º pedido) e o `UMAVEZ` é gravado como usado.
+ * (uma entrada por jogo, a data é a do 1º pedido) e o `UMAVEZ` é gravado como usado. Os jogos comprados também saem da lista de desejos.
  */
 export async function applyPaidEffects(
   tx: Prisma.TransactionClient,
@@ -150,6 +150,8 @@ export async function applyPaidEffects(
     })),
     skipDuplicates: true,
   });
+  // Só a compra tira da lista de desejos; o aluguel não.
+  await tx.wishlistItem.deleteMany({ where: { sessionId: p.sessionId, gameId: { in: [...p.jogoIds] } } });
   const regra = p.cupom && Object.hasOwn(COUPONS, p.cupom) ? COUPONS[p.cupom] : undefined;
   if (regra && "umaVez" in regra && regra.umaVez) {
     // skipDuplicates: o CHK_UMAVEZ_REUTILIZAVEL e a duplicata pagam de novo com o cupom já usado.

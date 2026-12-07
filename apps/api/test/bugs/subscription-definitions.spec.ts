@@ -55,5 +55,5 @@ describe("bugs da assinatura", () => {
     expect([...PACKS.subscription].sort()).toEqual(SUBSCRIPTION_BUGS.map((b) => b.code).sort());
   });
 
-  it("o catálogo sorteável tem 50", () => expect(CATALOG.drawableCodes()).toHaveLength(50));
+  it("o catálogo sorteável tem 62", () => expect(CATALOG.drawableCodes()).toHaveLength(62));
 });

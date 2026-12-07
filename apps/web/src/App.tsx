@@ -15,10 +15,13 @@ import { InboxMessagePage } from "./pages/InboxMessagePage";
 import { InboxPage } from "./pages/InboxPage";
 import { LibraryPage } from "./pages/LibraryPage";
 import { LoginPage } from "./pages/LoginPage";
+import { PlayPage } from "./pages/PlayPage";
 import { MySessionPage } from "./pages/MySessionPage";
 import { NotFoundPage } from "./pages/NotFoundPage";
 import { OrderPage } from "./pages/OrderPage";
 import { OrdersPage } from "./pages/OrdersPage";
+import { ProfilePage } from "./pages/ProfilePage";
+import { WishlistPage } from "./pages/WishlistPage";
 import { SubscriptionPage } from "./pages/SubscriptionPage";
 import { RegisterPage } from "./pages/RegisterPage";
 import { ResetPasswordPage } from "./pages/ResetPasswordPage";
@@ -89,10 +92,34 @@ export function App() {
             }
           />
           <Route
+            path="jogar/:slug"
+            element={
+              <RequireAuth>
+                <PlayPage />
+              </RequireAuth>
+            }
+          />
+          <Route
             path="minha-sessao"
             element={
               <RequireAuth>
                 <MySessionPage />
+              </RequireAuth>
+            }
+          />
+          <Route
+            path="perfil"
+            element={
+              <RequireAuth>
+                <ProfilePage />
+              </RequireAuth>
+            }
+          />
+          <Route
+            path="lista-de-desejos"
+            element={
+              <RequireAuth>
+                <WishlistPage />
               </RequireAuth>
             }
           />
