@@ -17,6 +17,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { t } from "@/i18n/pt-BR";
 import { formatDateTime } from "@/lib/dates";
+import { WISHLIST_KEY } from "@/wishlist/api";
 
 export function OrderPage() {
   const { id = "" } = useParams();
@@ -42,6 +43,7 @@ export function OrderPage() {
       void client.invalidateQueries({ queryKey: LIBRARY_KEY });
       void client.invalidateQueries({ queryKey: RENTALS_KEY });
       void client.invalidateQueries({ queryKey: LIBRARY_GAME_KEY });
+      void client.invalidateQueries({ queryKey: WISHLIST_KEY });
     },
     onError: (e) => {
       setErroSimular(errorMessage(e));

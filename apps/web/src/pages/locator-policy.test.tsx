@@ -60,6 +60,7 @@ describe("política de localizadores", () => {
       "/inbox/:id": "sem_nada",
       "/minha-sessao": "sem_nada",
       "/perfil": "sem_nada",
+      "/lista-de-desejos": "com_testid",
       "/jogos": "com_testid",
       "/jogos/:slug": "sem_nada",
       "/carrinho": "com_testid",

@@ -5,7 +5,9 @@ import { useEffect } from "react";
 import { Route, Routes, useNavigate } from "react-router-dom";
 import { afterEach, describe, expect, test, vi } from "vitest";
 import { logado, renderComAuth } from "@/catalog/test-utils";
+import { useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { mockApi, problem } from "@/test/api";
+import { WISHLIST_KEY } from "@/wishlist/api";
 import { OrderPage } from "./OrderPage";
 
 const base: Order = {
@@ -62,13 +64,24 @@ function Entrada({ id, state }: { id: string; state: unknown }) {
   return null;
 }
 
+let cliente: QueryClient | null = null;
+
+/** Guarda o QueryClient da tela para conferir o cache. */
+function Sonda() {
+  cliente = useQueryClient();
+  return null;
+}
+
 function abrir(state?: unknown, id = "o1") {
   return renderComAuth(
-    <Routes>
-      <Route path="/" element={<Entrada id={id} state={state} />} />
-      <Route path="/pedidos" element={<p>tela de pedidos</p>} />
-      <Route path="/pedidos/:id" element={<OrderPage />} />
-    </Routes>,
+    <>
+      <Sonda />
+      <Routes>
+        <Route path="/" element={<Entrada id={id} state={state} />} />
+        <Route path="/pedidos" element={<p>tela de pedidos</p>} />
+        <Route path="/pedidos/:id" element={<OrderPage />} />
+      </Routes>
+    </>,
     logado,
   );
 }
@@ -191,6 +204,19 @@ describe("OrderPage", () => {
     await waitFor(() => expect(screen.getByTestId("pedido-status")).toHaveTextContent("Pago"));
     expect(screen.queryByTestId("pedido-pix-codigo")).toBeNull();
     expect(fetchMock.mock.calls.some(([u]) => u === "/api/orders/o1/pix/confirm")).toBe(true);
+  });
+
+  test("Pix confirmado invalida a lista de desejos do cache", async () => {
+    mockApi({
+      "GET /orders/o1": { status: 200, body: pix },
+      "POST /orders/o1/pix/confirm": { status: 200, body: { ...pix, status: "pago" } },
+    });
+    abrir();
+    const botao = await screen.findByTestId("pedido-pix-simular");
+    cliente!.setQueryData(WISHLIST_KEY, []);
+    expect(cliente!.getQueryState(WISHLIST_KEY)?.isInvalidated).toBe(false);
+    await userEvent.click(botao);
+    await waitFor(() => expect(cliente!.getQueryState(WISHLIST_KEY)?.isInvalidated).toBe(true));
   });
 
   test("prazo do Pix em horário de Brasília", async () => {

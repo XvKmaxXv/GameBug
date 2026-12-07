@@ -21,6 +21,7 @@ import { NotFoundPage } from "./pages/NotFoundPage";
 import { OrderPage } from "./pages/OrderPage";
 import { OrdersPage } from "./pages/OrdersPage";
 import { ProfilePage } from "./pages/ProfilePage";
+import { WishlistPage } from "./pages/WishlistPage";
 import { SubscriptionPage } from "./pages/SubscriptionPage";
 import { RegisterPage } from "./pages/RegisterPage";
 import { ResetPasswordPage } from "./pages/ResetPasswordPage";
@@ -111,6 +112,14 @@ export function App() {
             element={
               <RequireAuth>
                 <ProfilePage />
+              </RequireAuth>
+            }
+          />
+          <Route
+            path="lista-de-desejos"
+            element={
+              <RequireAuth>
+                <WishlistPage />
               </RequireAuth>
             }
           />

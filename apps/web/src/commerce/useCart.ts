@@ -16,6 +16,7 @@ import {
   renewRental,
   RENTALS_KEY,
 } from "./api";
+import { WISHLIST_KEY } from "@/wishlist/api";
 import { CHARGES_KEY, PLANS_KEY, SUBSCRIPTION_KEY } from "@/subscription/api";
 
 const RAIZES = [
@@ -26,6 +27,7 @@ const RAIZES = [
   SUBSCRIPTION_KEY[0],
   CHARGES_KEY[0],
   PLANS_KEY[0],
+  WISHLIST_KEY[0],
 ] as readonly unknown[];
 
 /** Descarta o que o cache guarda das compras quando a sessão deixa de valer (saída, expiração, troca de usuário). */

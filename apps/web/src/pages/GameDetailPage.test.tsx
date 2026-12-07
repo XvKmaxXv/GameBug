@@ -434,4 +434,18 @@ describe("GameDetailPage", () => {
     await waitFor(() => expect(screen.getAllByRole("article").length).toBeGreaterThan(0));
     expect(container.querySelector("[data-testid]")).toBeNull();
   });
+
+  test("botão da lista de desejos: anônimo vai ao login; logado mostra o estado do jogo", async () => {
+    api();
+    abrir();
+    expect(await screen.findByRole("button", { name: "Adicionar à lista de desejos" })).toBeInTheDocument();
+    cleanup();
+    api({ jogo: detalhe({ na_lista_desejos: true }) });
+    abrir(logado);
+    expect(await screen.findByRole("button", { name: "Na sua lista de desejos" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+    expect(document.querySelector("[data-testid]")).toBeNull();
+  });
 });
