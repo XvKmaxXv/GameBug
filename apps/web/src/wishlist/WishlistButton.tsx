@@ -22,6 +22,8 @@ export function WishlistButton({ jogo }: { jogo: GameDetail }) {
     setErro(null);
   }, [jogo.id, jogo.na_lista_desejos]);
 
+  // Sessão ainda carregando: não se sabe se é visitante (e se o jogo já está na lista); sem botão por ora.
+  if (status === "carregando") return null;
   if (status !== "logado") {
     return (
       <Button

@@ -51,6 +51,12 @@ describe("WishlistButton", () => {
     expect(screen.getByTestId("local")).toHaveTextContent("/login?volta=%2Fjogos%2Ffarol-de-cobre");
   });
 
+  test("com a sessão carregando não age como visitante: sem botão", () => {
+    mockApi({});
+    abrir(detalhe({ na_lista_desejos: true }), { status: "carregando" });
+    expect(screen.queryByRole("button")).toBeNull();
+  });
+
   test("adicionar: POST, vira Na sua lista de desejos com aria-pressed", async () => {
     const f = mockApi({
       "POST /wishlist": { status: 201, body: {} },
