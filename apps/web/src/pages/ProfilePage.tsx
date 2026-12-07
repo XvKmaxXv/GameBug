@@ -4,9 +4,10 @@ import { fetchProfile, PROFILE_KEY } from "@/profile/api";
 import { AvatarUpload } from "@/profile/AvatarUpload";
 import { PlayerCard } from "@/profile/PlayerCard";
 import { PreferenceToggles } from "@/profile/PreferenceToggles";
+import { HistoryTable } from "@/profile/HistoryTable";
 import { ProfileForm } from "@/profile/ProfileForm";
 
-/** Perfil: dados, preferências, foto e o cartão do jogador. (O histórico entra na Task 10.) */
+/** Perfil: dados, preferências, foto e o cartão do jogador. */
 export function ProfilePage() {
   const { data: perfil, isError } = useQuery({ queryKey: PROFILE_KEY, queryFn: fetchProfile });
 
@@ -24,6 +25,7 @@ export function ProfilePage() {
         </div>
         <PlayerCard perfil={perfil} />
       </div>
+      <HistoryTable />
     </div>
   );
 }

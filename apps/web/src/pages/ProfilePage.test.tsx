@@ -2,7 +2,7 @@ import type { Profile } from "@gamebug/shared";
 import { cleanup, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Route, Routes } from "react-router-dom";
-import { afterEach, describe, expect, test, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { logado, renderComAuth } from "@/catalog/test-utils";
 import { mockApi, problem, sentBody } from "@/test/api";
 import { ProfilePage } from "./ProfilePage";
@@ -22,6 +22,10 @@ const perfil = (over: Partial<Profile> = {}): Profile => ({
 function abrir(inicial: Profile = perfil(), extra: Record<string, never> = {}) {
   const fetchMock = mockApi({
     "GET /profile": { status: 200, body: inicial },
+    "GET /profile/history?pagina=1&ordem=data&direcao=desc": {
+      status: 200,
+      body: { itens: [], pagina: 1, por_pagina: 10, total: 0, total_paginas: 0 },
+    },
     ...extra,
   });
   renderComAuth(
@@ -34,6 +38,12 @@ function abrir(inicial: Profile = perfil(), extra: Record<string, never> = {}) {
   return fetchMock;
 }
 
+beforeEach(() => {
+  vi.stubGlobal(
+    "matchMedia",
+    vi.fn(() => ({ matches: false, addEventListener: vi.fn(), removeEventListener: vi.fn() })),
+  );
+});
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();

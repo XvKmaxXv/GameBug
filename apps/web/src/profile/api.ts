@@ -1,4 +1,4 @@
-import type { Profile, UpdateProfile } from "@gamebug/shared";
+import { type HistoryPage, historyPageSchema, type Profile, type UpdateProfile } from "@gamebug/shared";
 import { useQueryClient } from "@tanstack/react-query";
 import { useCallback } from "react";
 import { apiFetch } from "@/api/client";
@@ -42,4 +42,18 @@ export function useAfterProfileChange(): () => Promise<void> {
     await client.invalidateQueries({ queryKey: PROFILE_KEY });
     await recarregar?.();
   }, [client, recarregar]);
+}
+
+export type HistoryOrder = "data" | "valor";
+export type HistoryDirection = "desc" | "asc";
+
+export async function fetchHistory(
+  pagina: number,
+  ordem: HistoryOrder,
+  direcao: HistoryDirection,
+): Promise<HistoryPage> {
+  const dados = await apiFetch<unknown>(
+    `/profile/history?pagina=${pagina}&ordem=${ordem}&direcao=${direcao}`,
+  );
+  return historyPageSchema.parse(dados);
 }
