@@ -29,6 +29,7 @@ export function HistoryTable() {
     queryKey: [...HISTORY_KEY, pagina, ordem, direcao],
     queryFn: () => fetchHistory(pagina, ordem, direcao),
     placeholderData: keepPreviousData,
+    staleTime: 0,
   });
 
   const ordenar = (nova: HistoryOrder, dir: HistoryDirection) => {
