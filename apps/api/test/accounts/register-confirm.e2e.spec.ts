@@ -22,7 +22,7 @@ describe("cadastro e confirmação", () => {
   const cadastrar = (email: string, extra: object = {}) =>
     request(server)
       .post("/api/auth/register")
-      .set("Origin", "http://127.0.0.1:8080")
+      .set("Origin", "http://127.0.0.1:8180")
       .send({ nome: "Ana Teste", email, senha: "segredo123", ...extra });
   const caixa = async (to: string) =>
     (await request(server).get("/api/inbox").query({ to })).body as {
@@ -48,7 +48,7 @@ describe("cadastro e confirmação", () => {
     const [msg] = await caixa("ana@exemplo.test");
     expect(msg!.assunto).toBe("Confirme seu cadastro no GameBug");
     expect(msg!.codigo).toMatch(/^\d{6}$/);
-    expect(msg!.links[0]).toMatch(/^http:\/\/127\.0\.0\.1:8080\/confirmar\?token=[\w-]+$/);
+    expect(msg!.links[0]).toMatch(/^http:\/\/127\.0\.0\.1:8180\/confirmar\?token=[\w-]+$/);
 
     expect(
       (

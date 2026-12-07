@@ -4,7 +4,7 @@ set -euo pipefail
 
 # 127.0.0.1, não "localhost": no Windows, localhost pode resolver para ::1 e cair em
 # outro processo escutando na mesma porta em IPv6.
-BASE="${SMOKE_BASE_URL:-http://127.0.0.1:${WEB_PORT:-8080}}"
+BASE="${SMOKE_BASE_URL:-http://127.0.0.1:${WEB_PORT:-8180}}"
 
 echo "Esperando ${BASE}/api/health (até 60 s)..."
 ok=""

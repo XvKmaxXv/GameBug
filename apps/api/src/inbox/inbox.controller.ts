@@ -25,7 +25,7 @@ const EXEMPLO: InboxMessage = {
   assunto: "Confirme seu cadastro no GameBug",
   corpo_texto: "Olá, Ana! Seu código de confirmação é 482913. Válido por 24 horas.",
   corpo_html: "<p>Olá, Ana! Seu código de confirmação é <strong>482913</strong>.</p>",
-  links: ["http://localhost:8080/confirmar?token=Zx8…"],
+  links: ["http://localhost:8180/confirmar?token=Zx8…"],
   codigo: "482913",
   enviado_em: "2026-01-10T12:00:00.000Z",
   lido: false,
