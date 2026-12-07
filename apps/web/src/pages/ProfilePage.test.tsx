@@ -86,6 +86,33 @@ describe("ProfilePage", () => {
     expect(sentBody(m, patches(m)[0]!.n)).toEqual({ nome_exibicao: "Nova", bio: "Amo estrela" });
   });
 
+  test("Perfil atualizado. sai da tela quando o envio da foto começa (sem conviver com o erro dela)", async () => {
+    URL.createObjectURL = vi.fn(() => "blob:previa");
+    URL.revokeObjectURL = vi.fn();
+    abrir(perfil(), {
+      "PATCH /profile": { status: 200, body: perfil() } as never,
+      "POST /profile/avatar": problem(422, "Os dados enviados são inválidos.", [
+        { campo: "arquivo", mensagem: "Envie uma imagem PNG, JPEG ou WebP." },
+      ]) as never,
+    });
+    await userEvent.click(await screen.findByRole("button", { name: "Salvar" }));
+    expect(await screen.findByText("Perfil atualizado.")).toBeInTheDocument();
+    await userEvent.upload(
+      screen.getByLabelText("Enviar foto"),
+      new File([new Uint8Array([1])], "x.png", { type: "image/png" }),
+    );
+    expect(await screen.findByText("Envie uma imagem PNG, JPEG ou WebP.")).toBeInTheDocument();
+    expect(screen.queryByText("Perfil atualizado.")).toBeNull();
+  });
+
+  test("Perfil atualizado. sai da tela ao editar um campo", async () => {
+    abrir(perfil(), { "PATCH /profile": { status: 200, body: perfil() } as never });
+    await userEvent.click(await screen.findByRole("button", { name: "Salvar" }));
+    expect(await screen.findByText("Perfil atualizado.")).toBeInTheDocument();
+    await userEvent.type(screen.getByLabelText("Bio"), "!");
+    expect(screen.queryByText("Perfil atualizado.")).toBeNull();
+  });
+
   test("422 mostra a mensagem embaixo do campo nome_exibicao", async () => {
     abrir(perfil(), {
       "PATCH /profile": problem(422, "Os dados enviados são inválidos.", [

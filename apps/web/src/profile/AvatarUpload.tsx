@@ -14,7 +14,14 @@ import {
 } from "./api";
 
 /** Foto de perfil: escolher envia na hora (sem validar no navegador: o servidor responde). */
-export function AvatarUpload({ perfil }: { readonly perfil: Profile }) {
+export function AvatarUpload({
+  perfil,
+  aoIniciar,
+}: {
+  readonly perfil: Profile;
+  /** Chamado quando um envio ou remoção começa (a página limpa os avisos de sucesso antigos). */
+  readonly aoIniciar?: () => void;
+}) {
   const afterChange = useAfterProfileChange();
   const [previa, setPrevia] = useState<string | null>(null);
   const [enviando, setEnviando] = useState(false);
@@ -42,6 +49,7 @@ export function AvatarUpload({ perfil }: { readonly perfil: Profile }) {
     e.target.value = "";
     if (!arquivo) return;
     setErro(null);
+    aoIniciar?.();
     setPrevia(URL.createObjectURL(arquivo));
     setEnviando(true);
     try {
@@ -58,6 +66,7 @@ export function AvatarUpload({ perfil }: { readonly perfil: Profile }) {
 
   const remover = async () => {
     setErro(null);
+    aoIniciar?.();
     try {
       await removeAvatar();
       bumpAvatarVersion();
