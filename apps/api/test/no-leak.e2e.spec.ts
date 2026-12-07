@@ -14,6 +14,7 @@ import { CurrentSessionGuard } from "../src/sessions/current-session.guard";
 import { createTestApp } from "./helpers/create-test-app";
 import { truncateAll } from "./helpers/db";
 import { login } from "./helpers/login";
+import { fixarMeioDia } from "./helpers/meio-dia";
 import { fakeSessionGuard } from "./helpers/session-auth";
 import { CARTAO, CARTAO_RECUSA_RENOVACAO, acesso, brt, cliente, relogio } from "./subscription/helpers";
 
@@ -160,11 +161,16 @@ describe("rotas do aluguel não vazam código de bug nem sintoma (rental_bug_use
   let app: INestApplication;
   const sleep = async () => {};
   beforeAll(async () => {
+    // Relógio fixo ao meio-dia de Brasília: o aluguel inicial do rental_bug_user vence às 21:00.
+    fixarMeioDia();
     // O SLEEP é trocado: o RNT_LISTA_LENTA ficaria 6 s em GET /api/rentals.
     app = await createTestApp({ configure: (b) => b.overrideProvider(SLEEP).useValue(sleep) });
     await truncateAll(app.get(PrismaService));
   });
-  afterAll(async () => app.close());
+  afterAll(async () => {
+    vi.useRealTimers();
+    await app.close();
+  });
 
   it("alugar, trocar o período, renovar, checkout, lista, Jogar e biblioteca", async () => {
     const server = app.getHttpServer();

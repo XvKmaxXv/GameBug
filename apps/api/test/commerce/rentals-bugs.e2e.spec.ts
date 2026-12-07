@@ -8,6 +8,7 @@ import { PrismaService } from "../../src/prisma/prisma.service";
 import { createTestApp } from "../helpers/create-test-app";
 import { truncateAll } from "../helpers/db";
 import { login } from "../helpers/login";
+import { fixarMeioDia } from "../helpers/meio-dia";
 
 const REINO = GAMES.findIndex((g) => g.slug === "reino-de-quartzo") + 1;
 
@@ -33,10 +34,14 @@ function suite(nome: string, env: Record<string, string>, ligado: boolean) {
     });
 
     beforeAll(async () => {
+      fixarMeioDia();
       app = await createTestApp({ env, configure: (b) => b.overrideProvider(SLEEP).useValue(sleep) });
       server = app.getHttpServer();
     });
-    afterAll(async () => app.close());
+    afterAll(async () => {
+      vi.useRealTimers();
+      await app.close();
+    });
     beforeEach(async () => {
       await truncateAll(app.get(PrismaService));
       sleep.mockClear();
