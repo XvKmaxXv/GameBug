@@ -5531,7 +5531,7 @@
                     "id": "0b7c2f4e-2d1a-4c3b-9e8f-1a2b3c4d5e6f",
                     "lido": false,
                     "links": [
-                      "http://localhost:8080/confirmar?token=Zx8…"
+                      "http://localhost:8180/confirmar?token=Zx8…"
                     ],
                     "para": "qa+cadastro@exemplo.test"
                   }
@@ -5588,7 +5588,7 @@
                   "id": "0b7c2f4e-2d1a-4c3b-9e8f-1a2b3c4d5e6f",
                   "lido": false,
                   "links": [
-                    "http://localhost:8080/confirmar?token=Zx8…"
+                    "http://localhost:8180/confirmar?token=Zx8…"
                   ],
                   "para": "qa+cadastro@exemplo.test"
                 },

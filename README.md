@@ -18,12 +18,12 @@ docker compose up --build
 
 | O quê   | URL                                    |
 | ------- | -------------------------------------- |
-| Site    | http://localhost:8080                  |
-| Swagger | http://localhost:8080/api/docs         |
-| ReDoc   | http://localhost:8080/api/redoc        |
-| OpenAPI | http://localhost:8080/api/openapi.json |
+| Site    | http://localhost:8180                  |
+| Swagger | http://localhost:8180/api/docs         |
+| ReDoc   | http://localhost:8180/api/redoc        |
+| OpenAPI | http://localhost:8180/api/openapi.json |
 
-Se `localhost` não responder (no Windows ele pode resolver para IPv6 e cair em outro programa na porta 8080), use `127.0.0.1` no lugar.
+A porta padrão é 8180 para não disputar a 8080 com outros programas. Para usar outra, mude `WEB_PORT` no `.env`. Se `localhost` não responder no Windows, use `127.0.0.1` no lugar.
 
 ## Usuários de teste
 
@@ -32,12 +32,12 @@ Todos os usuários de teste usam a senha `gamebug123`. O `qa_user` é a referên
 | O quê                                                   | Onde                                                                                                 |
 | ------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
 | Lista de usuários e ferramentas (seed, relógios, reset) | [Guia de teste](docs/produto/90-guia-de-teste.md), também em `/docs/90-guia-de-teste` no site        |
-| Caixa de e-mail simulada                                | http://localhost:8080/inbox (o site nunca envia e-mail de verdade)                                   |
-| Carrinho e compra                                       | http://localhost:8080/carrinho (regras em [Carrinho e compra](docs/produto/05-carrinho-e-compra.md)) |
-| Aluguel                                                 | http://localhost:8080/biblioteca (regras em [Aluguel](docs/produto/06-aluguel.md))                   |
-| Assinatura                                              | http://localhost:8080/assinatura (regras em [Assinatura](docs/produto/07-assinatura.md))             |
-| Área do usuário                                         | http://localhost:8080/perfil (regras em [Área do usuário](docs/produto/08-area-do-usuario.md))       |
-| Catálogo de jogos                                       | http://localhost:8080/jogos (regras em [Catálogo](docs/produto/04-catalogo.md))                      |
+| Caixa de e-mail simulada                                | http://localhost:8180/inbox (o site nunca envia e-mail de verdade)                                   |
+| Carrinho e compra                                       | http://localhost:8180/carrinho (regras em [Carrinho e compra](docs/produto/05-carrinho-e-compra.md)) |
+| Aluguel                                                 | http://localhost:8180/biblioteca (regras em [Aluguel](docs/produto/06-aluguel.md))                   |
+| Assinatura                                              | http://localhost:8180/assinatura (regras em [Assinatura](docs/produto/07-assinatura.md))             |
+| Área do usuário                                         | http://localhost:8180/perfil (regras em [Área do usuário](docs/produto/08-area-do-usuario.md))       |
+| Catálogo de jogos                                       | http://localhost:8180/jogos (regras em [Catálogo](docs/produto/04-catalogo.md))                      |
 
 ## Documentos
 
