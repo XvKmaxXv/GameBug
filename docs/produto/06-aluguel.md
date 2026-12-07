@@ -121,7 +121,7 @@ O botão **"Alugar"** abre um painel na própria página, com:
   - `ativo`: "Vence em DD/MM/AAAA às 00:00" e "Faltam N dias" ("Último dia" quando N = 1);
   - `expirado`: "Expirou em DD/MM/AAAA";
   - `encerrado`: "Comprado em DD/MM/AAAA".
-- **Ordem da API:** `GET /api/library` e `GET /api/rentals` devolvem ativos (vencimento mais próximo primeiro), agendados, expirados, encerrados. A tela abre as abas por nome (A–Z); a busca e a ordenação estão descritas em [Área do usuário](08-area-do-usuario.md).
+- **Ordem da API:** `GET /api/library` e `GET /api/rentals` devolvem ativos (vencimento mais próximo primeiro), agendados, expirados, encerrados. A tela abre as abas por nome (A–Z); a busca e a ordenação estão descritas em [Área do usuário](08-area-do-usuario).
 - **Botões:** "Jogar", "Renovar" (ativo e agendado), "Alugar de novo" (expirado).
 - Enquanto a lista não chega, a aba mostra o texto **"Carregando..."** (nunca o estado vazio).
 - Aba vazia: "Você ainda não alugou jogos" e link para `/jogos`.
