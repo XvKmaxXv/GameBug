@@ -505,6 +505,7 @@ export const t = {
     enviando: "Enviando...",
     removerFoto: "Remover foto",
     erroFoto: "Não foi possível enviar a foto.",
+    envioGrande: "O arquivo passa do limite de envio (10 MB).",
     carregando: "Carregando perfil...",
     erroCarregar: "Não foi possível carregar o perfil.",
   },

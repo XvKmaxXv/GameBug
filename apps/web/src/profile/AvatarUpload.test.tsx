@@ -87,6 +87,18 @@ describe("AvatarUpload", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent("O arquivo passa do limite de envio (10 MB).");
   });
 
+  test("413 sem detail (resposta do proxy) mostra a mensagem do limite de 10 MB", async () => {
+    mockApi({
+      "POST /profile/avatar": {
+        status: 413,
+        body: { type: "about:blank", title: "Erro", status: 413, detail: "" },
+      },
+    });
+    renderComAuth(<AvatarUpload perfil={perfil()} />, logado);
+    await userEvent.upload(screen.getByLabelText("Enviar foto"), arquivo());
+    expect(await screen.findByRole("alert")).toHaveTextContent("O arquivo passa do limite de envio (10 MB).");
+  });
+
   test("não valida o arquivo no navegador: um .txt também vai ao servidor", async () => {
     const fetchMock = mockApi({
       "POST /profile/avatar": problem(422, "Os dados enviados são inválidos.", [

@@ -119,4 +119,16 @@ if [ "$status" != "422" ]; then
   exit 1
 fi
 
+# Envio de 12 MB: passa do client_max_body_size (11m), então o nginx responde o 413. Tem de vir em
+# Problem Details (application/problem+json) com a mensagem do limite, como o 413 da API, e não em HTML.
+head -c 12582912 /dev/zero >"$tmp/enorme.png"
+resposta=$(cd "$tmp" && curl -s -m 60 -D - -H "Authorization: Bearer ${token}" -F "arquivo=@enorme.png;type=image/png" "${BASE}/api/profile/avatar") || resposta="erro do curl ($?)"
+if ! grep -qi '^HTTP/[0-9.]* 413' <<<"$resposta" ||
+  ! grep -qi '^content-type: application/problem+json' <<<"$resposta" ||
+  ! grep -q 'O arquivo passa do limite de envio (10 MB).' <<<"$resposta"; then
+  echo "FALHOU: avatar de 12 MB deveria dar 413 em Problem Details pelo nginx"
+  echo "$resposta" | head -20
+  exit 1
+fi
+
 echo "smoke OK"

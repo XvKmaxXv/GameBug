@@ -28,9 +28,14 @@ export function AvatarUpload({ perfil }: { readonly perfil: Profile }) {
   );
 
   // 422: a mensagem fixa vem em errors[arquivo]; nos demais (413...), no detail.
+  // Um 413 sem detail veio de um proxy (HTML, não Problem Details): mostra a mensagem oficial do limite.
   const mensagem = (e: unknown) =>
     fieldErrors(e).arquivo ??
-    (e instanceof ApiError && e.problem.detail ? e.problem.detail : t.perfil.erroFoto);
+    (e instanceof ApiError && e.problem.detail
+      ? e.problem.detail
+      : e instanceof ApiError && e.status === 413
+        ? t.perfil.envioGrande
+        : t.perfil.erroFoto);
 
   const escolher = async (e: ChangeEvent<HTMLInputElement>) => {
     const arquivo = e.target.files?.[0];
