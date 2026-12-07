@@ -150,6 +150,25 @@ describe("WishlistPage", () => {
     expect(screen.getByTestId("desejo-pista-neon-posicao")).toHaveTextContent("1");
   });
 
+  test("PUT com erro: relê a lista do servidor em vez de restaurar o retrato (item removido não volta)", async () => {
+    let servidor = lista();
+    abrir(
+      {
+        "GET /wishlist": () => ({ status: 200, body: servidor }),
+        "PUT /wishlist/order": () => {
+          // Enquanto o PUT estava em voo, outro pedido tirou o Farol de Cobre da lista.
+          servidor = servidor.filter((i) => i.jogo_id !== 7);
+          return problem(422, "A lista enviada não corresponde à sua lista de desejos.");
+        },
+      },
+      lista(),
+    );
+    const user = userEvent.setup();
+    await moverComTeclado(user, "Pista Neon");
+    expect(await screen.findByRole("alert")).toHaveTextContent("A lista enviada não corresponde");
+    await waitFor(() => expect(nomes()).toEqual(["Pista Neon", "Estrela de Ferro"]));
+  });
+
   test("Esc no meio do movimento: nenhum PUT e a ordem fica", async () => {
     const f = abrir({ "PUT /wishlist/order": { status: 200, body: [] } });
     const user = userEvent.setup();

@@ -155,15 +155,16 @@ export function WishlistList({ itens }: { itens: WishlistItem[] }) {
     const de = itens.findIndex((i) => i.jogo_id === active.id);
     const para = itens.findIndex((i) => i.jogo_id === over.id);
     if (de < 0 || para < 0) return;
-    const anterior = itens;
     const nova = renumerar(arrayMove(itens, de, para));
     setErro(null);
     client.setQueryData(WISHLIST_KEY, nova);
     try {
       await reorderWishlist(nova.map((i) => i.jogo_id));
     } catch (e) {
-      client.setQueryData(WISHLIST_KEY, anterior);
+      // A ordem certa é a do servidor: reler em vez de restaurar um retrato que pode já estar velho
+      // (um item removido nesse meio tempo não pode voltar, nem um arraste seguinte ser desfeito).
       setErro(errorMessage(e));
+      void client.invalidateQueries({ queryKey: WISHLIST_KEY });
     }
   };
 
