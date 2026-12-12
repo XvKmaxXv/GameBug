@@ -448,4 +448,56 @@ describe("GameDetailPage", () => {
     );
     expect(document.querySelector("[data-testid]")).toBeNull();
   });
+  test("avaliação sem resposta: texto de conexão; Tentar de novo relê as avaliações e reenvia", async () => {
+    const { fetchMock } = api();
+    const base = fetchMock.getMockImplementation()!;
+    let falhou = false;
+    fetchMock.mockImplementation(async (url, init) => {
+      if (url.startsWith("/api/games/farol-de-cobre/reviews") && init?.method === "POST" && !falhou) {
+        falhou = true;
+        throw new TypeError("Failed to fetch");
+      }
+      return base(url, init);
+    });
+    abrir(logado);
+    const form = await screen.findByRole("form", { name: "Avaliar este jogo" });
+    await userEvent.click(within(form).getByRole("radio", { name: "4 estrelas" }));
+    await userEvent.type(within(form).getByLabelText("Comentário"), "Bom demais");
+    await userEvent.click(within(form).getByRole("button", { name: "Enviar avaliação" }));
+    expect(await within(form).findByRole("alert")).toHaveTextContent(
+      "Não foi possível falar com o servidor. Verifique sua conexão e tente de novo.",
+    );
+    const antes = fetchMock.mock.calls.length;
+    await userEvent.click(within(form).getByRole("button", { name: "Tentar de novo" }));
+    expect(await within(form).findByText("Avaliação enviada.")).toBeInTheDocument();
+    const depois = fetchMock.mock.calls.slice(antes).map(([u, i]) => `${i?.method ?? "GET"} ${u}`);
+    const leitura = depois.findIndex((c) => c.startsWith("GET /api/games/farol-de-cobre/reviews"));
+    const envio = depois.findIndex((c) => c.startsWith("POST /api/games/farol-de-cobre/reviews"));
+    expect(leitura).toBeGreaterThanOrEqual(0);
+    expect(leitura).toBeLessThan(envio);
+  });
+
+  test("avaliação sem resposta que o servidor gravou: relidas as avaliações, não reenvia", async () => {
+    const { fetchMock } = api();
+    const base = fetchMock.getMockImplementation()!;
+    let falhou = false;
+    fetchMock.mockImplementation(async (url, init) => {
+      if (url.startsWith("/api/games/farol-de-cobre/reviews") && init?.method === "POST" && !falhou) {
+        falhou = true;
+        await base(url, init); // o servidor grava, mas a resposta não chega
+        throw new TypeError("Failed to fetch");
+      }
+      return base(url, init);
+    });
+    abrir(logado);
+    const form = await screen.findByRole("form", { name: "Avaliar este jogo" });
+    await userEvent.click(within(form).getByRole("radio", { name: "4 estrelas" }));
+    await userEvent.type(within(form).getByLabelText("Comentário"), "Bom demais");
+    await userEvent.click(within(form).getByRole("button", { name: "Enviar avaliação" }));
+    await userEvent.click(await within(form).findByRole("button", { name: "Tentar de novo" }));
+    expect(await within(form).findByText("Avaliação enviada.")).toBeInTheDocument();
+    expect(fetchMock.mock.calls.filter(([, i]) => i?.method === "POST")).toHaveLength(1);
+    const secao = screen.getByRole("region", { name: "Avaliações" });
+    await waitFor(() => expect(within(secao).getAllByRole("article")[0]).toHaveTextContent("Bom demais"));
+  });
 });

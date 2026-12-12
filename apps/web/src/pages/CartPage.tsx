@@ -1,13 +1,17 @@
 import { addDays, brasiliaDay, formatDayBr, type Cart, type CartItem } from "@gamebug/shared";
+import { useQueryClient } from "@tanstack/react-query";
 import { useState, type FormEvent } from "react";
 import { Link } from "react-router-dom";
-import { errorMessage, fieldErrors, isRetryable } from "@/api/errors";
+import { errorMessage, fieldErrors } from "@/api/errors";
 import { formatBRL, Price } from "@/catalog/Price";
+import { CART_KEY } from "@/commerce/api";
 import { useCart } from "@/commerce/useCart";
 import { DateField } from "@/components/DateField";
 import { inputClass } from "@/components/Field";
 import { Button } from "@/components/ui/button";
+import { RetryButton } from "@/incidents/RetryButton";
 import { SlowHint } from "@/incidents/SlowHint";
+import { useRetry } from "@/incidents/useRetry";
 import { t } from "@/i18n/pt-BR";
 import { APPLY_QUIET, DAYS_OPEN, TOTAL_LAZY } from "@/presentation/ids";
 import { useVariant } from "@/presentation/useVariant";
@@ -27,18 +31,26 @@ function Cupom({
   const [texto, setTexto] = useState("");
   const [enviando, setEnviando] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
-  const [repetivel, setRepetivel] = useState(false);
+  const retry = useRetry();
+  const client = useQueryClient();
 
-  const aplicarCodigo = async () => {
+  const aplicarCodigo = async (codigoDigitado: string): Promise<void> => {
     setErro(null);
-    setRepetivel(false);
+    retry.limpar();
     setEnviando(true);
     try {
-      await aplicar(texto);
+      await aplicar(codigoDigitado);
       setTexto("");
     } catch (err) {
       setErro(errorMessage(err));
-      setRepetivel(isRetryable(err));
+      // Relido o carrinho, o cupom que já entrou não é aplicado de novo.
+      retry.falhou(err, async () => {
+        const atual = client.getQueryData<Cart>(CART_KEY)?.cupom?.codigo;
+        if (atual?.toUpperCase() === codigoDigitado.trim().toUpperCase()) {
+          setTexto("");
+          setErro(null);
+        } else await aplicarCodigo(codigoDigitado);
+      });
     } finally {
       setEnviando(false);
     }
@@ -46,16 +58,20 @@ function Cupom({
 
   const enviar = (e: FormEvent) => {
     e.preventDefault();
-    void aplicarCodigo();
+    void aplicarCodigo(texto);
   };
 
-  const tirar = async () => {
+  const tirar = async (): Promise<void> => {
     setErro(null);
-    setRepetivel(false);
+    retry.limpar();
     try {
       await remover();
     } catch (err) {
       setErro(errorMessage(err));
+      retry.falhou(err, async () => {
+        if (client.getQueryData<Cart>(CART_KEY)?.cupom) await tirar();
+        else setErro(null);
+      });
     }
   };
 
@@ -103,17 +119,7 @@ function Cupom({
           {erro}
         </p>
       )}
-      {erro && repetivel && (
-        <Button
-          type="button"
-          variant="outline"
-          className="self-start"
-          disabled={indicar}
-          onClick={() => void aplicarCodigo()}
-        >
-          {t.incidentes.tentarDeNovo}
-        </Button>
-      )}
+      {erro && <RetryButton retry={retry} disabled={indicar} />}
     </div>
   );
 }
@@ -139,13 +145,16 @@ function ItemAluguel({
 
   const passadoAberto = useVariant(DAYS_OPEN);
   const [erroServInicio, setErroServInicio] = useState<string | null>(null);
+  const retry = useRetry();
 
-  const enviar = async (corpo: { dias?: number; inicio?: string }) => {
+  const enviar = async (corpo: { dias?: number; inicio?: string }): Promise<void> => {
     setErro(null);
     setErroServInicio(null);
+    retry.limpar();
     try {
       await alterar(item.jogo_id, corpo);
     } catch (e) {
+      retry.falhou(e, () => enviar(corpo));
       const campos = fieldErrors(e);
       if (corpo.inicio !== undefined) {
         // O servidor recusou a data: o campo volta ao valor que está no carrinho.
@@ -214,6 +223,7 @@ function ItemAluguel({
           {erro}
         </p>
       )}
+      {(erro || erroServInicio) && <RetryButton retry={retry} />}
     </div>
   );
 }
@@ -236,12 +246,22 @@ export function CartPage() {
   const renovarCarga = (c: Cart) => setCarga(totaisDe(c));
   const totais = lazy && carga ? carga : data ? totaisDe(data) : null;
 
-  const removerItem = async (jogoId: number) => {
+  const retryItem = useRetry();
+  const client = useQueryClient();
+
+  const removerItem = async (jogoId: number): Promise<void> => {
     setErroItem(null);
+    retryItem.limpar();
     try {
       renovarCarga(await cart.remover(jogoId));
     } catch (e) {
       setErroItem(errorMessage(e));
+      // Relido o carrinho, o item que já saiu não é removido de novo.
+      retryItem.falhou(e, async () => {
+        const atual = client.getQueryData<Cart>(CART_KEY);
+        if (!atual || atual.itens.some((i) => i.jogo_id === jogoId)) await removerItem(jogoId);
+        else setErroItem(null);
+      });
     }
   };
 
@@ -328,6 +348,7 @@ export function CartPage() {
               {erroItem}
             </p>
           )}
+          {erroItem && <RetryButton retry={retryItem} />}
 
           <Cupom
             codigo={data.cupom?.codigo ?? null}

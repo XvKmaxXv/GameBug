@@ -18,14 +18,17 @@ import {
   verticalListSortingStrategy,
 } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
-import type { WishlistItem } from "@gamebug/shared";
+import type { Cart, WishlistItem } from "@gamebug/shared";
 import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { errorMessage } from "@/api/errors";
 import { formatBRL } from "@/catalog/Price";
 import { GameCover } from "@/catalog/cover";
+import { CART_KEY } from "@/commerce/api";
 import { useCart } from "@/commerce/useCart";
 import { Button } from "@/components/ui/button";
+import { RetryButton } from "@/incidents/RetryButton";
+import { useRetry } from "@/incidents/useRetry";
 import { t } from "@/i18n/pt-BR";
 import { formatDay } from "@/lib/dates";
 import { cn } from "@/lib/utils";
@@ -128,6 +131,8 @@ export function WishlistList({ itens }: { itens: WishlistItem[] }) {
   const semTeclado = useVariant(HANDLE_PLAIN);
   const proximo = useVariant(ROW_NEXT);
   const [erro, setErro] = useState<string | null>(null);
+  const retry = useRetry();
+  const lista = () => client.getQueryData<WishlistItem[]>(WISHLIST_KEY);
 
   const sensores = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 5 } }),
@@ -155,21 +160,34 @@ export function WishlistList({ itens }: { itens: WishlistItem[] }) {
     const de = itens.findIndex((i) => i.jogo_id === active.id);
     const para = itens.findIndex((i) => i.jogo_id === over.id);
     if (de < 0 || para < 0) return;
-    const nova = renumerar(arrayMove(itens, de, para));
+    await ordenar(renumerar(arrayMove(itens, de, para)));
+  };
+
+  const ordenar = async (nova: WishlistItem[]): Promise<void> => {
     setErro(null);
+    retry.limpar();
     client.setQueryData(WISHLIST_KEY, nova);
+    const ids = nova.map((i) => i.jogo_id);
     try {
-      await reorderWishlist(nova.map((i) => i.jogo_id));
+      await reorderWishlist(ids);
     } catch (e) {
       // A ordem certa é a do servidor: reler em vez de restaurar um retrato que pode já estar velho
       // (um item removido nesse meio tempo não pode voltar, nem um arraste seguinte ser desfeito).
       setErro(errorMessage(e));
       void client.invalidateQueries({ queryKey: WISHLIST_KEY });
+      retry.falhou(e, async () => {
+        const atual = lista()?.map((i) => i.jogo_id) ?? [];
+        const mesmos = atual.length === ids.length && ids.every((id) => atual.includes(id));
+        // Relida a lista: a ordem que já valeu não é gravada de novo; com outros itens, não vale mais.
+        if (mesmos && atual.some((id, n) => id !== ids[n])) await ordenar(nova);
+        else setErro(null);
+      });
     }
   };
 
-  const remover = async (jogoId: number) => {
+  const remover = async (jogoId: number): Promise<void> => {
     setErro(null);
+    retry.limpar();
     try {
       await removeFromWishlist(jogoId);
       client.setQueryData<WishlistItem[]>(WISHLIST_KEY, (atual) =>
@@ -177,15 +195,26 @@ export function WishlistList({ itens }: { itens: WishlistItem[] }) {
       );
     } catch (e) {
       setErro(errorMessage(e));
+      retry.falhou(e, async () => {
+        // Relida a lista, o jogo que já saiu não é removido de novo.
+        if (lista()?.some((i) => i.jogo_id === jogoId) ?? true) await remover(jogoId);
+        else setErro(null);
+      });
     }
   };
 
-  const adicionarAoCarrinho = async (jogoId: number) => {
+  const adicionarAoCarrinho = async (jogoId: number): Promise<void> => {
     setErro(null);
+    retry.limpar();
     try {
       await carrinho.adicionar(jogoId);
     } catch (e) {
       setErro(errorMessage(e));
+      retry.falhou(e, async () => {
+        // Relido o carrinho, o jogo que já entrou não é adicionado de novo.
+        if (client.getQueryData<Cart>(CART_KEY)?.itens.some((i) => i.jogo_id === jogoId)) setErro(null);
+        else await adicionarAoCarrinho(jogoId);
+      });
     }
   };
 
@@ -196,6 +225,7 @@ export function WishlistList({ itens }: { itens: WishlistItem[] }) {
           {erro}
         </p>
       )}
+      {erro && <RetryButton retry={retry} />}
       <DndContext
         sensors={ativos}
         collisionDetection={closestCenter}

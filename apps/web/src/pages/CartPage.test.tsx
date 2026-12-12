@@ -6,7 +6,7 @@ import { afterEach, describe, expect, test, vi } from "vitest";
 import { ligarVariacoes, logado, renderComAuth } from "@/catalog/test-utils";
 import { cart } from "@/commerce/test-cart";
 import { APPLY_QUIET, DAYS_OPEN, TOTAL_LAZY } from "@/presentation/ids";
-import { mockApi, problem, sentBody } from "@/test/api";
+import { mockApi, problem, semRespostaUmaVez, sentBody } from "@/test/api";
 import { CartPage } from "./CartPage";
 
 const A = { id: 1, slug: "estrela", preco: 100 };
@@ -274,5 +274,51 @@ describe("CartPage", () => {
       expect(screen.queryByTestId("carrinho-item-estrela-inicio")).toBeNull();
       expect(screen.getByTestId("carrinho-item-estrela-periodo")).toBeInTheDocument();
     });
+  });
+  test("remover sem resposta: texto de conexão; Tentar de novo relê o carrinho antes e repete", async () => {
+    const fetchMock = mockApi({
+      "GET /cart": { status: 200, body: cart([A, B]) },
+      "DELETE /cart/items/1": { status: 200, body: cart([B]) },
+    });
+    const ordem = semRespostaUmaVez(fetchMock, "/api/cart/items/1", "DELETE");
+    abrir();
+    await userEvent.click(await screen.findByTestId("carrinho-remover-estrela"));
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Não foi possível falar com o servidor. Verifique sua conexão e tente de novo.",
+    );
+    const antes = ordem().length;
+    await userEvent.click(screen.getByRole("button", { name: "Tentar de novo" }));
+    await waitFor(() => expect(screen.queryByTestId("carrinho-item-estrela")).toBeNull());
+    const depois = ordem().slice(antes);
+    expect(depois.indexOf("GET /api/cart")).toBeGreaterThanOrEqual(0);
+    expect(depois.indexOf("GET /api/cart")).toBeLessThan(depois.indexOf("DELETE /api/cart/items/1"));
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  test("remover sem resposta que o servidor gravou: relido o carrinho, não remove de novo", async () => {
+    let removido = false;
+    const fetchMock = mockApi({
+      "GET /cart": () => ({ status: 200, body: cart(removido ? [B] : [A, B]) }),
+      "DELETE /cart/items/1": { status: 200, body: cart([B]) },
+    });
+    const base = fetchMock.getMockImplementation()!;
+    fetchMock.mockImplementation(async (url, init) => {
+      if (url === "/api/cart/items/1" && !removido) {
+        removido = true;
+        throw new TypeError("Failed to fetch");
+      }
+      return base(url, init);
+    });
+    abrir();
+    await userEvent.click(await screen.findByTestId("carrinho-remover-estrela"));
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Não foi possível falar com o servidor. Verifique sua conexão e tente de novo.",
+    );
+    await waitFor(() => expect(screen.queryByTestId("carrinho-item-estrela")).toBeNull());
+    await userEvent.click(screen.getByRole("button", { name: "Tentar de novo" }));
+    await waitFor(() => expect(screen.queryByRole("alert")).toBeNull());
+    expect(
+      fetchMock.mock.calls.filter(([u, i]) => u === "/api/cart/items/1" && i?.method === "DELETE"),
+    ).toHaveLength(1);
   });
 });

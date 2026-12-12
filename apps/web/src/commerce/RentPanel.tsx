@@ -1,14 +1,18 @@
-import { addDays, brasiliaDay, formatDayBr, type GameDetail } from "@gamebug/shared";
+import { addDays, brasiliaDay, formatDayBr, type Cart, type GameDetail } from "@gamebug/shared";
+import { useQueryClient } from "@tanstack/react-query";
 import { useId, useState } from "react";
 import { Link } from "react-router-dom";
-import { fieldErrors, errorMessage, isRetryable } from "@/api/errors";
+import { fieldErrors, errorMessage } from "@/api/errors";
 import { formatBRL } from "@/catalog/Price";
 import { DateField } from "@/components/DateField";
 import { Button } from "@/components/ui/button";
+import { RetryButton } from "@/incidents/RetryButton";
 import { SlowHint } from "@/incidents/SlowHint";
+import { useRetry } from "@/incidents/useRetry";
 import { t } from "@/i18n/pt-BR";
 import { DAYS_OPEN } from "@/presentation/ids";
 import { useVariant } from "@/presentation/useVariant";
+import { CART_KEY } from "./api";
 import { useCart } from "./useCart";
 
 const PERIODOS = [3, 7, 14] as const;
@@ -39,7 +43,8 @@ function Corpo({ jogo, hoje }: { jogo: GameDetail; hoje: string }) {
   const [servPeriodo, setServPeriodo] = useState<string>();
   const [servInicio, setServInicio] = useState<string>();
   const [geral, setGeral] = useState<string>();
-  const [repetivel, setRepetivel] = useState(false);
+  const client = useQueryClient();
+  const retry = useRetry();
 
   const max = addDays(hoje, LIMITE_INICIO);
   let erroInicio: string | undefined;
@@ -53,12 +58,12 @@ function Corpo({ jogo, hoje }: { jogo: GameDetail; hoje: string }) {
   const aparece = tentou || (inicio === "" ? saiuData : mexeuData);
   const mostrarInicio = (aparece && erroInicio) || servInicio || undefined;
 
-  const enviar = async () => {
+  const enviar = async (): Promise<void> => {
     setTentou(true);
     setServPeriodo(undefined);
     setServInicio(undefined);
     setGeral(undefined);
-    setRepetivel(false);
+    retry.limpar();
     if (erroPeriodo || (!atual && erroInicio)) return;
     if (dias === null) return;
     setEnviando(true);
@@ -72,7 +77,12 @@ function Corpo({ jogo, hoje }: { jogo: GameDetail; hoje: string }) {
       setServInicio(campos["inicio"]);
       if (!campos["dias"] && !campos["inicio"]) {
         setGeral(errorMessage(e));
-        setRepetivel(isRetryable(e));
+        // Relido o carrinho, o aluguel (ou a renovação) que já entrou não é adicionado de novo.
+        retry.falhou(e, async () => {
+          const atual = client.getQueryData<Cart>(CART_KEY);
+          if (atual?.itens.some((i) => i.jogo_id === jogo.id)) setAdicionado(true);
+          else await enviar();
+        });
       }
     } finally {
       setEnviando(false);
@@ -156,17 +166,7 @@ function Corpo({ jogo, hoje }: { jogo: GameDetail; hoje: string }) {
           {geral}
         </p>
       )}
-      {geral && repetivel && (
-        <Button
-          type="button"
-          variant="outline"
-          disabled={enviando}
-          onClick={() => void enviar()}
-          className="self-start"
-        >
-          {t.incidentes.tentarDeNovo}
-        </Button>
-      )}
+      {geral && <RetryButton retry={retry} disabled={enviando} />}
 
       <Button type="button" disabled={enviando} onClick={() => void enviar()} className="self-start">
         {atual

@@ -1,8 +1,10 @@
 import type { Profile } from "@gamebug/shared";
 import { type ChangeEvent, useEffect, useState } from "react";
-import { ApiError } from "@/api/client";
+import { ApiError, NetworkError } from "@/api/client";
 import { fieldErrors } from "@/api/errors";
 import { Button } from "@/components/ui/button";
+import { RetryButton } from "@/incidents/RetryButton";
+import { useRetry } from "@/incidents/useRetry";
 import { t } from "@/i18n/pt-BR";
 import { Avatar } from "./Avatar";
 import {
@@ -26,6 +28,7 @@ export function AvatarUpload({
   const [previa, setPrevia] = useState<string | null>(null);
   const [enviando, setEnviando] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
+  const retry = useRetry();
 
   useEffect(
     () => () => {
@@ -37,6 +40,7 @@ export function AvatarUpload({
   // 422: a mensagem fixa vem em errors[arquivo]; nos demais (413...), no detail.
   // Um 413 sem detail veio de um proxy (HTML, não Problem Details): mostra a mensagem oficial do limite.
   const mensagem = (e: unknown) =>
+    (e instanceof NetworkError ? t.conexao.semResposta : undefined) ??
     fieldErrors(e).arquivo ??
     (e instanceof ApiError && e.problem.detail
       ? e.problem.detail
@@ -44,11 +48,16 @@ export function AvatarUpload({
         ? t.perfil.envioGrande
         : t.perfil.erroFoto);
 
-  const escolher = async (e: ChangeEvent<HTMLInputElement>) => {
+  const escolher = (e: ChangeEvent<HTMLInputElement>) => {
     const arquivo = e.target.files?.[0];
     e.target.value = "";
-    if (!arquivo) return;
+    if (arquivo) void enviar(arquivo);
+  };
+
+  // Enviar a mesma foto de novo, ou remover sem foto (204), não muda nada: dá para repetir depois de reler.
+  const enviar = async (arquivo: File): Promise<void> => {
     setErro(null);
+    retry.limpar();
     aoIniciar?.();
     setPrevia(URL.createObjectURL(arquivo));
     setEnviando(true);
@@ -58,14 +67,16 @@ export function AvatarUpload({
       await afterChange();
     } catch (falha) {
       setErro(mensagem(falha));
+      retry.falhou(falha, () => enviar(arquivo));
     } finally {
       setPrevia(null);
       setEnviando(false);
     }
   };
 
-  const remover = async () => {
+  const remover = async (): Promise<void> => {
     setErro(null);
+    retry.limpar();
     aoIniciar?.();
     try {
       await removeAvatar();
@@ -73,6 +84,7 @@ export function AvatarUpload({
       await afterChange();
     } catch (falha) {
       setErro(mensagem(falha));
+      retry.falhou(falha, remover);
     }
   };
 
@@ -100,7 +112,7 @@ export function AvatarUpload({
             id="perfil-arquivo"
             type="file"
             accept="image/png,image/jpeg,image/webp"
-            onChange={(e) => void escolher(e)}
+            onChange={escolher}
             className="text-sm text-slate-300"
           />
         </div>
@@ -122,6 +134,7 @@ export function AvatarUpload({
           {erro}
         </p>
       )}
+      {erro && <RetryButton retry={retry} disabled={enviando} />}
     </section>
   );
 }

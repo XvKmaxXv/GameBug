@@ -13,12 +13,14 @@ import {
   type SubscriptionResult,
 } from "@gamebug/shared";
 import { useQueryClient } from "@tanstack/react-query";
-import { useRef, useState } from "react";
+import { useState } from "react";
 import { ApiError, NetworkError } from "@/api/client";
-import { isRetryable, problemOf } from "@/api/errors";
+import { problemOf } from "@/api/errors";
 import { formatBRL } from "@/catalog/Price";
 import { Button } from "@/components/ui/button";
+import { RetryButton } from "@/incidents/RetryButton";
 import { SlowHint } from "@/incidents/SlowHint";
+import { useRetry } from "@/incidents/useRetry";
 import { t } from "@/i18n/pt-BR";
 import {
   cancelSubscription,
@@ -42,9 +44,8 @@ export function MySubscription({ assinatura }: { assinatura: Subscription }) {
   const [confirmandoUpgrade, setConfirmandoUpgrade] = useState(false);
   const [cancelando, setCancelando] = useState(false);
   const [trocandoCartao, setTrocandoCartao] = useState(false);
-  /** A última ação que falhou sem resposta ou com 503: "Tentar de novo" a repete. */
-  const [repetir, setRepetir] = useState<(() => Promise<unknown>) | null>(null);
-  const emAndamento = useRef(false);
+  /** A última ação que falhou sem resposta ou com 503: "Tentar de novo" relê a assinatura e a repete. */
+  const retry = useRetry(() => invalidateSubscriptionData(client));
 
   const { status, plano, proxima_cobranca: proxima } = assinatura;
 
@@ -57,8 +58,9 @@ export function MySubscription({ assinatura }: { assinatura: Subscription }) {
     refazer: () => Promise<unknown>,
   ): Promise<boolean> => {
     setErro(undefined);
-    setRepetir(null);
+    retry.limpar();
     setOcupado(true);
+    const antes = JSON.stringify(client.getQueryData(SUBSCRIPTION_KEY));
     try {
       const r = await acao();
       client.setQueryData(SUBSCRIPTION_KEY, "assinatura" in r ? r.assinatura : r);
@@ -66,7 +68,14 @@ export function MySubscription({ assinatura }: { assinatura: Subscription }) {
       return true;
     } catch (e) {
       setErro(problemOf(e));
-      if (isRetryable(e)) setRepetir(() => refazer);
+      // Relida a assinatura, uma ação que já valeu (a assinatura mudou) não é repetida.
+      retry.falhou(e, async () => {
+        if (e instanceof NetworkError && JSON.stringify(client.getQueryData(SUBSCRIPTION_KEY)) !== antes) {
+          setErro(undefined);
+          return;
+        }
+        await refazer();
+      });
       // Recusa (402): a cobrança recusada fica no histórico, então os dados são lidos de novo. Sem resposta,
       // a ação pode ter sido gravada: relê antes que a pessoa tente de novo.
       if ((e instanceof ApiError && e.status === 402) || e instanceof NetworkError) {
@@ -104,14 +113,6 @@ export function MySubscription({ assinatura }: { assinatura: Subscription }) {
 
   const pagarAgora = (): Promise<unknown> => executar(retryCharge, pagarAgora);
   const reativar = (): Promise<unknown> => executar(reactivate, reativar);
-
-  const tentarDeNovo = () => {
-    if (!repetir || emAndamento.current) return;
-    emAndamento.current = true;
-    void repetir().finally(() => {
-      emAndamento.current = false;
-    });
-  };
 
   const valorProporcional = proxima
     ? prorate(
@@ -195,17 +196,7 @@ export function MySubscription({ assinatura }: { assinatura: Subscription }) {
           {erro.detail || erro.title}
         </p>
       )}
-      {erro && repetir && !trocandoCartao && !cancelando && (
-        <Button
-          type="button"
-          variant="outline"
-          className="self-start"
-          disabled={ocupado}
-          onClick={tentarDeNovo}
-        >
-          {t.incidentes.tentarDeNovo}
-        </Button>
-      )}
+      {erro && !trocandoCartao && !cancelando && <RetryButton retry={retry} disabled={ocupado} />}
 
       <div className="flex flex-wrap gap-2">
         {podeMudar && assinatura.downgrade_para && (
@@ -330,7 +321,7 @@ export function MySubscription({ assinatura }: { assinatura: Subscription }) {
             botao={t.assinatura.salvarCartao}
             onSubmit={salvarCartao}
             erroServidor={erro}
-            podeRepetir={repetir !== null}
+            podeRepetir={retry.disponivel}
           />
           <Button
             type="button"

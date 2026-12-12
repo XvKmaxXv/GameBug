@@ -44,3 +44,23 @@ export function sentBody(fetchMock: ReturnType<typeof mockApi>, n: number): unkn
   const init = fetchMock.mock.calls[n]?.[1];
   return init?.body ? JSON.parse(init.body as string) : undefined;
 }
+
+/**
+ * A primeira chamada a `url` (com `method`, se informado) fica sem resposta (erro de rede); as
+ * seguintes seguem o mock. Devolve uma função com a ordem das chamadas ("MÉTODO url").
+ */
+export function semRespostaUmaVez(fetchMock: ReturnType<typeof mockApi>, url: string, method?: string) {
+  const base = fetchMock.getMockImplementation()!;
+  const ordem: string[] = [];
+  let falhou = false;
+  fetchMock.mockImplementation(async (u: string, init: RequestInit = {}) => {
+    const m = (init.method ?? "GET").toUpperCase();
+    ordem.push(`${m} ${u}`);
+    if (!falhou && u === url && (method === undefined || m === method)) {
+      falhou = true;
+      throw new TypeError("Failed to fetch");
+    }
+    return base(u, init);
+  });
+  return () => ordem;
+}
