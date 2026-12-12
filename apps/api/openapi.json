@@ -1388,6 +1388,7 @@
       "IncidentCreateDto": {
         "properties": {
           "atraso_ms": {
+            "description": "Só para lentidao: atraso por resposta, em ms (padrão 3000).",
             "exclusiveMaximum": false,
             "exclusiveMinimum": false,
             "maximum": 10000,
@@ -1395,6 +1396,7 @@
             "type": "integer"
           },
           "aviso_segundos": {
+            "description": "Só para manutencao: antecedência do aviso, em segundos (padrão 30).",
             "exclusiveMaximum": false,
             "exclusiveMinimum": false,
             "maximum": 300,
@@ -1403,6 +1405,7 @@
           },
           "segundos": {
             "default": 30,
+            "description": "Duração do incidente, em segundos.",
             "exclusiveMaximum": false,
             "exclusiveMinimum": false,
             "maximum": 600,
@@ -1410,6 +1413,7 @@
             "type": "integer"
           },
           "tipo": {
+            "description": "Tipo do incidente.",
             "enum": [
               "fora_do_ar",
               "pagamento_fora",
@@ -4972,6 +4976,50 @@
               }
             },
             "description": "Corpo inválido (campo a campo em `errors`), cartão vencido, parcelas abaixo do mínimo ou sem `Idempotency-Key`."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ProblemDetailsDto"
+                    },
+                    {
+                      "properties": {
+                        "motivo": {
+                          "enum": [
+                            "pagamento_fora"
+                          ],
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "motivo"
+                      ],
+                      "type": "object"
+                    }
+                  ],
+                  "example": {
+                    "detail": "O pagamento está indisponível no momento. Tente de novo em instantes.",
+                    "motivo": "pagamento_fora",
+                    "status": 503,
+                    "title": "Serviço indisponível",
+                    "type": "about:blank"
+                  }
+                }
+              }
+            },
+            "description": "Pagamento fora do ar (incidente `pagamento_fora` em andamento): nada é cobrado. O `Retry-After` diz em quantos segundos tentar de novo.",
+            "headers": {
+              "Retry-After": {
+                "description": "Segundos até o fim do incidente.",
+                "schema": {
+                  "example": 30,
+                  "type": "integer"
+                }
+              }
+            }
           }
         },
         "security": [
@@ -6710,6 +6758,50 @@
               }
             },
             "description": "O Pix expirou, ou o pedido não é Pix."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ProblemDetailsDto"
+                    },
+                    {
+                      "properties": {
+                        "motivo": {
+                          "enum": [
+                            "pagamento_fora"
+                          ],
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "motivo"
+                      ],
+                      "type": "object"
+                    }
+                  ],
+                  "example": {
+                    "detail": "O pagamento está indisponível no momento. Tente de novo em instantes.",
+                    "motivo": "pagamento_fora",
+                    "status": 503,
+                    "title": "Serviço indisponível",
+                    "type": "about:blank"
+                  }
+                }
+              }
+            },
+            "description": "Pagamento fora do ar (incidente `pagamento_fora` em andamento): nada é cobrado. O `Retry-After` diz em quantos segundos tentar de novo.",
+            "headers": {
+              "Retry-After": {
+                "description": "Segundos até o fim do incidente.",
+                "schema": {
+                  "example": 30,
+                  "type": "integer"
+                }
+              }
+            }
           }
         },
         "security": [
@@ -7885,6 +7977,50 @@
               }
             },
             "description": "`dias` fora de 3, 7 ou 14."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ProblemDetailsDto"
+                    },
+                    {
+                      "properties": {
+                        "motivo": {
+                          "enum": [
+                            "pagamento_fora"
+                          ],
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "motivo"
+                      ],
+                      "type": "object"
+                    }
+                  ],
+                  "example": {
+                    "detail": "O pagamento está indisponível no momento. Tente de novo em instantes.",
+                    "motivo": "pagamento_fora",
+                    "status": 503,
+                    "title": "Serviço indisponível",
+                    "type": "about:blank"
+                  }
+                }
+              }
+            },
+            "description": "Pagamento fora do ar (incidente `pagamento_fora` em andamento): nada é cobrado. O `Retry-After` diz em quantos segundos tentar de novo.",
+            "headers": {
+              "Retry-After": {
+                "description": "Segundos até o fim do incidente.",
+                "schema": {
+                  "example": 30,
+                  "type": "integer"
+                }
+              }
+            }
           }
         },
         "security": [
@@ -8475,6 +8611,50 @@
               }
             },
             "description": "Plano fora de `basico`/`premium`."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ProblemDetailsDto"
+                    },
+                    {
+                      "properties": {
+                        "motivo": {
+                          "enum": [
+                            "pagamento_fora"
+                          ],
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "motivo"
+                      ],
+                      "type": "object"
+                    }
+                  ],
+                  "example": {
+                    "detail": "O pagamento está indisponível no momento. Tente de novo em instantes.",
+                    "motivo": "pagamento_fora",
+                    "status": 503,
+                    "title": "Serviço indisponível",
+                    "type": "about:blank"
+                  }
+                }
+              }
+            },
+            "description": "Pagamento fora do ar (incidente `pagamento_fora` em andamento): nada é cobrado. O `Retry-After` diz em quantos segundos tentar de novo.",
+            "headers": {
+              "Retry-After": {
+                "description": "Segundos até o fim do incidente.",
+                "schema": {
+                  "example": 30,
+                  "type": "integer"
+                }
+              }
+            }
           }
         },
         "security": [
@@ -8746,6 +8926,50 @@
               }
             },
             "description": "Corpo inválido (campo a campo em `errors`): plano fora de `basico`/`premium`, `teste_gratis` não booleano, cartão com formato inválido (as regras do checkout) ou vencido."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ProblemDetailsDto"
+                    },
+                    {
+                      "properties": {
+                        "motivo": {
+                          "enum": [
+                            "pagamento_fora"
+                          ],
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "motivo"
+                      ],
+                      "type": "object"
+                    }
+                  ],
+                  "example": {
+                    "detail": "O pagamento está indisponível no momento. Tente de novo em instantes.",
+                    "motivo": "pagamento_fora",
+                    "status": 503,
+                    "title": "Serviço indisponível",
+                    "type": "about:blank"
+                  }
+                }
+              }
+            },
+            "description": "Pagamento fora do ar (incidente `pagamento_fora` em andamento): nada é cobrado. O `Retry-After` diz em quantos segundos tentar de novo.",
+            "headers": {
+              "Retry-After": {
+                "description": "Segundos até o fim do incidente.",
+                "schema": {
+                  "example": 30,
+                  "type": "integer"
+                }
+              }
+            }
           }
         },
         "security": [
@@ -8991,6 +9215,50 @@
               }
             },
             "description": "Cartão com formato inválido (as regras do checkout) ou vencido, campo a campo em `errors`."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ProblemDetailsDto"
+                    },
+                    {
+                      "properties": {
+                        "motivo": {
+                          "enum": [
+                            "pagamento_fora"
+                          ],
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "motivo"
+                      ],
+                      "type": "object"
+                    }
+                  ],
+                  "example": {
+                    "detail": "O pagamento está indisponível no momento. Tente de novo em instantes.",
+                    "motivo": "pagamento_fora",
+                    "status": 503,
+                    "title": "Serviço indisponível",
+                    "type": "about:blank"
+                  }
+                }
+              }
+            },
+            "description": "Pagamento fora do ar (incidente `pagamento_fora` em andamento): nada é cobrado. O `Retry-After` diz em quantos segundos tentar de novo.",
+            "headers": {
+              "Retry-After": {
+                "description": "Segundos até o fim do incidente.",
+                "schema": {
+                  "example": 30,
+                  "type": "integer"
+                }
+              }
+            }
           }
         },
         "security": [
@@ -9318,6 +9586,50 @@
               }
             },
             "description": "A assinatura não está pendente."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ProblemDetailsDto"
+                    },
+                    {
+                      "properties": {
+                        "motivo": {
+                          "enum": [
+                            "pagamento_fora"
+                          ],
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "motivo"
+                      ],
+                      "type": "object"
+                    }
+                  ],
+                  "example": {
+                    "detail": "O pagamento está indisponível no momento. Tente de novo em instantes.",
+                    "motivo": "pagamento_fora",
+                    "status": 503,
+                    "title": "Serviço indisponível",
+                    "type": "about:blank"
+                  }
+                }
+              }
+            },
+            "description": "Pagamento fora do ar (incidente `pagamento_fora` em andamento): nada é cobrado. O `Retry-After` diz em quantos segundos tentar de novo.",
+            "headers": {
+              "Retry-After": {
+                "description": "Segundos até o fim do incidente.",
+                "schema": {
+                  "example": 30,
+                  "type": "integer"
+                }
+              }
+            }
           }
         },
         "security": [
@@ -9833,7 +10145,7 @@
         ]
       },
       "post": {
-        "description": "Começa já um incidente na sessão: `fora_do_ar`, `pagamento_fora`, `manutencao`, `lentidao` ou `queda_conexao`. `segundos` (1 a 600, padrão 30) é a duração. `aviso_segundos` (0 a 300, padrão 30) só vale para manutenção: o aviso sai agora e o incidente começa depois dele. `atraso_ms` (500 a 10000, padrão 3000) só vale para lentidão. Só um incidente por vez: se já houver um em andamento, responde 409.",
+        "description": "Começa já um incidente na sessão: `fora_do_ar`, `pagamento_fora`, `manutencao`, `lentidao` ou `queda_conexao`. `segundos` (1 a 600, padrão 30) é a duração. `aviso_segundos` (0 a 300, padrão 30) só vale para manutenção: o aviso sai agora e o incidente começa depois dele. `atraso_ms` (500 a 10000, padrão 3000) só vale para lentidão. Campos fora desta lista dão 422. Só um incidente por vez: se já houver um em andamento, responde 409.",
         "operationId": "IncidentsController_create",
         "parameters": [],
         "requestBody": {

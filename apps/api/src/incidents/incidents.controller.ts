@@ -17,6 +17,15 @@ import {
   INCIDENT_TYPES,
   type Incident,
   type IncidentState,
+  INCIDENT_ATRASO_MAX,
+  INCIDENT_ATRASO_MIN,
+  INCIDENT_ATRASO_PADRAO,
+  INCIDENT_AVISO_MAX,
+  INCIDENT_AVISO_MIN,
+  INCIDENT_AVISO_PADRAO,
+  INCIDENT_SEGUNDOS_MAX,
+  INCIDENT_SEGUNDOS_MIN,
+  INCIDENT_SEGUNDOS_PADRAO,
   incidentCreateSchema,
   MSG_INCIDENTE_EM_ANDAMENTO,
 } from "@gamebug/shared";
@@ -42,13 +51,36 @@ const incidentDtoSchema = z.object({
   status: z.enum(INCIDENT_STATUSES),
 });
 
+/** Documenta o corpo de `incidentCreateSchema` (a validação real); as faixas vêm das constantes do shared. */
 class IncidentCreateDto extends createZodDto(
-  z.object({
-    tipo: z.enum(INCIDENT_TYPES),
-    segundos: z.number().int().min(1).max(600).default(30).optional(),
-    aviso_segundos: z.number().int().min(0).max(300).optional(),
-    atraso_ms: z.number().int().min(500).max(10000).optional(),
-  }),
+  z
+    .object({
+      tipo: z.enum(INCIDENT_TYPES).describe("Tipo do incidente."),
+      segundos: z
+        .number()
+        .int()
+        .min(INCIDENT_SEGUNDOS_MIN)
+        .max(INCIDENT_SEGUNDOS_MAX)
+        .default(INCIDENT_SEGUNDOS_PADRAO)
+        .describe("Duração do incidente, em segundos."),
+      aviso_segundos: z
+        .number()
+        .int()
+        .min(INCIDENT_AVISO_MIN)
+        .max(INCIDENT_AVISO_MAX)
+        .optional()
+        .describe(
+          `Só para manutencao: antecedência do aviso, em segundos (padrão ${INCIDENT_AVISO_PADRAO}).`,
+        ),
+      atraso_ms: z
+        .number()
+        .int()
+        .min(INCIDENT_ATRASO_MIN)
+        .max(INCIDENT_ATRASO_MAX)
+        .optional()
+        .describe(`Só para lentidao: atraso por resposta, em ms (padrão ${INCIDENT_ATRASO_PADRAO}).`),
+    })
+    .strict(),
 ) {}
 class IncidentDto extends createZodDto(incidentDtoSchema) {}
 class IncidentStateDto extends createZodDto(
@@ -103,7 +135,7 @@ export class IncidentsController {
       "Começa já um incidente na sessão: `fora_do_ar`, `pagamento_fora`, `manutencao`, `lentidao` ou `queda_conexao`. " +
       "`segundos` (1 a 600, padrão 30) é a duração. `aviso_segundos` (0 a 300, padrão 30) só vale para manutenção: " +
       "o aviso sai agora e o incidente começa depois dele. `atraso_ms` (500 a 10000, padrão 3000) só vale para lentidão. " +
-      "Só um incidente por vez: se já houver um em andamento, responde 409.",
+      "Campos fora desta lista dão 422. Só um incidente por vez: se já houver um em andamento, responde 409.",
   })
   @ApiBody({
     type: IncidentCreateDto,

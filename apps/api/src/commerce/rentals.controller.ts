@@ -15,7 +15,11 @@ import {
 import { type Cart, type Rental, cartSchema, rentalSchema, renewSchema } from "@gamebug/shared";
 import type { TestSession } from "@prisma/client";
 import { createZodDto } from "nestjs-zod";
-import { ProblemDetailsDto, UNAUTHORIZED_EXAMPLE } from "../common/problem-details.dto";
+import {
+  ApiPagamentoForaResponse,
+  ProblemDetailsDto,
+  UNAUTHORIZED_EXAMPLE,
+} from "../common/problem-details.dto";
 import { CurrentSession } from "../sessions/current-session.decorator";
 import { CurrentSessionGuard } from "../sessions/current-session.guard";
 import { INCLUSO_NA_ASSINATURA } from "../subscription/rules";
@@ -118,6 +122,7 @@ export class RentalsController {
   }
 
   @Post(":id/renew")
+  @ApiPagamentoForaResponse()
   @HttpCode(HttpStatus.CREATED)
   @ApiOperation({
     summary: "Renovar um aluguel",

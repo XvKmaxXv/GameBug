@@ -1,14 +1,18 @@
 import type { INestApplication } from "@nestjs/common";
 import { randomUUID } from "node:crypto";
+import type { Server as HttpServer } from "node:http";
+import type { AddressInfo } from "node:net";
 import { addDays, brasiliaDay } from "@gamebug/shared";
 import request from "supertest";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { CHECKOUT_BUGS } from "../src/bugs/definitions/checkout";
 import { PROFILE_BUGS } from "../src/bugs/definitions/profile";
+import { RESILIENCE_BUGS } from "../src/bugs/definitions/resilience";
 import { RENTAL_BUGS } from "../src/bugs/definitions/rental";
 import { SUBSCRIPTION_BUGS } from "../src/bugs/definitions/subscription";
 import { SLEEP } from "../src/common/sleep";
 import { GAMES } from "../src/catalog/data/games";
+import { REALTIME_TIMINGS } from "../src/notifications/realtime-hub";
 import { PrismaService } from "../src/prisma/prisma.service";
 import { CurrentSessionGuard } from "../src/sessions/current-session.guard";
 import { createTestApp } from "./helpers/create-test-app";
@@ -478,4 +482,112 @@ describe("rotas da área do usuário não vazam código de bug nem sintoma (prof
     confere("GET /api/home", await auth(request(server).get("/api/home")), 200);
     confere("GET /api/auth/me", await auth(request(server).get("/api/auth/me")), 200);
   }, 60_000);
+});
+
+describe("notificações e incidentes não vazam código de bug nem sintoma (resilience_bug_user, com os 12 bugs)", () => {
+  let app: INestApplication;
+  let base: string;
+  beforeAll(async () => {
+    app = await createTestApp({
+      configure: (b) =>
+        b
+          .overrideProvider(SLEEP)
+          .useValue(async () => {})
+          .overrideProvider(REALTIME_TIMINGS)
+          .useValue({ tickMs: 50, pingMs: 100 }),
+    });
+    await app.listen(0, "127.0.0.1");
+    base = `http://127.0.0.1:${((app.getHttpServer() as HttpServer).address() as AddressInfo).port}`;
+    await truncateAll(app.get(PrismaService));
+  });
+  afterAll(async () => app.close());
+
+  it("notificações, incidentes, 503/500 e o canal em tempo real", async () => {
+    const server = app.getHttpServer();
+    const l = await login(server, "resilience_bug_user");
+    const auth = (r: request.Test) => r.set("Authorization", `Bearer ${l.accessToken}`);
+    const proibidos = [
+      "INC_",
+      "NTF_",
+      ...RESILIENCE_BUGS.map((b) => b.code),
+      ...RESILIENCE_BUGS.map((b) => b.symptom),
+    ];
+    const vazou = (rotulo: string, texto: string) => {
+      for (const proibido of proibidos)
+        expect(texto, `${rotulo} vazou "${proibido}"`).not.toContain(proibido);
+    };
+    const confere = (rotulo: string, r: request.Response, status: number) => {
+      expect(r.status, `${rotulo} respondeu ${r.status}: ${r.text}`).toBe(status);
+      vazou(rotulo, `${r.text ?? ""}${JSON.stringify(r.headers)}`);
+      return r;
+    };
+    const inicia = (body: object) => auth(request(server).post("/api/test/incident")).send(body);
+    const encerra = async () =>
+      confere("DELETE /api/test/incident", await auth(request(server).delete("/api/test/incident")), 204);
+    const compra = async (jogo_id: number) => {
+      confere(
+        "POST /api/cart/items",
+        await auth(request(server).post("/api/cart/items")).send({ jogo_id }),
+        201,
+      );
+      const total = (await auth(request(server).get("/api/cart"))).body.total as number;
+      return auth(request(server).post("/api/checkout"))
+        .set("Idempotency-Key", randomUUID())
+        .send({
+          comprador: { nome: "Ana Teste", cpf: "529.982.247-25", email: "ana@exemplo.test" },
+          pagamento: { tipo: "cartao", ...CARTAO, parcelas: 1 },
+          total_esperado: total,
+        });
+    };
+
+    // Incidentes: criar, conflito, corpo inválido, estado.
+    confere("POST /api/test/incident", await inicia({ tipo: "fora_do_ar", segundos: 60 }), 201);
+    confere("POST /api/test/incident 409", await inicia({ tipo: "fora_do_ar" }), 409);
+    confere("GET /api/test/incident", await auth(request(server).get("/api/test/incident")), 200);
+    // fora_do_ar com o INC_STATUS_500: o 500 sem motivo.
+    const queda = confere("GET /api/cart 500", await auth(request(server).get("/api/cart")), 500);
+    expect(queda.headers["retry-after"], "âncora: o INC_STATUS_500 está ligado").toBeUndefined();
+    await encerra();
+    confere("POST /api/test/incident 422", await inicia({ tipo: "lentidao", aviso_segundos: 5 }), 422);
+    confere("POST /api/test/incident 422 extra", await inicia({ tipo: "fora_do_ar", x: 1 }), 422);
+
+    // Pagamento fora: o 503 do checkout (com o INC_PEDIDO_FANTASMA) e do Pix.
+    confere("POST /api/test/incident", await inicia({ tipo: "pagamento_fora", segundos: 60 }), 201);
+    const fora = confere("POST /api/checkout 503", await compra(3), 503);
+    expect(fora.body.motivo).toBe("pagamento_fora");
+    confere(
+      "POST /api/orders/{id}/pix/confirm 503",
+      await auth(request(server).post(`/api/orders/${randomUUID()}/pix/confirm`)),
+      503,
+    );
+    await encerra();
+    confere("GET /api/notifications", await auth(request(server).get("/api/notifications")), 200);
+
+    // Canal: abre, gera uma notificação (compra aprovada), lê o que chegar e fecha.
+    const abort = new AbortController();
+    try {
+      const canal = await fetch(`${base}/api/notifications/stream`, {
+        headers: { Cookie: l.cookies.join("; ") },
+        signal: abort.signal,
+      });
+      expect(canal.status).toBe(200);
+      vazou("GET /api/notifications/stream (cabeçalhos)", JSON.stringify([...canal.headers]));
+      const compraOk = await compra(11);
+      expect(compraOk.status, compraOk.text).toBe(201);
+      confere("GET /api/notifications", await auth(request(server).get("/api/notifications")), 200);
+      const reader = canal.body!.getReader();
+      const decoder = new TextDecoder();
+      let lido = "";
+      const limite = Date.now() + 3000;
+      while (!lido.includes("event: notificacao") && Date.now() < limite) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        lido += decoder.decode(value, { stream: true });
+      }
+      expect(lido, "o canal entregou a notificação").toContain("event: notificacao");
+      vazou("GET /api/notifications/stream", lido);
+    } finally {
+      abort.abort();
+    }
+  }, 30_000);
 });

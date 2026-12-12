@@ -17,7 +17,11 @@ import type { TestSession } from "@prisma/client";
 import type { Request, Response } from "express";
 import { createZodDto } from "nestjs-zod";
 import { isActive } from "../bugs/active";
-import { ProblemDetailsDto, UNAUTHORIZED_EXAMPLE } from "../common/problem-details.dto";
+import {
+  ApiPagamentoForaResponse,
+  ProblemDetailsDto,
+  UNAUTHORIZED_EXAMPLE,
+} from "../common/problem-details.dto";
 import { ProblemException } from "../common/problem-details.filter";
 import { publicOrigin } from "../common/public-origin";
 import { ENV } from "../config/env.module";
@@ -118,6 +122,7 @@ export class CheckoutController {
   ) {}
 
   @Post()
+  @ApiPagamentoForaResponse()
   @ApiOperation({
     summary: "Finalizar a compra",
     description:

@@ -37,7 +37,11 @@ import {
 import type { TestSession } from "@prisma/client";
 import { createZodDto } from "nestjs-zod";
 import { DADOS_INVALIDOS } from "../commerce/cards";
-import { ProblemDetailsDto, UNAUTHORIZED_EXAMPLE } from "../common/problem-details.dto";
+import {
+  ApiPagamentoForaResponse,
+  ProblemDetailsDto,
+  UNAUTHORIZED_EXAMPLE,
+} from "../common/problem-details.dto";
 import { CurrentSession } from "../sessions/current-session.decorator";
 import { CurrentSessionGuard } from "../sessions/current-session.guard";
 import {
@@ -254,6 +258,7 @@ export class SubscriptionController {
   }
 
   @Post()
+  @ApiPagamentoForaResponse()
   @HttpCode(HttpStatus.CREATED)
   @ApiOperation({
     summary: "Assinar",
@@ -327,6 +332,7 @@ export class SubscriptionController {
   }
 
   @Patch()
+  @ApiPagamentoForaResponse()
   @ApiOperation({
     summary: "Mudar de plano",
     description:
@@ -434,6 +440,7 @@ export class SubscriptionController {
   }
 
   @Put("card")
+  @ApiPagamentoForaResponse()
   @ApiOperation({
     summary: "Trocar o cartão",
     description:
@@ -486,6 +493,7 @@ export class SubscriptionController {
   }
 
   @Post("retry")
+  @ApiPagamentoForaResponse()
   @HttpCode(HttpStatus.OK)
   @ApiOperation({
     summary: "Pagar agora",
