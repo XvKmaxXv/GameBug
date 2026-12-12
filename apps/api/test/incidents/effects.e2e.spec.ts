@@ -89,6 +89,8 @@ describe("incidentes: efeitos por sessão", () => {
       expect(retry).toBeLessThanOrEqual(5);
 
       expect((await request(server).get("/api/test/clock").set(auth(qa))).status).toBe(200);
+      // O roteador do Express não diferencia maiúsculas: a isenção também não.
+      expect((await request(server).get("/api/TEST/clock").set(auth(qa))).status).toBe(200);
       expect((await request(server).get("/api/health").set("Cookie", qa.cookies)).status).toBe(200);
       const outra = await login(server, "qa_user");
       expect((await carrinho(outra)).status).toBe(200);
@@ -133,6 +135,12 @@ describe("incidentes: efeitos por sessão", () => {
           MSG_PAGAMENTO_FORA,
         );
       }
+      // Maiúsculas chegam à mesma rota: o 503 também vale.
+      indisponivel(
+        await request(server).post("/api/CHECKOUT").set(auth(qa)).send({}),
+        "pagamento_fora",
+        MSG_PAGAMENTO_FORA,
+      );
       expect((await carrinho(qa)).status).toBe(200);
       expect((await add(qa, VALE)).status).toBe(201);
     });
@@ -163,6 +171,15 @@ describe("incidentes: efeitos por sessão", () => {
       const itens = (await carrinho(qa)).body.itens as { jogo_id: number }[];
       expect(itens.map((i) => i.jogo_id)).toEqual([VALE]);
       expect((await add(qa, NOITE)).status).toBe(201);
+    });
+
+    it("as rotas de autenticação não sofrem a queda nem a consomem", async () => {
+      await disparar(qa, { tipo: "queda_conexao" });
+      const { r } = await refresh(server, qa);
+      expect(r.status, r.text).toBe(200);
+      const estado = await request(server).get("/api/test/incident").set(auth(qa));
+      expect(estado.body.atual).toMatchObject({ tipo: "queda_conexao", status: "em_andamento" });
+      await cortada(request(server).post("/api/cart/items").set(auth(qa)).send({ jogo_id: VALE }));
     });
 
     it("checkout cortado: repetir com a mesma chave devolve 200 e o mesmo pedido", async () => {

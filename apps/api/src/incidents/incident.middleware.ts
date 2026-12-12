@@ -17,7 +17,9 @@ import { SessionsService } from "../sessions/sessions.service";
 import { IncidentsService } from "./incidents.service";
 
 /** Prefixos que nenhum incidente afeta. */
-const ISENTOS = ["/api/test/", "/api/health", "/api/docs", "/api/redoc", "/api/openapi"];
+const ISENTOS = ["/api/test", "/api/health", "/api/docs", "/api/redoc"];
+/** O documento OpenAPI, isento só nos caminhos exatos. */
+const OPENAPI = ["/api/openapi.json", "/api/openapi.yaml"];
 
 /** As 7 rotas de pagamento do `pagamento_fora` (método + caminho, qualquer que seja o corpo). */
 const PAGAMENTO: readonly (readonly [method: string, path: RegExp])[] = [
@@ -41,15 +43,16 @@ const MENSAGENS: Readonly<Record<UnavailableMotivo, string>> = {
   pagamento_fora: MSG_PAGAMENTO_FORA,
 };
 
-/** Caminho sem a query e sem a barra final. */
+/** Caminho sem a query e sem a barra final, em minúsculas: o roteador do Express não diferencia maiúsculas. */
 function caminho(req: Request): string {
-  const path = req.originalUrl.split("?")[0] ?? "";
+  const path = (req.originalUrl.split("?")[0] ?? "").toLowerCase();
   return path.length > 1 ? path.replace(/\/+$/, "") : path;
 }
 
 function isento(method: string, path: string): boolean {
   if (method === "POST" && path === "/api/auth/login") return true;
-  return path === "/api/test" || ISENTOS.some((p) => path.startsWith(p));
+  // Prefixo só no limite do segmento: `/api/health` e `/api/health/...`, mas não `/api/healthy`.
+  return OPENAPI.includes(path) || ISENTOS.some((p) => path === p || path.startsWith(`${p}/`));
 }
 
 /** Segundos que faltam para o fim, arredondados para cima, no mínimo 1. */
@@ -132,7 +135,13 @@ export class IncidentMiddleware implements NestMiddleware {
     if (atraso > 0) await this.sleep(atraso);
 
     // 5. Queda da conexão: a próxima ação que altera dados é processada, mas a resposta não sai.
-    if (andamento?.tipo === "queda_conexao" && MUTAVEIS.includes(req.method)) {
+    // As rotas de autenticação não sofrem a queda nem a consomem: cortar a renovação gravaria o token novo
+    // sem entregar o cookie, e a nova tentativa seria tratada como reuso (sessão revogada).
+    if (
+      andamento?.tipo === "queda_conexao" &&
+      MUTAVEIS.includes(req.method) &&
+      !path.startsWith("/api/auth/")
+    ) {
       const chave = req.headers["idempotency-key"];
       const { count } = await this.prisma.sessionIncident.updateMany({
         where: { id: andamento.id, encerradoEm: null },

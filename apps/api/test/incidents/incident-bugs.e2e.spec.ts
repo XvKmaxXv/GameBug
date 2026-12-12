@@ -121,13 +121,25 @@ describe.each(CASOS)("bugs de resiliência dos incidentes: $nome", ({ usuario, e
     else expect(sleep).not.toHaveBeenCalled();
   });
 
-  it("INC_CARRINHO_PERDIDO: depois do fora_do_ar, o carrinho esvazia (desligado: 2 itens)", async () => {
+  it("INC_CARRINHO_PERDIDO: depois do fora_do_ar, o carrinho esvazia, cupom incluso (desligado: 2 itens)", async () => {
     await add(VALE);
     await add(NOITE);
+    const cupom = await request(server).post("/api/cart/coupon").set(auth()).send({ codigo: "BEMVINDO10" });
+    expect(cupom.status, cupom.text).toBe(200);
     await disparar({ tipo: "fora_do_ar" });
     await encerrar();
+    const c = (await carrinho()).body as { itens: unknown[]; cupom: { codigo: string } | null };
+    expect(c.itens).toHaveLength(bug ? 0 : 2);
+    expect(c.cupom?.codigo ?? null).toBe(bug ? null : "BEMVINDO10");
+  });
+
+  it("INC_CARRINHO_PERDIDO: manutenção encerrada ainda no aviso não esvazia o carrinho", async () => {
+    await add(VALE);
+    await add(NOITE);
+    await disparar({ tipo: "manutencao", aviso_segundos: 30 });
+    await encerrar();
     const itens = (await carrinho()).body.itens as unknown[];
-    expect(itens).toHaveLength(bug ? 0 : 2);
+    expect(itens).toHaveLength(2);
   });
 
   it("INC_RETRY_DUPLICA_PEDIDO: repetir o checkout cortado cria outro pedido pago (desligado: o mesmo)", async () => {
