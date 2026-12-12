@@ -81,29 +81,37 @@ export class ReviewsService implements OnModuleInit {
 
   async create(idOrSlug: string, body: CreateReview, session: TestSession): Promise<Review> {
     const id = await this.catalog.resolveId(idOrSlug);
-    if (await this.prisma.sessionReview.findFirst({ where: { sessionId: session.id, gameId: id } })) {
-      throw new ProblemException(HttpStatus.CONFLICT, JA_AVALIOU);
-    }
     const account = session.accountId
       ? await this.prisma.account.findUnique({ where: { id: session.accountId } })
       : null;
-    const data = {
-      sessionId: session.id,
-      gameId: id,
-      autor: account?.name ?? session.username,
-      nota: body.nota,
-      comentario: body.comentario,
-      createdAt: now(session),
-    };
-    const criada = await this.prisma.sessionReview.create({ data });
+    // Conferir e gravar com a linha da sessão travada: duas avaliações ao mesmo tempo não passam juntas pela conferência.
+    const criada = await this.prisma.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT id FROM test_sessions WHERE id = ${session.id}::uuid FOR UPDATE`;
+      if (await tx.sessionReview.findFirst({ where: { sessionId: session.id, gameId: id } })) {
+        throw new ProblemException(HttpStatus.CONFLICT, JA_AVALIOU);
+      }
+      const data = {
+        sessionId: session.id,
+        gameId: id,
+        autor: account?.name ?? session.username,
+        nota: body.nota,
+        comentario: body.comentario,
+        createdAt: now(session),
+      };
+      const row = await tx.sessionReview.create({ data });
 
-    const rows = await this.prisma.$queryRaw<{ reviews_created: number }[]>`
-      UPDATE test_sessions SET reviews_created = reviews_created + 1
-      WHERE id = ${session.id}::uuid RETURNING reviews_created`;
-    // ⚠️ Bug proposital (CAT_AVALIACAO_DUPLICADA): a 2ª, 4ª... avaliação criada é gravada duas vezes.
-    if ((rows[0]?.reviews_created ?? 0) % 2 === 0 && isActive(session, "CAT_AVALIACAO_DUPLICADA", this.env)) {
-      await this.prisma.sessionReview.create({ data });
-    }
+      const rows = await tx.$queryRaw<{ reviews_created: number }[]>`
+        UPDATE test_sessions SET reviews_created = reviews_created + 1
+        WHERE id = ${session.id}::uuid RETURNING reviews_created`;
+      // ⚠️ Bug proposital (CAT_AVALIACAO_DUPLICADA): a 2ª, 4ª... avaliação criada é gravada duas vezes.
+      if (
+        (rows[0]?.reviews_created ?? 0) % 2 === 0 &&
+        isActive(session, "CAT_AVALIACAO_DUPLICADA", this.env)
+      ) {
+        await tx.sessionReview.create({ data });
+      }
+      return row;
+    });
 
     return {
       id: criada.id,
