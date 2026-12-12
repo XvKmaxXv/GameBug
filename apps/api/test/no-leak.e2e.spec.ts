@@ -18,6 +18,9 @@ import { fixarMeioDia } from "./helpers/meio-dia";
 import { fakeSessionGuard } from "./helpers/session-auth";
 import { CARTAO, CARTAO_RECUSA_RENOVACAO, acesso, brt, cliente, relogio } from "./subscription/helpers";
 
+/** O canal em tempo real (`text/event-stream`), que não termina sozinho. */
+const CANAL = "/api/notifications/stream";
+
 const SEGREDO = "BUG_SECRETO_X";
 const PROIBIDOS = [SEGREDO, "activeBugs", "active_bugs"];
 
@@ -61,7 +64,8 @@ describe("nenhuma rota pública vaza código de bug", () => {
     // Parâmetros de rota ganham valores de exemplo (um UUID qualquer basta: a resposta 404 também é conferida).
     const VALORES: Record<string, string> = { "{id}": "6f1f8c55-6a0e-4f5e-9d6b-1c2d3e4f5a6b" };
     const rotasGet = Object.entries(schema.paths)
-      .filter(([path, ops]) => "get" in ops && !path.startsWith("/api/admin"))
+      // O canal em tempo real fica aberto e não termina: fica de fora da varredura.
+      .filter(([path, ops]) => "get" in ops && !path.startsWith("/api/admin") && path !== CANAL)
       .map(([path]) => path.replace(/\{[^}]+\}/g, (p) => VALORES[p] ?? p));
     expect(rotasGet.length).toBeGreaterThan(0);
     expect(

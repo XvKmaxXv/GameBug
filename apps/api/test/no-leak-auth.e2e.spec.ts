@@ -7,6 +7,9 @@ import { createTestApp } from "./helpers/create-test-app";
 import { truncateAll } from "./helpers/db";
 import { login, refresh } from "./helpers/login";
 
+/** O canal em tempo real (`text/event-stream`), que não termina sozinho. */
+const CANAL = "/api/notifications/stream";
+
 /** Nada do gabarito real pode sair numa rota pública: nem código, nem sintoma, nem a lista de bugs. */
 const PROIBIDOS = [
   "activeBugs",
@@ -43,7 +46,11 @@ describe("login de verdade do auth_bug_user não vaza o gabarito", () => {
       paths: Record<string, Record<string, unknown>>;
     };
     const rotasGet = Object.entries(schema.paths)
-      .filter(([path, ops]) => "get" in ops && !path.startsWith("/api/admin") && !path.includes("{"))
+      // O canal em tempo real fica aberto e não termina: fica de fora da varredura.
+      .filter(
+        ([path, ops]) =>
+          "get" in ops && !path.startsWith("/api/admin") && !path.includes("{") && path !== CANAL,
+      )
       .map(([path]) => path);
     for (const path of [...rotasGet, "/api/docs", "/api/redoc"]) {
       semVazamento(`GET ${path}`, await request(server).get(path).set(bearer));

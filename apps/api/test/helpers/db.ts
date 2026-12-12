@@ -35,5 +35,15 @@ export async function truncateAll(prisma: PrismaClient): Promise<void> {
   ).filter((t) => !FIXED_TABLES.includes(t.tablename));
   if (tables.length === 0) return;
   const list = tables.map((t) => `"public"."${t.tablename}"`).join(", ");
-  await prisma.$executeRawUnsafe(`TRUNCATE TABLE ${list} RESTART IDENTITY CASCADE`);
+  // Uma sincronização das notificações em segundo plano (depois da última ação do teste anterior) pode estar
+  // gravando ao mesmo tempo; o Postgres resolve o impasse derrubando um dos lados. Tenta de novo.
+  for (let tentativa = 1; ; tentativa++) {
+    try {
+      await prisma.$executeRawUnsafe(`TRUNCATE TABLE ${list} RESTART IDENTITY CASCADE`);
+      return;
+    } catch (e) {
+      const impasse = e instanceof Error && e.message.includes("40P01");
+      if (!impasse || tentativa >= 5) throw e;
+    }
+  }
 }

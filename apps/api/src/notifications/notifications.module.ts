@@ -8,8 +8,9 @@ import { SessionsModule } from "../sessions/sessions.module";
 import { SubscriptionModule } from "../subscription/subscription.module";
 import { NotificationsController } from "./notifications.controller";
 import { NotificationsService } from "./notifications.service";
+import { DEFAULT_REALTIME_TIMINGS, REALTIME_TIMINGS, RealtimeHub } from "./realtime-hub";
 
-/** Notificações da sessão: avisos por data e de estado, e as rotas JSON. O canal em tempo real vem à parte. */
+/** Notificações da sessão: avisos por data e de estado, as rotas JSON e o canal em tempo real. */
 @Module({
   imports: [
     SessionsModule,
@@ -21,7 +22,11 @@ import { NotificationsService } from "./notifications.service";
     InboxModule,
   ],
   controllers: [NotificationsController],
-  providers: [NotificationsService],
-  exports: [NotificationsService],
+  providers: [
+    NotificationsService,
+    RealtimeHub,
+    { provide: REALTIME_TIMINGS, useValue: DEFAULT_REALTIME_TIMINGS },
+  ],
+  exports: [NotificationsService, RealtimeHub],
 })
 export class NotificationsModule {}

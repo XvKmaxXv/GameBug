@@ -6251,6 +6251,79 @@
         ]
       }
     },
+    "/api/notifications/stream": {
+      "get": {
+        "description": "Exige login. Resposta `text/event-stream` que fica aberta. Eventos: `notificacao` (os dados de uma notificação; o campo `id:` do evento é a sequência dela na sessão) e `incidente` (`{ tipo, aviso_em, inicio, fim, status }`, no aviso da manutenção, no começo e no fim de cada incidente). Um comentário `: ping` sai a cada 15 s. Com o cabeçalho `Last-Event-ID` (ou `?ultimo=`), reenvia primeiro as notificações criadas depois dessa sequência. A cada 5 s o canal calcula os avisos e confere a sessão (sem contar como atividade): fecha quando ela acaba, e quando o site sai do ar ou entra em manutenção (depois de mandar o evento `incidente`). Durante a queda, abrir o canal responde 503.",
+        "operationId": "NotificationsController_stream",
+        "parameters": [
+          {
+            "description": "Alternativa ao cabeçalho `Last-Event-ID`: a última sequência recebida.",
+            "in": "query",
+            "name": "ultimo",
+            "required": false,
+            "schema": {
+              "example": 7,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "text/event-stream": {
+                "example": "id: 7\nevent: notificacao\ndata: {\"id\":\"0d9f3b1e-8a47-4c55-b2f6-3e7a9c4d1b08\",\"tipo\":\"pedido_confirmado\",\"titulo\":\"Pedido GB-0004 confirmado\",\"mensagem\":\"Seu pagamento foi aprovado.\",\"link\":\"/pedidos/7a1e5c90-2b34-4d6f-8e01-9c3b5d7f1a24\",\"criada_em\":\"2026-12-12T14:30:00.000Z\",\"lida\":true}\n\nevent: incidente\ndata: {\"tipo\":\"manutencao\",\"aviso_em\":\"2026-12-12T15:00:00.000Z\",\"inicio\":\"2026-12-12T15:00:30.000Z\",\"fim\":\"2026-12-12T15:01:00.000Z\",\"status\":\"avisado\"}\n\n: ping\n\n",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Canal aberto: eventos `notificacao` e `incidente` e o comentário `: ping`."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "Sessão expirada ou inválida.",
+                  "status": 401,
+                  "title": "Não autenticado",
+                  "type": "about:blank"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "Sem sessão válida."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "O GameBug está fora do ar no momento. Tente de novo em instantes.",
+                  "motivo": "fora_do_ar",
+                  "status": 503,
+                  "title": "Serviço indisponível",
+                  "type": "about:blank"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "Site fora do ar ou em manutenção (com `Retry-After`)."
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Canal de notificações em tempo real",
+        "tags": [
+          "Notificações"
+        ]
+      }
+    },
     "/api/notifications/{id}/read": {
       "post": {
         "description": "Exige login. Marcar uma notificação que já está lida não muda nada. Notificação inexistente, de outra sessão ou com `id` que não é um UUID responde 404.",
