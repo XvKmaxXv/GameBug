@@ -2,7 +2,7 @@
 import type { BugCatalog } from "./catalog";
 
 export type PackName =
-  "auth" | "checkout" | "rental" | "subscription" | "profile" | "visual" | "slow" | "flaky";
+  "auth" | "checkout" | "rental" | "subscription" | "profile" | "resilience" | "visual" | "slow" | "flaky";
 
 /** Pacotes fixos de bugs dos usuários de teste. */
 export const PACKS: Readonly<Record<PackName, readonly string[]>> = {
@@ -67,6 +67,20 @@ export const PACKS: Readonly<Record<PackName, readonly string[]>> = {
     "PRF_ARRASTAR_SEM_TECLADO",
     "PRF_REMOVE_ITEM_ERRADO",
     "PRF_HISTORICO_TRANSBORDA",
+  ],
+  resilience: [
+    "INC_CARRINHO_PERDIDO",
+    "INC_RETRY_DUPLICA_PEDIDO",
+    "INC_STATUS_500",
+    "INC_PEDIDO_FANTASMA",
+    "INC_LENTIDAO_SEM_FIM",
+    "NTF_LIDA_NAO_PERSISTE",
+    "NTF_AVISO_ATRASADO",
+    "NTF_IGNORA_PREFERENCIA",
+    "INC_TELA_BRANCA",
+    "INC_SEM_RECUPERACAO",
+    "NTF_TOAST_REPETIDO",
+    "NTF_SEM_ANUNCIO",
   ],
   visual: ["CAT_CAPA_TROCADA", "CAT_PRECO_CORTADO", "CAT_ESTRELAS_ARREDONDADAS"],
   slow: ["CAT_BUSCA_LENTA", "CAT_AVALIACOES_LENTAS"],

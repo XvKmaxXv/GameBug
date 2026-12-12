@@ -1,6 +1,6 @@
 # Notificações e incidentes
 
-Esta página define as notificações em tempo real (sino e toasts), os incidentes (quedas, manutenção, lentidão) e o comportamento esperado do site durante e depois de cada um. Tudo exige login: sem sessão, a API responde **401**.
+Esta página define as notificações em tempo real (sino e toasts), os incidentes (quedas, manutenção, lentidão) e o comportamento esperado do site durante e depois de cada um. As rotas de notificação exigem login: sem sessão, a API responde **401**. Visitantes (sem login) nunca são afetados por incidentes.
 
 Há **dois relógios**:
 

@@ -58,6 +58,8 @@ Regras em [Notificações e incidentes](09-notificacoes-e-incidentes). Atalhos p
 
 Todas as rotas abaixo exigem login e **nunca** são afetadas por incidente: dá sempre para encerrar uma queda. Sob comando, qualquer sessão pode ter incidente (inclusive o `qa_user`).
 
+Nos exemplos, `$TOKEN` é o `access_token` devolvido por `POST /api/auth/login`, enviado como `Authorization: Bearer $TOKEN`.
+
 ```bash
 # Disparar (201). Tipos: fora_do_ar, pagamento_fora, manutencao, lentidao, queda_conexao
 curl -X POST http://localhost:8180/api/test/incident   -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json"   -d '{ "tipo": "fora_do_ar", "segundos": 20 }'

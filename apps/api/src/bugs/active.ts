@@ -67,7 +67,19 @@ export type BugCode =
   | "PRF_JOGO_TROCADO_NO_IFRAME"
   | "PRF_ARRASTAR_SEM_TECLADO"
   | "PRF_REMOVE_ITEM_ERRADO"
-  | "PRF_HISTORICO_TRANSBORDA";
+  | "PRF_HISTORICO_TRANSBORDA"
+  | "INC_CARRINHO_PERDIDO"
+  | "INC_RETRY_DUPLICA_PEDIDO"
+  | "INC_STATUS_500"
+  | "INC_PEDIDO_FANTASMA"
+  | "INC_LENTIDAO_SEM_FIM"
+  | "NTF_LIDA_NAO_PERSISTE"
+  | "NTF_AVISO_ATRASADO"
+  | "NTF_IGNORA_PREFERENCIA"
+  | "INC_TELA_BRANCA"
+  | "INC_SEM_RECUPERACAO"
+  | "NTF_TOAST_REPETIDO"
+  | "NTF_SEM_ANUNCIO";
 
 /** Contas do cadastro com este domínio recebem os bugs de autenticação (documentado no guia de teste). */
 export const AUTH_BUG_DOMAIN = "@auth-bug.test";
