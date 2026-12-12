@@ -1,3 +1,4 @@
+// ⚠️ Os ramos INC_STATUS_500, INC_PEDIDO_FANTASMA, INC_LENTIDAO_SEM_FIM e INC_CARRINHO_PERDIDO são bugs PROPOSITAIS (gabarito do treino de QA): não remova.
 import { Inject, Injectable, type NestMiddleware } from "@nestjs/common";
 import { MSG_FORA_DO_AR, MSG_MANUTENCAO, MSG_PAGAMENTO_FORA, type UnavailableMotivo } from "@gamebug/shared";
 import type { SessionIncident, TestSession } from "@prisma/client";
@@ -5,6 +6,7 @@ import type { NextFunction, Request, Response } from "express";
 import { AccessTokenService } from "../auth/access-tokens";
 import { accessTokenFrom, refreshTokenFrom } from "../auth/cookies";
 import { RefreshTokenService } from "../auth/refresh-tokens";
+import { isActive } from "../bugs/active";
 import { PROBLEM_TITLES } from "../common/problem-details.filter";
 import { REAL_NOW, type RealNow } from "../common/real-now";
 import { SLEEP, type Sleep } from "../common/sleep";
@@ -29,6 +31,9 @@ const PAGAMENTO: readonly (readonly [method: string, path: RegExp])[] = [
 ];
 
 const MUTAVEIS = ["POST", "PUT", "PATCH", "DELETE"];
+
+/** Quanto a lentidão do INC_LENTIDAO_SEM_FIM continua depois do fim. */
+const LENTIDAO_EXTRA_MS = 60_000;
 
 const MENSAGENS: Readonly<Record<UnavailableMotivo, string>> = {
   fora_do_ar: MSG_FORA_DO_AR,
@@ -97,6 +102,10 @@ export class IncidentMiddleware implements NestMiddleware {
 
     // 2. Site fora do ar ou em manutenção.
     if (andamento && (andamento.tipo === "fora_do_ar" || andamento.tipo === "manutencao")) {
+      // ⚠️ Bug proposital (INC_STATUS_500): no fora_do_ar, responde 500 "Erro interno.", sem Retry-After e sem motivo.
+      if (andamento.tipo === "fora_do_ar" && isActive(session, "INC_STATUS_500", this.env)) {
+        return problem(res, 500, "Erro interno.");
+      }
       return this.unavailable(res, andamento.tipo, andamento.fim, agora);
     }
 
@@ -108,11 +117,18 @@ export class IncidentMiddleware implements NestMiddleware {
       andamento?.tipo === "pagamento_fora" &&
       PAGAMENTO.some(([m, p]) => m === req.method && p.test(path))
     ) {
+      // ⚠️ Bug proposital (INC_PEDIDO_FANTASMA): o checkout segue até o controller, que grava um pedido
+      // recusado com os itens do carrinho e responde o mesmo 503.
+      if (path === "/api/checkout" && isActive(session, "INC_PEDIDO_FANTASMA", this.env)) {
+        res.setHeader("Retry-After", String(retryAfter(andamento.fim, agora)));
+        req.incidente = { pagamentoFora: true };
+        return next();
+      }
       return this.unavailable(res, "pagamento_fora", andamento.fim, agora);
     }
 
     // 4. Lentidão.
-    const atraso = this.delay(andamento);
+    const atraso = await this.delay(session, andamento, agora);
     if (atraso > 0) await this.sleep(atraso);
 
     // 5. Queda da conexão: a próxima ação que altera dados é processada, mas a resposta não sai.
@@ -153,8 +169,20 @@ export class IncidentMiddleware implements NestMiddleware {
   }
 
   /** Atraso desta requisição: o da lentidão em andamento. */
-  private delay(andamento: SessionIncident | null): number {
-    return andamento?.tipo === "lentidao" ? (andamento.atrasoMs ?? 0) : 0;
+  private async delay(session: TestSession, andamento: SessionIncident | null, agora: Date): Promise<number> {
+    if (andamento?.tipo === "lentidao") return andamento.atrasoMs ?? 0;
+    // ⚠️ Bug proposital (INC_LENTIDAO_SEM_FIM): a lentidão continua por mais 60 s depois do fim.
+    if (!isActive(session, "INC_LENTIDAO_SEM_FIM", this.env)) return 0;
+    const recente = await this.prisma.sessionIncident.findFirst({
+      where: {
+        sessionId: session.id,
+        tipo: "lentidao",
+        inicio: { lte: agora },
+        fim: { lte: agora, gt: new Date(agora.getTime() - LENTIDAO_EXTRA_MS) },
+      },
+      orderBy: { fim: "desc" },
+    });
+    return recente?.atrasoMs ?? 0;
   }
 
   /**
@@ -172,9 +200,18 @@ export class IncidentMiddleware implements NestMiddleware {
       select: { id: true, inicio: true, fim: true },
     });
     for (const row of encerrados) {
-      await this.prisma.sessionIncident.updateMany({
-        where: { id: row.id, posQuedaAplicado: false },
-        data: { posQuedaAplicado: true },
+      await this.prisma.$transaction(async (tx) => {
+        const { count } = await tx.sessionIncident.updateMany({
+          where: { id: row.id, posQuedaAplicado: false },
+          data: { posQuedaAplicado: true },
+        });
+        // A manutenção encerrada ainda no aviso não chegou a derrubar o site.
+        const aconteceu = row.inicio < row.fim;
+        // ⚠️ Bug proposital (INC_CARRINHO_PERDIDO): depois da queda, o carrinho da sessão é esvaziado (cupom incluso).
+        if (count === 1 && aconteceu && isActive(session, "INC_CARRINHO_PERDIDO", this.env)) {
+          await tx.cartItem.deleteMany({ where: { sessionId: session.id } });
+          await tx.testSession.updateMany({ where: { id: session.id }, data: { cartCoupon: null } });
+        }
       });
     }
   }
