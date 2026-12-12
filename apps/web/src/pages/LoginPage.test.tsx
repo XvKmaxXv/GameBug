@@ -71,7 +71,7 @@ describe("LoginPage", () => {
     await userEvent.type(screen.getByTestId("login-usuario"), "chaos_user");
     await userEvent.type(screen.getByTestId("login-senha"), "gamebug123");
     await userEvent.click(screen.getByText("Opções de teste"));
-    await userEvent.type(screen.getByLabelText("Seed (só chaos_user)"), "suite-01");
+    await userEvent.type(screen.getByLabelText("Seed (só chaos_user e unstable_user)"), "suite-01");
     await userEvent.click(screen.getByTestId("login-entrar"));
     expect(auth.login).toHaveBeenCalledWith("chaos_user", "gamebug123", "suite-01");
   });

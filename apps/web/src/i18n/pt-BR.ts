@@ -62,7 +62,7 @@ export const t = {
     usuario: "Usuário ou e-mail",
     senha: "Senha",
     opcoesTeste: "Opções de teste",
-    seed: "Seed (só chaos_user)",
+    seed: "Seed (só chaos_user e unstable_user)",
     entrar: "Entrar",
     entrando: "Entrando...",
     esqueci: "Esqueci minha senha",
@@ -305,6 +305,19 @@ export const t = {
     dicaCompra: "Este jogo está no carrinho para compra.",
   },
   erroGenerico: "Algo deu errado. Tente novamente.",
+  conexao: {
+    semResposta: "Não foi possível falar com o servidor. Verifique sua conexão e tente de novo.",
+  },
+  notificacoes: {
+    titulo: "Notificações",
+    naoLidas: (n: number) => (n === 1 ? "1 não lida" : `${n} não lidas`),
+    marcarTodas: "Marcar todas como lidas",
+    vazio: "Nenhuma notificação por enquanto.",
+    ha: (minutos: number) => (minutos === 1 ? "há 1 minuto" : `há ${minutos} minutos`),
+  },
+  toasts: {
+    fechar: "Fechar",
+  },
   catalogo: {
     semAvaliacoes: "Sem avaliações",
     emPromocao: "Em promoção",

@@ -5,6 +5,7 @@ import { CartBadge } from "@/commerce/CartBadge";
 import { Button } from "@/components/ui/button";
 import { MOBILE_QUERY, useMediaQuery } from "@/hooks/useMediaQuery";
 import { Avatar } from "@/profile/Avatar";
+import { Bell } from "@/realtime/Bell";
 import { currentAvatarVersion } from "@/profile/api";
 import { t } from "@/i18n/pt-BR";
 import { cn } from "@/lib/utils";
@@ -103,6 +104,7 @@ function UserArea({ vertical }: { vertical: boolean }) {
       >
         {t.nav.biblioteca}
       </Link>
+      <Bell vertical={vertical} />
       <CartBadge />
       <Button type="button" variant="ghost" data-testid="header-sair" onClick={() => void logout()}>
         {t.auth.sair}

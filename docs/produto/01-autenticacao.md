@@ -16,7 +16,7 @@ Esta página define como se entra e se sai do GameBug e como a sessão se compor
 
 ### Seed (só para o `chaos_user`)
 
-- A tela tem a seção **"Opções de teste"**, com o campo opcional **"Seed (só chaos_user)"**. Na API, é o campo `seed` do login.
+- A tela tem a seção **"Opções de teste"**, com o campo opcional **"Seed (só chaos_user e unstable_user)"**. Na API, é o campo `seed` do login.
 - A seed tem de 1 a 32 caracteres: letras, números, `_` e `-`. Seed inválida → **422**.
 - Para os outros usuários, a seed é ignorada.
 

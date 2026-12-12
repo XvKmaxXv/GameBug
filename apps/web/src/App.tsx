@@ -2,6 +2,8 @@ import { Route, Routes } from "react-router-dom";
 import { AuthProvider } from "./auth/AuthProvider";
 import { RequireAuth } from "./auth/RequireAuth";
 import { AppLayout } from "./layout/AppLayout";
+import { NotificationsProvider } from "./realtime/NotificationsProvider";
+import { ToastProvider } from "./realtime/Toaster";
 import { useResetCommerce } from "./commerce/useCart";
 import { CartPage } from "./pages/CartPage";
 import { CheckoutPage } from "./pages/CheckoutPage";
@@ -35,97 +37,101 @@ function CommerceReset() {
 export function App() {
   return (
     <AuthProvider>
-      <CommerceReset />
-      <Routes>
-        <Route element={<AppLayout />}>
-          <Route index element={<HomePage />} />
-          <Route path="jogos" element={<GamesPage />} />
-          <Route path="jogos/:slug" element={<GameDetailPage />} />
-          <Route path="assinatura" element={<SubscriptionPage />} />
-          <Route path="docs" element={<DocsPage />} />
-          <Route path="docs/:slug" element={<DocsPage />} />
-          <Route path="login" element={<LoginPage />} />
-          <Route path="cadastro" element={<RegisterPage />} />
-          <Route path="confirmar" element={<ConfirmPage />} />
-          <Route path="esqueci-senha" element={<ForgotPasswordPage />} />
-          <Route path="redefinir-senha" element={<ResetPasswordPage />} />
-          <Route path="inbox" element={<InboxPage />} />
-          <Route path="inbox/:id" element={<InboxMessagePage />} />
-          <Route
-            path="carrinho"
-            element={
-              <RequireAuth>
-                <CartPage />
-              </RequireAuth>
-            }
-          />
-          <Route
-            path="checkout"
-            element={
-              <RequireAuth>
-                <CheckoutPage />
-              </RequireAuth>
-            }
-          />
-          <Route
-            path="pedidos"
-            element={
-              <RequireAuth>
-                <OrdersPage />
-              </RequireAuth>
-            }
-          />
-          <Route
-            path="pedidos/:id"
-            element={
-              <RequireAuth>
-                <OrderPage />
-              </RequireAuth>
-            }
-          />
-          <Route
-            path="biblioteca"
-            element={
-              <RequireAuth>
-                <LibraryPage />
-              </RequireAuth>
-            }
-          />
-          <Route
-            path="jogar/:slug"
-            element={
-              <RequireAuth>
-                <PlayPage />
-              </RequireAuth>
-            }
-          />
-          <Route
-            path="minha-sessao"
-            element={
-              <RequireAuth>
-                <MySessionPage />
-              </RequireAuth>
-            }
-          />
-          <Route
-            path="perfil"
-            element={
-              <RequireAuth>
-                <ProfilePage />
-              </RequireAuth>
-            }
-          />
-          <Route
-            path="lista-de-desejos"
-            element={
-              <RequireAuth>
-                <WishlistPage />
-              </RequireAuth>
-            }
-          />
-          <Route path="*" element={<NotFoundPage />} />
-        </Route>
-      </Routes>
+      <ToastProvider>
+        <NotificationsProvider>
+          <CommerceReset />
+          <Routes>
+            <Route element={<AppLayout />}>
+              <Route index element={<HomePage />} />
+              <Route path="jogos" element={<GamesPage />} />
+              <Route path="jogos/:slug" element={<GameDetailPage />} />
+              <Route path="assinatura" element={<SubscriptionPage />} />
+              <Route path="docs" element={<DocsPage />} />
+              <Route path="docs/:slug" element={<DocsPage />} />
+              <Route path="login" element={<LoginPage />} />
+              <Route path="cadastro" element={<RegisterPage />} />
+              <Route path="confirmar" element={<ConfirmPage />} />
+              <Route path="esqueci-senha" element={<ForgotPasswordPage />} />
+              <Route path="redefinir-senha" element={<ResetPasswordPage />} />
+              <Route path="inbox" element={<InboxPage />} />
+              <Route path="inbox/:id" element={<InboxMessagePage />} />
+              <Route
+                path="carrinho"
+                element={
+                  <RequireAuth>
+                    <CartPage />
+                  </RequireAuth>
+                }
+              />
+              <Route
+                path="checkout"
+                element={
+                  <RequireAuth>
+                    <CheckoutPage />
+                  </RequireAuth>
+                }
+              />
+              <Route
+                path="pedidos"
+                element={
+                  <RequireAuth>
+                    <OrdersPage />
+                  </RequireAuth>
+                }
+              />
+              <Route
+                path="pedidos/:id"
+                element={
+                  <RequireAuth>
+                    <OrderPage />
+                  </RequireAuth>
+                }
+              />
+              <Route
+                path="biblioteca"
+                element={
+                  <RequireAuth>
+                    <LibraryPage />
+                  </RequireAuth>
+                }
+              />
+              <Route
+                path="jogar/:slug"
+                element={
+                  <RequireAuth>
+                    <PlayPage />
+                  </RequireAuth>
+                }
+              />
+              <Route
+                path="minha-sessao"
+                element={
+                  <RequireAuth>
+                    <MySessionPage />
+                  </RequireAuth>
+                }
+              />
+              <Route
+                path="perfil"
+                element={
+                  <RequireAuth>
+                    <ProfilePage />
+                  </RequireAuth>
+                }
+              />
+              <Route
+                path="lista-de-desejos"
+                element={
+                  <RequireAuth>
+                    <WishlistPage />
+                  </RequireAuth>
+                }
+              />
+              <Route path="*" element={<NotFoundPage />} />
+            </Route>
+          </Routes>
+        </NotificationsProvider>
+      </ToastProvider>
     </AuthProvider>
   );
 }

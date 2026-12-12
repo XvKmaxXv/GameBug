@@ -114,6 +114,6 @@ describe("DocsPage", () => {
     expect(md).toContain("profile_bug_user");
     expect(md).toContain("8 adições");
     expect(md).toContain("1 MB");
-    expect(md).toContain("62 bugs");
+    expect(md).toContain("74 bugs");
   });
 });
