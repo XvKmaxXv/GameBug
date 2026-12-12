@@ -34,6 +34,12 @@ if ! curl -fsS -m 5 -o /dev/null "${BASE}/api/docs"; then
   exit 1
 fi
 
+# Sem keep-alive na API: numa conexão reaproveitada, o navegador reenviaria calado o POST da queda de conexão.
+if ! curl -sS -m 5 -o /dev/null -D - "${BASE}/api/health" | grep -qi '^connection: close'; then
+  echo "FALHOU: /api/health deveria responder com Connection: close"
+  exit 1
+fi
+
 # Login do qa_user e /api/auth/me com o token.
 login=$(curl -fsS -m 5 -H 'content-type: application/json' \
   -d '{"usuario":"qa_user","senha":"'"${TEST_USERS_PASSWORD:-gamebug123}"'"}' "${BASE}/api/auth/login") || {
