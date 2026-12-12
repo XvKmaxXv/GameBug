@@ -1,0 +1,191 @@
+import { Inject, Injectable, type NestMiddleware } from "@nestjs/common";
+import { MSG_FORA_DO_AR, MSG_MANUTENCAO, MSG_PAGAMENTO_FORA, type UnavailableMotivo } from "@gamebug/shared";
+import type { SessionIncident, TestSession } from "@prisma/client";
+import type { NextFunction, Request, Response } from "express";
+import { AccessTokenService } from "../auth/access-tokens";
+import { accessTokenFrom, refreshTokenFrom } from "../auth/cookies";
+import { RefreshTokenService } from "../auth/refresh-tokens";
+import { PROBLEM_TITLES } from "../common/problem-details.filter";
+import { REAL_NOW, type RealNow } from "../common/real-now";
+import { SLEEP, type Sleep } from "../common/sleep";
+import { ENV } from "../config/env.module";
+import type { Env } from "../config/env";
+import { PrismaService } from "../prisma/prisma.service";
+import { SessionsService } from "../sessions/sessions.service";
+import { IncidentsService } from "./incidents.service";
+
+/** Prefixos que nenhum incidente afeta. */
+const ISENTOS = ["/api/test/", "/api/health", "/api/docs", "/api/redoc", "/api/openapi"];
+
+/** As 7 rotas de pagamento do `pagamento_fora` (método + caminho, qualquer que seja o corpo). */
+const PAGAMENTO: readonly (readonly [method: string, path: RegExp])[] = [
+  ["POST", /^\/api\/checkout$/],
+  ["POST", /^\/api\/orders\/[^/]+\/pix\/confirm$/],
+  ["POST", /^\/api\/subscription$/],
+  ["PATCH", /^\/api\/subscription$/],
+  ["PUT", /^\/api\/subscription\/card$/],
+  ["POST", /^\/api\/subscription\/retry$/],
+  ["POST", /^\/api\/rentals\/[^/]+\/renew$/],
+];
+
+const MUTAVEIS = ["POST", "PUT", "PATCH", "DELETE"];
+
+const MENSAGENS: Readonly<Record<UnavailableMotivo, string>> = {
+  fora_do_ar: MSG_FORA_DO_AR,
+  manutencao: MSG_MANUTENCAO,
+  pagamento_fora: MSG_PAGAMENTO_FORA,
+};
+
+/** Caminho sem a query e sem a barra final. */
+function caminho(req: Request): string {
+  const path = req.originalUrl.split("?")[0] ?? "";
+  return path.length > 1 ? path.replace(/\/+$/, "") : path;
+}
+
+function isento(method: string, path: string): boolean {
+  if (method === "POST" && path === "/api/auth/login") return true;
+  return path === "/api/test" || ISENTOS.some((p) => path.startsWith(p));
+}
+
+/** Segundos que faltam para o fim, arredondados para cima, no mínimo 1. */
+export function retryAfter(fim: Date, agora: Date): number {
+  return Math.max(1, Math.ceil((fim.getTime() - agora.getTime()) / 1000));
+}
+
+/** Problem Details escrito direto: o middleware roda fora dos filtros de exceção do Nest. */
+function problem(res: Response, status: number, detail: string, extra: Record<string, unknown> = {}): void {
+  const body = { type: "about:blank", title: PROBLEM_TITLES[status], status, detail, ...extra };
+  res.status(status).type("application/problem+json").send(JSON.stringify(body));
+}
+
+/**
+ * Efeitos dos incidentes, antes de todas as rotas. Identifica a sessão pelo token (só lendo, sem marcar
+ * atividade) e aplica o efeito do incidente em andamento: 503, atraso ou queda da conexão.
+ * Sem sessão identificável, ou com a sessão revogada, passa direto.
+ */
+@Injectable()
+export class IncidentMiddleware implements NestMiddleware {
+  constructor(
+    private readonly incidents: IncidentsService,
+    private readonly accessTokens: AccessTokenService,
+    private readonly refreshTokens: RefreshTokenService,
+    private readonly sessions: SessionsService,
+    private readonly prisma: PrismaService,
+    @Inject(ENV) private readonly env: Env,
+    @Inject(SLEEP) private readonly sleep: Sleep,
+    @Inject(REAL_NOW) private readonly realNow: RealNow,
+  ) {}
+
+  async use(req: Request, res: Response, next: NextFunction): Promise<void> {
+    try {
+      await this.apply(req, res, next);
+    } catch (e) {
+      next(e);
+    }
+  }
+
+  private async apply(req: Request, res: Response, next: NextFunction): Promise<void> {
+    const path = caminho(req);
+    // 1. Rota isenta.
+    if (isento(req.method, path)) return next();
+    const session = await this.identify(req, path);
+    if (!session) return next();
+
+    const agora = this.realNow();
+    const atual = await this.incidents.current(session.id, agora);
+    const andamento = atual && this.incidents.status(atual, agora) === "em_andamento" ? atual : null;
+
+    // 2. Site fora do ar ou em manutenção.
+    if (andamento && (andamento.tipo === "fora_do_ar" || andamento.tipo === "manutencao")) {
+      return this.unavailable(res, andamento.tipo, andamento.fim, agora);
+    }
+
+    // 6. Primeira requisição depois de um fora_do_ar ou manutenção encerrado.
+    await this.afterOutage(session, agora);
+
+    // 3. Pagamento fora: só as rotas de pagamento.
+    if (
+      andamento?.tipo === "pagamento_fora" &&
+      PAGAMENTO.some(([m, p]) => m === req.method && p.test(path))
+    ) {
+      return this.unavailable(res, "pagamento_fora", andamento.fim, agora);
+    }
+
+    // 4. Lentidão.
+    const atraso = this.delay(andamento);
+    if (atraso > 0) await this.sleep(atraso);
+
+    // 5. Queda da conexão: a próxima ação que altera dados é processada, mas a resposta não sai.
+    if (andamento?.tipo === "queda_conexao" && MUTAVEIS.includes(req.method)) {
+      const chave = req.headers["idempotency-key"];
+      const { count } = await this.prisma.sessionIncident.updateMany({
+        where: { id: andamento.id, encerradoEm: null },
+        data: {
+          encerradoEm: agora,
+          fim: agora,
+          chaveCortada: typeof chave === "string" ? chave : null,
+        },
+      });
+      if (count === 1) this.cut(req, res);
+    }
+    return next();
+  }
+
+  /** Sessão pelo token de acesso (assinatura válida, mesmo vencido) ou, na renovação, pelo cookie de renovação. */
+  private async identify(req: Request, path: string): Promise<TestSession | null> {
+    const token = accessTokenFrom(req);
+    const claims = token ? await this.accessTokens.verify(token) : null;
+    if (claims) {
+      const session = await this.sessions.findAlive(claims.sid);
+      if (session && session.username === claims.sub) return session;
+    }
+    if (path === "/api/auth/refresh") {
+      const raw = refreshTokenFrom(req);
+      const sessionId = raw ? await this.refreshTokens.sessionIdOf(raw) : null;
+      if (sessionId) return this.sessions.findAlive(sessionId);
+    }
+    return null;
+  }
+
+  private unavailable(res: Response, motivo: UnavailableMotivo, fim: Date, agora: Date): void {
+    res.setHeader("Retry-After", String(retryAfter(fim, agora)));
+    problem(res, 503, MENSAGENS[motivo], { motivo });
+  }
+
+  /** Atraso desta requisição: o da lentidão em andamento. */
+  private delay(andamento: SessionIncident | null): number {
+    return andamento?.tipo === "lentidao" ? (andamento.atrasoMs ?? 0) : 0;
+  }
+
+  /**
+   * Marca, uma vez só, os fora_do_ar e manutenções já encerrados (quem grava `posQuedaAplicado` ganha).
+   * Sem bug, é só a marca.
+   */
+  private async afterOutage(session: TestSession, agora: Date): Promise<void> {
+    const encerrados = await this.prisma.sessionIncident.findMany({
+      where: {
+        sessionId: session.id,
+        tipo: { in: ["fora_do_ar", "manutencao"] },
+        posQuedaAplicado: false,
+        OR: [{ encerradoEm: { not: null } }, { fim: { lte: agora } }],
+      },
+      select: { id: true, inicio: true, fim: true },
+    });
+    for (const row of encerrados) {
+      await this.prisma.sessionIncident.updateMany({
+        where: { id: row.id, posQuedaAplicado: false },
+        data: { posQuedaAplicado: true },
+      });
+    }
+  }
+
+  /** A rota roda normalmente, mas nada é escrito: no fim, o socket é destruído sem resposta. */
+  private cut(req: Request, res: Response): void {
+    res.writeHead = () => res;
+    res.write = () => true;
+    res.end = () => {
+      req.socket.destroy();
+      return res;
+    };
+  }
+}

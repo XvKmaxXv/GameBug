@@ -1,4 +1,4 @@
-import { Module } from "@nestjs/common";
+import { type MiddlewareConsumer, Module, type NestModule } from "@nestjs/common";
 import { LoggerModule } from "nestjs-pino";
 import { EnvModule, ENV } from "./config/env.module";
 import type { Env } from "./config/env";
@@ -8,6 +8,7 @@ import { AuthModule } from "./auth/auth.module";
 import { CatalogModule } from "./catalog/catalog.module";
 import { CommerceModule } from "./commerce/commerce.module";
 import { BugsModule } from "./bugs/bugs.module";
+import { IncidentMiddleware } from "./incidents/incident.middleware";
 import { IncidentsModule } from "./incidents/incidents.module";
 import { ProfileModule } from "./profile/profile.module";
 import { PrismaModule } from "./prisma/prisma.module";
@@ -61,4 +62,10 @@ function canResolve(id: string): boolean {
   ],
   controllers: [HealthController],
 })
-export class AppModule {}
+export class AppModule implements NestModule {
+  /** Os efeitos dos incidentes valem antes de todas as rotas (o middleware decide o que é isento). */
+  configure(consumer: MiddlewareConsumer): void {
+    // "{*splat}" é o "todas as rotas" do path-to-regexp 8 (Nest 11), sem o aviso de rota legada do "*".
+    consumer.apply(IncidentMiddleware).forRoutes("{*splat}");
+  }
+}

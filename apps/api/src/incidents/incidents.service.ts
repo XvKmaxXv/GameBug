@@ -77,10 +77,11 @@ export class IncidentsService {
     return null;
   }
 
+  /** Encerra surpresas que não chegaram a valer: não há queda depois delas (`posQuedaAplicado`). */
   private encerrar(ids: string[], agora: Date): Promise<unknown> {
     return this.prisma.sessionIncident.updateMany({
       where: { id: { in: ids } },
-      data: { encerradoEm: agora },
+      data: { encerradoEm: agora, posQuedaAplicado: true },
     });
   }
 

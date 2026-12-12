@@ -48,6 +48,7 @@ import { ProblemException } from "../common/problem-details.filter";
 import { SLEEP, type Sleep } from "../common/sleep";
 import { ENV } from "../config/env.module";
 import type { Env } from "../config/env";
+import { IncidentsService } from "../incidents/incidents.service";
 import { PrismaService } from "../prisma/prisma.service";
 import { SandboxRegistry } from "../sandbox/sandbox.registry";
 import {
@@ -152,6 +153,7 @@ export class SubscriptionService implements OnModuleInit {
     private readonly sandbox: SandboxRegistry,
     @Inject(ENV) private readonly env: Env,
     @Inject(SLEEP) private readonly sleep: Sleep,
+    private readonly incidents: IncidentsService,
   ) {}
 
   /** Reset da caixa de areia: apaga cobranças e assinaturas (o teste grátis volta a valer). */
@@ -183,6 +185,8 @@ export class SubscriptionService implements OnModuleInit {
       FOR UPDATE`;
     if (!travada) return null;
     let row = await db.subscription.findUniqueOrThrow({ where: { id: travada.id } });
+    // Cobranças esperam o fim do incidente: a próxima leitura depois dele cobra com as mesmas datas.
+    if (await this.incidents.chargesHeld(session.id)) return row;
     const agora = now(session);
     const chegou = (dia: string) => brasiliaMidnight(dia).getTime() <= agora.getTime();
 
