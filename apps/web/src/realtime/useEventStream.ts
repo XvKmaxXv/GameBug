@@ -21,12 +21,13 @@ function dados<T>(evento: Event): T | null {
 }
 
 /**
- * Mantém um `EventSource` aberto em `url` (null = fechado). O navegador reconecta sozinho, com o
+ * Mantém um `EventSource` aberto em `url` (null = fechado), um por `chave` (a sessão): trocar de sessão
+ * fecha o canal da anterior e abre outro, do zero. O navegador reconecta sozinho, com o
  * `Last-Event-ID`. Quando ele desiste (a reconexão respondeu 503 ou 401), a tela confere a sessão
  * (`/auth/me`, que renova o token) e reabre o canal com `?ultimo=` depois de `NOVA_TENTATIVA_MS`; se a
  * sessão acabou, para (o `AuthProvider` trata a expiração e o `url` vira null).
  */
-export function useEventStream(url: string | null, handlers: StreamHandlers): void {
+export function useEventStream(url: string | null, chave: string | null, handlers: StreamHandlers): void {
   const ref = useRef(handlers);
   ref.current = handlers;
 
@@ -84,5 +85,5 @@ export function useEventStream(url: string | null, handlers: StreamHandlers): vo
       clearTimeout(espera);
       fonte?.close();
     };
-  }, [url]);
+  }, [url, chave]);
 }

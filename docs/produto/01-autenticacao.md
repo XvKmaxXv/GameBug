@@ -14,11 +14,12 @@ Esta página define como se entra e se sai do GameBug e como a sessão se compor
 - O nome de usuário é comparado **exatamente**: `QA_USER`, ou `qa_user` com espaços antes ou depois, não entram.
 - A lista de usuários de teste e a senha comum estão no [Guia de teste](/docs/90-guia-de-teste).
 
-### Seed (só para o `chaos_user`)
+### Seed (só para o `chaos_user` e o `unstable_user`)
 
 - A tela tem a seção **"Opções de teste"**, com o campo opcional **"Seed (só chaos_user e unstable_user)"**. Na API, é o campo `seed` do login.
-- A seed tem de 1 a 32 caracteres: letras, números, `_` e `-`. Seed inválida → **422**.
-- Para os outros usuários, a seed é ignorada.
+- No `chaos_user`, a seed sorteia os bugs da sessão e a agenda de incidentes de surpresa; no `unstable_user`, só a agenda de incidentes de surpresa. Sem seed, o site gera uma, que aparece em `GET /api/auth/me`.
+- A seed tem de 1 a 32 caracteres: letras, números, `_` e `-`. Seed inválida → **422**, para qualquer usuário.
+- Para os outros usuários, uma seed válida é ignorada: a sessão não tem seed (`seed: null` em `GET /api/auth/me`).
 
 ## Login
 

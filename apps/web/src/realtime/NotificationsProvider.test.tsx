@@ -8,12 +8,17 @@ import { ligarVariacoes, logado, ME_QA } from "@/catalog/test-utils";
 import { LIVE_OFF, REPLAY_ALL } from "@/presentation/ids";
 import { mockApi } from "@/test/api";
 import { FakeEventSource } from "@/test/event-source";
-import { useIncidentEvents } from "./NotificationsProvider";
+import { useIncidentEvents, useNotifications } from "./NotificationsProvider";
 import { ComNotificacoes, lista, notificacao } from "./test-notifications";
 
 function UltimoIncidente() {
   const e = useIncidentEvents();
   return <p>incidente: {e ? `${e.tipo} ${e.status}` : "nenhum"}</p>;
+}
+
+function Contagem() {
+  const { lista } = useNotifications();
+  return <p>não lidas: {lista ? lista.nao_lidas : "-"}</p>;
 }
 
 function arvore(auth: Partial<AuthValue>, client: QueryClient) {
@@ -24,6 +29,7 @@ function arvore(auth: Partial<AuthValue>, client: QueryClient) {
         <MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
           <ComNotificacoes>
             <UltimoIncidente />
+            <Contagem />
           </ComNotificacoes>
         </MemoryRouter>
       </AuthContext.Provider>
@@ -64,6 +70,45 @@ describe("NotificationsProvider", () => {
     rerender({ status: "anonimo", me: null });
     expect(canal().readyState).toBe(FakeEventSource.CLOSED);
     expect(FakeEventSource.instances).toHaveLength(1);
+  });
+
+  test("login com outro usuário sem sair: fecha o canal da sessão anterior, abre outro e relista", async () => {
+    let itens = [notificacao(1), notificacao(2)];
+    const fetchMock = mockApi({
+      "GET /notifications": () => ({ status: 200, body: lista(itens) }),
+      "GET /auth/me": { status: 200, body: ME_QA },
+    });
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const r = render(arvore(logado, client));
+    expect(await screen.findByText("não lidas: 2")).toBeInTheDocument();
+    const deA = canal();
+    act(() => deA.emitOpen());
+    act(() =>
+      deA.emit("incidente", {
+        tipo: "fora_do_ar",
+        aviso_em: null,
+        inicio: "x",
+        fim: "y",
+        status: "em_andamento",
+      }),
+    );
+    act(() => deA.emit("notificacao", notificacao(3), "3"));
+    expect(screen.getByText("Pedido GB-0003 confirmado")).toBeInTheDocument();
+
+    itens = [];
+    const meB = { ...ME_QA, sessao: { ...ME_QA.sessao, id: "0b6c3f1e-2a4d-4e8b-9c7f-5d1a2b3c4d5e" } };
+    r.rerender(arvore({ status: "logado", me: meB }, client));
+
+    expect(deA.readyState).toBe(FakeEventSource.CLOSED);
+    expect(FakeEventSource.instances).toHaveLength(2);
+    expect(canal()).not.toBe(deA);
+    expect(screen.getByText("incidente: nenhum")).toBeInTheDocument();
+    expect(await screen.findByText("não lidas: 0")).toBeInTheDocument();
+    expect(listagens(fetchMock)).toBe(2);
+    // O canal da sessão nova entrega e vira toast.
+    act(() => canal().emitOpen());
+    act(() => canal().emit("notificacao", notificacao(4), "1"));
+    expect(screen.getByText("Pedido GB-0004 confirmado")).toBeInTheDocument();
   });
 
   test("visitante sem login: sem canal e sem listagem", () => {

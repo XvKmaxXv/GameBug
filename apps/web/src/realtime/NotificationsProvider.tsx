@@ -79,11 +79,17 @@ export function NotificationsProvider({ children }: { children: ReactNode }) {
     enabled: sessao !== null,
   });
 
-  // Troca de sessão (login, saída, expiração): esquece o que era da anterior.
+  // Troca de sessão (login com outro usuário, saída, expiração): esquece o que era da anterior. De uma
+  // sessão direto para outra, a listagem volta ao estado inicial e é relida já com a nova.
+  const sessaoAnterior = useRef(sessao);
   useEffect(() => {
+    if (sessaoAnterior.current === sessao) return;
+    const anterior = sessaoAnterior.current;
+    sessaoAnterior.current = sessao;
     mostradas.current = new Set();
     setIncidente(null);
-    return () => client.removeQueries({ queryKey: NOTIFICATIONS_KEY });
+    if (sessao === null) client.removeQueries({ queryKey: NOTIFICATIONS_KEY });
+    else if (anterior !== null) void client.resetQueries({ queryKey: NOTIFICATIONS_KEY });
   }, [client, sessao]);
 
   const mostrar = (n: AppNotification) => {
@@ -91,7 +97,7 @@ export function NotificationsProvider({ children }: { children: ReactNode }) {
     toast({ titulo: n.titulo, mensagem: n.mensagem, urgente: n.tipo === "manutencao_programada" });
   };
 
-  useEventStream(sessao ? STREAM_URL : null, {
+  useEventStream(sessao ? STREAM_URL : null, sessao, {
     onOpen: (reconexao) => {
       if (!reconexao) return;
       // Reconexão: relista, para o contador ficar certo.
