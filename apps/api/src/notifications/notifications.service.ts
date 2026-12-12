@@ -1,4 +1,4 @@
-import { HttpStatus, Inject, Injectable, type OnModuleInit } from "@nestjs/common";
+import { HttpStatus, Inject, Injectable, Logger, type OnModuleInit } from "@nestjs/common";
 import {
   type AppNotification,
   MSG_NOTIFICACAO_NAO_ENCONTRADA,
@@ -58,6 +58,7 @@ const semSeq = ({ seq: _seq, ...n }: StoredNotification): AppNotification => n;
  */
 @Injectable()
 export class NotificationsService implements OnModuleInit {
+  private readonly logger = new Logger(NotificationsService.name);
   private readonly listeners: NotificationCreatedListener[] = [];
 
   constructor(
@@ -124,13 +125,17 @@ export class NotificationsService implements OnModuleInit {
 
     const input: NoticeInput = {
       avisos: prefs.avisos,
-      // Ativo: nem encerrado nem agendado, e que venceu (ou vence) depois do início da sessão. O aluguel inicial
-      // que já tinha vencido antes do login não vira aviso.
+      // Ativo: nem encerrado nem agendado, e que vence depois da criação do estado inicial da compra
+      // (`commerceInitAt`, hora do relógio do produto). O aluguel inicial que já tinha vencido não vira aviso.
       rentals: rentals.map((r) => ({
         id: r.id,
         jogo: r.game.nome,
         venceEm: r.venceEm,
-        ativo: r.encerradoEm === null && r.comecaEm <= agora && r.venceEm >= fresh.startedAt,
+        ativo:
+          r.encerradoEm === null &&
+          r.comecaEm <= agora &&
+          fresh.commerceInitAt !== null &&
+          r.venceEm >= fresh.commerceInitAt,
       })),
       trial:
         sub?.status === "teste"
@@ -149,7 +154,7 @@ export class NotificationsService implements OnModuleInit {
         valor: c.valorCentavos / 100,
         status: c.status,
       })),
-      // Os pedidos do estado inicial (GB-0001 a GB-0003) têm data retroativa, anterior à criação do estado.
+      // Os pedidos do estado inicial (GB-0001 a GB-0003) têm data retroativa, anterior à criação do estado (`commerceInitAt`, relógio do produto).
       paidOrders: pedidos
         .filter((o) => fresh.commerceInitAt !== null && o.createdAt >= fresh.commerceInitAt)
         .map((o) => ({ id: o.id, numero: o.numero })),
@@ -207,6 +212,17 @@ export class NotificationsService implements OnModuleInit {
     agora: Date,
   ): Promise<{ chave: string; notificacao: StoredNotification }[]> {
     if (drafts.length === 0) return [];
+    // Leitura simples antes de travar: nas leituras repetidas (canal a cada 5 s) quase nunca há nada novo.
+    const jaExistem = new Set(
+      (
+        await this.prisma.sessionNotification.findMany({
+          where: { sessionId, chave: { in: drafts.map((d) => d.chave) } },
+          select: { chave: true },
+        })
+      ).map((e) => e.chave),
+    );
+    const novos = drafts.filter((d) => !jaExistem.has(d.chave));
+    if (novos.length === 0) return [];
     return this.prisma.$transaction(async (tx) => {
       const [linha] = await tx.$queryRaw<{ notification_seq: number }[]>`
         SELECT notification_seq FROM test_sessions WHERE id = ${sessionId}::uuid FOR UPDATE`;
@@ -214,14 +230,14 @@ export class NotificationsService implements OnModuleInit {
       const existentes = new Set(
         (
           await tx.sessionNotification.findMany({
-            where: { sessionId, chave: { in: drafts.map((d) => d.chave) } },
+            where: { sessionId, chave: { in: novos.map((d) => d.chave) } },
             select: { chave: true },
           })
         ).map((e) => e.chave),
       );
       let seq = linha.notification_seq;
       const criadas: { chave: string; notificacao: StoredNotification }[] = [];
-      for (const d of drafts) {
+      for (const d of novos) {
         if (existentes.has(d.chave)) continue;
         existentes.add(d.chave);
         seq += 1;
@@ -269,11 +285,14 @@ export class NotificationsService implements OnModuleInit {
         }
       }
     }
-    for (const e of emails) {
+    for (const email of emails) {
       try {
-        await this.inbox.send(e);
-      } catch {
+        await this.inbox.send(email);
+      } catch (e) {
         // A notificação já está gravada; a falha da caixa de e-mail não a desfaz.
+        this.logger.warn(
+          `E-mail "${email.subject}" não enviado: ${e instanceof Error ? e.message : String(e)}`,
+        );
       }
     }
   }

@@ -123,7 +123,7 @@ export class CommerceState implements OnModuleInit {
       await tx.testSession.update({
         where: { id: session.id },
         data: {
-          commerceInitAt: new Date(),
+          commerceInitAt: now(session),
           ...(session.accountId === null ? { orderSeq: INITIAL_LIBRARY_SLUGS.length + 1 } : {}),
         },
       });

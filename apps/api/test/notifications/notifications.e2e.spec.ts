@@ -101,6 +101,18 @@ describe("notificações", () => {
     expect(await c.lista()).toEqual({ itens: [], nao_lidas: 0 });
   });
 
+  it("relógio já avançado antes da primeira leitura: os pedidos e aluguéis iniciais continuam sem aviso", async () => {
+    await c.avancar({ dias: 10 });
+    expect(await c.lista()).toEqual({ itens: [], nao_lidas: 0 });
+  });
+
+  it("reset com o relógio já avançado: o estado inicial refeito não gera aviso", async () => {
+    await c.lista();
+    await c.avancar({ dias: 10 });
+    expect((await c.reset()).status).toBeLessThan(300);
+    expect(await c.lista()).toEqual({ itens: [], nao_lidas: 0 });
+  });
+
   it("pagar com cartão aprovado gera pedido_confirmado com o link do pedido", async () => {
     const pedido = await c.comprar(VALE);
     const l = await c.lista();
