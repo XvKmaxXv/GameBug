@@ -85,7 +85,8 @@ function renovar(): Promise<Response> {
   return renovando;
 }
 
-function retryAfterSeconds(response: Response): number {
+/** Segundos do cabeçalho `Retry-After` (0 se ausente ou inválido). */
+export function retryAfterSeconds(response: Response): number {
   const value = Number(response.headers.get("Retry-After"));
   return Number.isFinite(value) && value > 0 ? value : 0;
 }

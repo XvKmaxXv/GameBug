@@ -5,7 +5,7 @@ import { useForm } from "react-hook-form";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { z } from "zod";
 import { apiFetch, ApiError } from "@/api/client";
-import { errorMessage } from "@/api/errors";
+import { errorMessage, isRetryable } from "@/api/errors";
 import { useAuth } from "@/auth/AuthProvider";
 import { fetchGame, fetchReviews, postReview } from "@/catalog/api";
 import { useCoverSlug } from "@/catalog/GameCard";
@@ -17,6 +17,7 @@ import { useCart } from "@/commerce/useCart";
 import { Gallery } from "@/components/Gallery";
 import { inputClass } from "@/components/Field";
 import { Button } from "@/components/ui/button";
+import { SlowHint } from "@/incidents/SlowHint";
 import { t } from "@/i18n/pt-BR";
 import { WishlistButton } from "@/wishlist/WishlistButton";
 import { cn } from "@/lib/utils";
@@ -343,7 +344,7 @@ function BotaoComprar({ jogo, logado }: { jogo: GameDetail; logado: boolean }) {
   const navigate = useNavigate();
   const carrinho = useCart();
   const [enviando, setEnviando] = useState(false);
-  const [aviso, setAviso] = useState<{ ok: boolean; texto: string } | null>(null);
+  const [aviso, setAviso] = useState<{ ok: boolean; texto: string; repetivel?: boolean } | null>(null);
 
   useEffect(() => setAviso(null), [jogo.slug]);
 
@@ -366,7 +367,7 @@ function BotaoComprar({ jogo, logado }: { jogo: GameDetail; logado: boolean }) {
       await carrinho.adicionar(jogo.id);
       setAviso({ ok: true, texto: t.detalhe.adicionado });
     } catch (e) {
-      setAviso({ ok: false, texto: errorMessage(e) });
+      setAviso({ ok: false, texto: errorMessage(e), repetivel: isRetryable(e) });
     } finally {
       setEnviando(false);
     }
@@ -410,6 +411,12 @@ function BotaoComprar({ jogo, logado }: { jogo: GameDetail; logado: boolean }) {
           {aviso.texto}
         </p>
       )}
+      {aviso?.repetivel && !inativo && (
+        <Button type="button" variant="outline" className="self-start" onClick={() => void comprar()}>
+          {t.incidentes.tentarDeNovo}
+        </Button>
+      )}
+      <SlowHint ativo={enviando} />
     </>
   );
 }

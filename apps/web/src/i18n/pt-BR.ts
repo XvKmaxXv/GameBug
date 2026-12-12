@@ -308,6 +308,14 @@ export const t = {
   conexao: {
     semResposta: "Não foi possível falar com o servidor. Verifique sua conexão e tente de novo.",
   },
+  incidentes: {
+    titulo: { fora_do_ar: "O GameBug está fora do ar", manutencao: "Estamos em manutenção" },
+    tentaremos: (segundos: number) => `Tentaremos de novo em ${segundos} s`,
+    tentarDeNovo: "Tentar de novo",
+    voltou: "Conexão restabelecida.",
+    manutencaoEm: (segundos: number) => `Manutenção em ${segundos} s`,
+    demorando: "Isso está demorando mais que o normal.",
+  },
   notificacoes: {
     titulo: "Notificações",
     naoLidas: (n: number) => (n === 1 ? "1 não lida" : `${n} não lidas`),

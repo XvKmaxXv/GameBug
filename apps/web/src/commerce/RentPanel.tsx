@@ -1,10 +1,11 @@
 import { addDays, brasiliaDay, formatDayBr, type GameDetail } from "@gamebug/shared";
 import { useId, useState } from "react";
 import { Link } from "react-router-dom";
-import { fieldErrors, errorMessage } from "@/api/errors";
+import { fieldErrors, errorMessage, isRetryable } from "@/api/errors";
 import { formatBRL } from "@/catalog/Price";
 import { DateField } from "@/components/DateField";
 import { Button } from "@/components/ui/button";
+import { SlowHint } from "@/incidents/SlowHint";
 import { t } from "@/i18n/pt-BR";
 import { DAYS_OPEN } from "@/presentation/ids";
 import { useVariant } from "@/presentation/useVariant";
@@ -38,6 +39,7 @@ function Corpo({ jogo, hoje }: { jogo: GameDetail; hoje: string }) {
   const [servPeriodo, setServPeriodo] = useState<string>();
   const [servInicio, setServInicio] = useState<string>();
   const [geral, setGeral] = useState<string>();
+  const [repetivel, setRepetivel] = useState(false);
 
   const max = addDays(hoje, LIMITE_INICIO);
   let erroInicio: string | undefined;
@@ -56,6 +58,7 @@ function Corpo({ jogo, hoje }: { jogo: GameDetail; hoje: string }) {
     setServPeriodo(undefined);
     setServInicio(undefined);
     setGeral(undefined);
+    setRepetivel(false);
     if (erroPeriodo || (!atual && erroInicio)) return;
     if (dias === null) return;
     setEnviando(true);
@@ -67,7 +70,10 @@ function Corpo({ jogo, hoje }: { jogo: GameDetail; hoje: string }) {
       const campos = fieldErrors(e);
       setServPeriodo(campos["dias"]);
       setServInicio(campos["inicio"]);
-      if (!campos["dias"] && !campos["inicio"]) setGeral(errorMessage(e));
+      if (!campos["dias"] && !campos["inicio"]) {
+        setGeral(errorMessage(e));
+        setRepetivel(isRetryable(e));
+      }
     } finally {
       setEnviando(false);
     }
@@ -150,6 +156,17 @@ function Corpo({ jogo, hoje }: { jogo: GameDetail; hoje: string }) {
           {geral}
         </p>
       )}
+      {geral && repetivel && (
+        <Button
+          type="button"
+          variant="outline"
+          disabled={enviando}
+          onClick={() => void enviar()}
+          className="self-start"
+        >
+          {t.incidentes.tentarDeNovo}
+        </Button>
+      )}
 
       <Button type="button" disabled={enviando} onClick={() => void enviar()} className="self-start">
         {atual
@@ -160,6 +177,7 @@ function Corpo({ jogo, hoje }: { jogo: GameDetail; hoje: string }) {
             ? t.aluguel.adicionando
             : t.aluguel.adicionar}
       </Button>
+      <SlowHint ativo={enviando} />
     </section>
   );
 }

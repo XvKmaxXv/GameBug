@@ -5,6 +5,7 @@ import { useForm, type UseFormRegisterReturn } from "react-hook-form";
 import { maskCard, maskCvv, maskExpiry } from "@/commerce/masks";
 import { Field } from "@/components/Field";
 import { Button } from "@/components/ui/button";
+import { SlowHint } from "@/incidents/SlowHint";
 import { t } from "@/i18n/pt-BR";
 import { CONFIRM_SLOW } from "@/presentation/ids";
 import { useVariant } from "@/presentation/useVariant";
@@ -32,10 +33,12 @@ interface CardFormProps {
   readonly onSubmit: (cartao: SubscriptionCard) => Promise<void>;
   /** Erro da última tentativa: 422 vira erro no campo (`cartao.numero`...), o resto vira alerta. */
   readonly erroServidor?: ProblemDetails | undefined;
+  /** O erro foi sem resposta ou 503: o alerta ganha "Tentar de novo", que envia os mesmos dados. */
+  readonly podeRepetir?: boolean;
 }
 
 /** Formulário de cartão da assinatura: as mesmas regras e máscaras do checkout, sem parcelas. */
-export function CardForm({ resumo, botao, onSubmit, erroServidor }: CardFormProps) {
+export function CardForm({ resumo, botao, onSubmit, erroServidor, podeRepetir = false }: CardFormProps) {
   const envioLivre = useVariant(CONFIRM_SLOW);
   const [enviando, setEnviando] = useState(false);
   const {
@@ -129,6 +132,17 @@ export function CardForm({ resumo, botao, onSubmit, erroServidor }: CardFormProp
           {alerta}
         </p>
       )}
+      {alerta && podeRepetir && (
+        <Button
+          type="button"
+          variant="outline"
+          className="self-start"
+          disabled={enviando && !envioLivre}
+          onClick={() => void handleSubmit(enviar)()}
+        >
+          {t.incidentes.tentarDeNovo}
+        </Button>
+      )}
       <Button
         type="submit"
         data-testid="assinatura-confirmar"
@@ -137,6 +151,7 @@ export function CardForm({ resumo, botao, onSubmit, erroServidor }: CardFormProp
       >
         {enviando && !envioLivre ? t.assinatura.assinando : botao}
       </Button>
+      <SlowHint ativo={enviando && !envioLivre} />
     </form>
   );
 }

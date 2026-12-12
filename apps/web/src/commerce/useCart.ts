@@ -1,6 +1,7 @@
 import type { Cart, PatchCartItem } from "@gamebug/shared";
 import { useEffect } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { NetworkError } from "@/api/client";
 import { useAuth } from "@/auth/AuthProvider";
 import {
   addRental,
@@ -55,9 +56,15 @@ export function useCart() {
   const query = useQuery({ queryKey: CART_KEY, queryFn: fetchCart, enabled: status === "logado" });
 
   const gravar = async (chamada: Promise<Cart>) => {
-    const cart = await chamada;
-    client.setQueryData(CART_KEY, cart);
-    return cart;
+    try {
+      const cart = await chamada;
+      client.setQueryData(CART_KEY, cart);
+      return cart;
+    } catch (e) {
+      // Sem resposta, a ação pode ter sido gravada: relê tudo antes que a pessoa tente de novo.
+      if (e instanceof NetworkError) void client.invalidateQueries();
+      throw e;
+    }
   };
 
   return {

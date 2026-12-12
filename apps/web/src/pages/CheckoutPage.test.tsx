@@ -1,4 +1,4 @@
-import type { Cart } from "@gamebug/shared";
+import { MSG_FORA_DO_AR, MSG_PAGAMENTO_FORA, type Cart } from "@gamebug/shared";
 import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useQueryClient, type QueryClient } from "@tanstack/react-query";
@@ -7,7 +7,9 @@ import { afterEach, describe, expect, test, vi } from "vitest";
 import { ligarVariacoes, logado, renderComAuth } from "@/catalog/test-utils";
 import { cart } from "@/commerce/test-cart";
 import { WISHLIST_KEY } from "@/wishlist/api";
+import { IncidentOverlay } from "@/incidents/IncidentOverlay";
 import { ERRORS_PLAIN, EXPIRY_LOOSE, PAY_OPEN } from "@/presentation/ids";
+import { ToastProvider, Toaster } from "@/realtime/Toaster";
 import { mockApi, problem, sentBody } from "@/test/api";
 import { CheckoutPage } from "./CheckoutPage";
 
@@ -55,6 +57,28 @@ function abrir() {
     "/checkout",
   );
 }
+
+/** O checkout dentro do aviso de indisponibilidade, como no layout do site. */
+function abrirNoLayout() {
+  return renderComAuth(
+    <ToastProvider>
+      <IncidentOverlay>
+        <Routes>
+          <Route path="/checkout" element={<CheckoutPage />} />
+          <Route path="/pedidos/:id" element={<Pedido />} />
+        </Routes>
+      </IncidentOverlay>
+      <Toaster />
+    </ToastProvider>,
+    logado,
+    "/checkout",
+  );
+}
+
+const indisponivel = (motivo: "fora_do_ar" | "pagamento_fora", detail: string) => ({
+  status: 503,
+  body: { type: "about:blank", title: "Serviço indisponível", status: 503, detail, motivo },
+});
 
 const brl = (v: string) => new RegExp(v.replace("$", "\\$").replace(/ /g, "\\s"));
 const esperar = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -533,5 +557,97 @@ describe("CheckoutPage", () => {
     await userEvent.click(screen.getByRole("button", { name: "Pagar" }));
     await screen.findByText(/pedido \/pedidos\/px1/);
     await waitFor(() => expect(cliente!.getQueryState(WISHLIST_KEY)?.isInvalidated).toBe(true));
+  });
+  test("503 de pagamento fora: alerta com a mensagem, campos preenchidos e Tentar de novo com a mesma chave", async () => {
+    let n = 0;
+    const fetchMock = mockApi({
+      "GET /cart": { status: 200, body: cart([A]) },
+      "POST /checkout": () =>
+        n++ === 0
+          ? indisponivel("pagamento_fora", MSG_PAGAMENTO_FORA)
+          : { status: 201, body: { id: "p9", status: "pago" } },
+    });
+    abrir();
+    await preencherComprador();
+    await preencherCartao();
+    await userEvent.click(screen.getByRole("button", { name: "Pagar" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent(MSG_PAGAMENTO_FORA);
+    expect(campo("Nome completo")).toHaveValue("Ana Souza");
+    expect(campo("Número do cartão")).toHaveValue("4111 1111 1111 1111");
+    await userEvent.click(screen.getByRole("button", { name: "Tentar de novo" }));
+    await screen.findByText(/pedido \/pedidos\/p9/);
+    const [um, dois] = chamadasCheckout(fetchMock);
+    expect(chave(dois![1])).toBe(chave(um![1]));
+    expect(sentBody(fetchMock, fetchMock.mock.calls.indexOf(dois!))).toEqual(
+      sentBody(fetchMock, fetchMock.mock.calls.indexOf(um!)),
+    );
+  });
+
+  test("sem resposta do servidor: o texto de conexão e Tentar de novo com a mesma chave", async () => {
+    const fetchMock = mockApi({
+      "GET /cart": { status: 200, body: cart([A]) },
+      "POST /checkout": { status: 201, body: { id: "p6", status: "pago" } },
+    });
+    const base = fetchMock.getMockImplementation()!;
+    let falhou = false;
+    fetchMock.mockImplementation(async (url, init) => {
+      if (url === "/api/checkout" && !falhou) {
+        falhou = true;
+        throw new TypeError("Failed to fetch");
+      }
+      return base(url, init);
+    });
+    abrir();
+    await preencherComprador();
+    await preencherCartao();
+    await userEvent.click(screen.getByRole("button", { name: "Pagar" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Não foi possível falar com o servidor. Verifique sua conexão e tente de novo.",
+    );
+    await userEvent.click(screen.getByRole("button", { name: "Tentar de novo" }));
+    await screen.findByText(/pedido \/pedidos\/p6/);
+    const [um, dois] = chamadasCheckout(fetchMock);
+    expect(chave(dois![1])).toBe(chave(um![1]));
+  });
+
+  test("site fora do ar no meio do checkout: o aviso cobre a tela e, na volta, os campos continuam preenchidos", async () => {
+    mockApi({
+      "GET /cart": { status: 200, body: cart([A]) },
+      "POST /checkout": indisponivel("fora_do_ar", MSG_FORA_DO_AR),
+      "GET /auth/me": { status: 200, body: {} },
+    });
+    abrirNoLayout();
+    await preencherComprador();
+    await preencherCartao();
+    await userEvent.click(screen.getByRole("button", { name: "Pagar" }));
+    const cobertura = (await screen.findByText("O GameBug está fora do ar")).closest(
+      "[role=alert]",
+    ) as HTMLElement;
+    expect(cobertura).toHaveTextContent(MSG_FORA_DO_AR);
+    await userEvent.click(within(cobertura).getByRole("button", { name: "Tentar de novo" }));
+    expect(await screen.findByText("Conexão restabelecida.")).toBeInTheDocument();
+    expect(screen.queryByText("O GameBug está fora do ar")).toBeNull();
+    expect(campo("Nome completo")).toHaveValue("Ana Souza");
+    expect(campo("CPF")).toHaveValue("529.982.247-25");
+    expect(campo("Número do cartão")).toHaveValue("4111 1111 1111 1111");
+    expect(campo("CVV")).toHaveValue("123");
+  });
+
+  test("Pagar sem resposta por 5 s mostra a dica de lentidão", async () => {
+    const { soltar } = checkoutSegurado([{ status: 201, body: { id: "p7", status: "pago" } }]);
+    abrir();
+    await preencherComprador();
+    await preencherCartao();
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    fireEvent.click(screen.getByRole("button", { name: "Pagar" }));
+    await act(() => vi.advanceTimersByTimeAsync(0));
+    expect(screen.getByRole("button", { name: "Processando..." })).toBeDisabled();
+    await act(() => vi.advanceTimersByTimeAsync(4900));
+    expect(screen.queryByText("Isso está demorando mais que o normal.")).toBeNull();
+    await act(() => vi.advanceTimersByTimeAsync(100));
+    expect(screen.getByRole("status")).toHaveTextContent("Isso está demorando mais que o normal.");
+    vi.useRealTimers();
+    soltar();
+    await screen.findByText(/pedido \/pedidos\/p7/);
   });
 });

@@ -1,12 +1,13 @@
 import { addDays, brasiliaDay, formatDayBr, type Cart, type CartItem } from "@gamebug/shared";
 import { useState, type FormEvent } from "react";
 import { Link } from "react-router-dom";
-import { errorMessage, fieldErrors } from "@/api/errors";
+import { errorMessage, fieldErrors, isRetryable } from "@/api/errors";
 import { formatBRL, Price } from "@/catalog/Price";
 import { useCart } from "@/commerce/useCart";
 import { DateField } from "@/components/DateField";
 import { inputClass } from "@/components/Field";
 import { Button } from "@/components/ui/button";
+import { SlowHint } from "@/incidents/SlowHint";
 import { t } from "@/i18n/pt-BR";
 import { APPLY_QUIET, DAYS_OPEN, TOTAL_LAZY } from "@/presentation/ids";
 import { useVariant } from "@/presentation/useVariant";
@@ -26,23 +27,31 @@ function Cupom({
   const [texto, setTexto] = useState("");
   const [enviando, setEnviando] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
+  const [repetivel, setRepetivel] = useState(false);
 
-  const enviar = async (e: FormEvent) => {
-    e.preventDefault();
+  const aplicarCodigo = async () => {
     setErro(null);
+    setRepetivel(false);
     setEnviando(true);
     try {
       await aplicar(texto);
       setTexto("");
     } catch (err) {
       setErro(errorMessage(err));
+      setRepetivel(isRetryable(err));
     } finally {
       setEnviando(false);
     }
   };
 
+  const enviar = (e: FormEvent) => {
+    e.preventDefault();
+    void aplicarCodigo();
+  };
+
   const tirar = async () => {
     setErro(null);
+    setRepetivel(false);
     try {
       await remover();
     } catch (err) {
@@ -69,7 +78,7 @@ function Cupom({
           </Button>
         </div>
       )}
-      <form onSubmit={(e) => void enviar(e)} className="flex items-end gap-2" noValidate>
+      <form onSubmit={enviar} className="flex items-end gap-2" noValidate>
         <div className="flex flex-1 flex-col gap-1">
           <label htmlFor="carrinho-cupom" className="text-sm font-medium">
             {t.carrinho.cupom}
@@ -88,10 +97,22 @@ function Cupom({
           {indicar ? t.carrinho.aplicando : t.carrinho.aplicar}
         </Button>
       </form>
+      <SlowHint ativo={indicar} />
       {erro && (
         <p role="alert" className="text-sm text-red-300">
           {erro}
         </p>
+      )}
+      {erro && repetivel && (
+        <Button
+          type="button"
+          variant="outline"
+          className="self-start"
+          disabled={indicar}
+          onClick={() => void aplicarCodigo()}
+        >
+          {t.incidentes.tentarDeNovo}
+        </Button>
       )}
     </div>
   );
