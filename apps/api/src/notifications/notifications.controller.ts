@@ -208,11 +208,21 @@ export class NotificationsController implements OnModuleDestroy {
     res.flushHeaders();
 
     let fechado = false;
+    const ultimoId = parseSeq(req.headers["last-event-id"] ?? ultimo);
     /** Eventos `incidente` já mandados neste canal (o do fechamento pode já ter chegado pelo hub). */
     const incidentesEnviados = new Set<string>();
+    /** Notificações já mandadas neste canal, pelo id. */
+    const notificacoesEnviadas = new Set<string>();
     const escrever = (e: HubEvent): void => {
       if (fechado) return;
-      if (e.tipo === "incidente") {
+      if (e.tipo === "notificacao") {
+        // Nada sai duas vezes: a publicação atrasada (o sync grava, manda os e-mails e só depois publica) pode
+        // chegar depois do reenvio que já levou a mesma notificação, ou trazer uma que o cliente já tinha
+        // (sequência até o Last-Event-ID). O filtro é pelo id, e não pela maior sequência mandada, porque
+        // o reset da caixa de areia recomeça a sequência em 1 com o canal aberto.
+        if (notificacoesEnviadas.has(e.dados.id) || (ultimoId !== null && e.seq <= ultimoId)) return;
+        notificacoesEnviadas.add(e.dados.id);
+      } else {
         const chave = `${e.dados.tipo}|${e.dados.inicio}|${e.dados.status}`;
         if (incidentesEnviados.has(chave)) return;
         incidentesEnviados.add(chave);
@@ -235,16 +245,19 @@ export class NotificationsController implements OnModuleDestroy {
     this.abertos.add(fechar);
     res.on("close", fechar);
 
-    let reenviadaAte = 0;
-    const ultimoId = parseSeq(req.headers["last-event-id"] ?? ultimo);
     if (ultimoId !== null) {
-      for (const n of await this.notifications.since(session, ultimoId)) {
-        const { seq, ...dados } = n;
-        escrever({ tipo: "notificacao", seq, dados });
-        reenviadaAte = seq;
+      try {
+        for (const { seq, ...dados } of await this.notifications.since(session, ultimoId)) {
+          escrever({ tipo: "notificacao", seq, dados });
+        }
+      } catch (e) {
+        // Os cabeçalhos já saíram: o erro não vira resposta; o canal fecha e o cliente reconecta.
+        this.logger.warn(`Reenvio do canal falhou: ${e instanceof Error ? e.message : String(e)}`);
+        fechar();
+        return;
       }
     }
-    for (const e of fila) if (e.tipo !== "notificacao" || e.seq > reenviadaAte) escrever(e);
+    for (const e of fila) escrever(e);
     fila = null;
     if (fechado) return;
 

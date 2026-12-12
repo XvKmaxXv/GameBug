@@ -2,9 +2,10 @@ import { randomUUID } from "node:crypto";
 import type { Server as HttpServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import type { INestApplication } from "@nestjs/common";
+import type { AppNotification } from "@gamebug/shared";
 import request from "supertest";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
-import { REALTIME_TIMINGS } from "../../src/notifications/realtime-hub";
+import { REALTIME_TIMINGS, RealtimeHub } from "../../src/notifications/realtime-hub";
 import { PrismaService } from "../../src/prisma/prisma.service";
 import { createTestApp } from "../helpers/create-test-app";
 import { truncateAll } from "../helpers/db";
@@ -187,6 +188,40 @@ describe("canal de notificações em tempo real", () => {
     const c3 = await abrir({}, "?ultimo=2");
     await c3.ate(() => c3.notificacoes().length >= 1, 2000, "a notificação 3");
     expect(c3.notificacoes().map((e) => e.id)).toEqual(["3"]);
+  });
+
+  it("publicação atrasada depois do reenvio não repete a notificação", async () => {
+    await comprar(3);
+    await comprar(11);
+    const limite = Date.now() + 2000;
+    while ((await notificacoesGravadas()) < 2 && Date.now() < limite)
+      await new Promise((r) => setTimeout(r, 20));
+
+    const c = await abrir({ "Last-Event-ID": "1" });
+    await c.ate(() => c.notificacoes().length === 1, 2000, "o reenvio da 2");
+    const [reenviada] = c.notificacoes();
+    expect(reenviada!.id).toBe("2");
+
+    // A publicação da 2 chega atrasada, depois do reenvio; a 1 o cliente já tinha (Last-Event-ID).
+    const hub = app.get(RealtimeHub);
+    const dados = reenviada!.data as unknown as AppNotification;
+    hub.publish(s.sessionId, { tipo: "notificacao", seq: 2, dados });
+    const primeira = await prisma.sessionNotification.findFirstOrThrow({ where: { seq: 1 } });
+    hub.publish(s.sessionId, { tipo: "notificacao", seq: 1, dados: { ...dados, id: primeira.id } });
+    await new Promise((r) => setTimeout(r, 200));
+    expect(c.notificacoes().map((e) => e.id)).toEqual(["2"]);
+  });
+
+  it("reset com o canal aberto: a sequência recomeça em 1 e as novas notificações chegam", async () => {
+    const c = await abrir();
+    await comprar(3);
+    await c.ate(() => c.notificacoes().length === 1, 2000, "a primeira notificação");
+    expect((await auth(request(server).post("/api/test/reset"))).status).toBe(200);
+    await comprar(3);
+    await c.ate(() => c.notificacoes().length === 2, 2000, "a notificação depois do reset");
+    const [antes, depois] = c.notificacoes();
+    expect([antes!.id, depois!.id]).toEqual(["1", "1"]);
+    expect(depois!.data["id"]).not.toBe(antes!.data["id"]);
   });
 
   it("manutenção: aviso, notificação e começo chegam em ordem e o canal fecha; reaberto, chega a conclusão", async () => {
