@@ -278,4 +278,21 @@ describe("estado inicial da compra e biblioteca", () => {
     expect(r.status).toBe(401);
     expect(r.headers["content-type"]).toMatch(/application\/problem\+json/);
   });
+
+  it("reset ao mesmo tempo que a 1ª leitura da compra não deixa a sessão travada", async () => {
+    const qa = await login(server, "qa_user");
+    const reset = () =>
+      request(server).post("/api/test/reset").set("Authorization", `Bearer ${qa.accessToken}`);
+    for (let i = 0; i < 6; i++) {
+      const rs = await Promise.all([biblioteca(qa.accessToken), reset(), biblioteca(qa.accessToken)]);
+      for (const r of rs) expect(r.status).toBe(200);
+      // Estado coerente: sem `commerceInitAt`, não sobra nada do estado inicial.
+      const s = await prisma.testSession.findUniqueOrThrow({ where: { id: qa.sessionId } });
+      const entradas = await prisma.libraryEntry.count({ where: { sessionId: qa.sessionId } });
+      if (s.commerceInitAt === null) expect(entradas).toBe(0);
+    }
+    const r = await biblioteca(qa.accessToken);
+    expect(r.status).toBe(200);
+    expect(r.body.comprados).toHaveLength(2);
+  });
 });
