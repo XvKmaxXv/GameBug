@@ -101,14 +101,14 @@ export class NotificationsService implements OnModuleInit, OnModuleDestroy {
     private readonly hub: RealtimeHub,
   ) {}
 
-  /** Reset da caixa de areia: apaga as notificações; os avisos são calculados de novo a partir do estado inicial. */
+  /**
+   * Reset da caixa de areia: apaga as notificações; os avisos são calculados de novo a partir do estado inicial.
+   * A sequência (`notificationSeq`) não volta: o canal em tempo real e o `Last-Event-ID` contam com ela sempre crescente.
+   */
   onModuleInit(): void {
     this.onCreated((sid, n) => this.hub.publish(sid, { tipo: "notificacao", seq: n.seq, dados: semSeq(n) }));
     this.sandbox.register("notificacoes", async (session) => {
-      await this.prisma.$transaction([
-        this.prisma.sessionNotification.deleteMany({ where: { sessionId: session.id } }),
-        this.prisma.testSession.update({ where: { id: session.id }, data: { notificationSeq: 0 } }),
-      ]);
+      await this.prisma.sessionNotification.deleteMany({ where: { sessionId: session.id } });
     });
   }
 

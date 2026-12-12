@@ -212,16 +212,21 @@ describe("canal de notificações em tempo real", () => {
     expect(c.notificacoes().map((e) => e.id)).toEqual(["2"]);
   });
 
-  it("reset com o canal aberto: a sequência recomeça em 1 e as novas notificações chegam", async () => {
+  it("reset com o canal aberto: a sequência continua, a nova chega uma vez e a reconexão antiga a recebe", async () => {
     const c = await abrir();
     await comprar(3);
     await c.ate(() => c.notificacoes().length === 1, 2000, "a primeira notificação");
     expect((await auth(request(server).post("/api/test/reset"))).status).toBe(200);
     await comprar(3);
     await c.ate(() => c.notificacoes().length === 2, 2000, "a notificação depois do reset");
-    const [antes, depois] = c.notificacoes();
-    expect([antes!.id, depois!.id]).toEqual(["1", "1"]);
-    expect(depois!.data["id"]).not.toBe(antes!.data["id"]);
+    await new Promise((r) => setTimeout(r, 200));
+    expect(c.notificacoes().map((e) => e.id)).toEqual(["1", "2"]);
+
+    // Reconectar com o Last-Event-ID de antes do reset recebe a de depois.
+    const c2 = await abrir({ "Last-Event-ID": "1" });
+    await c2.ate(() => c2.notificacoes().length === 1, 2000, "a notificação depois do reset");
+    expect(c2.notificacoes()[0]!.id).toBe("2");
+    expect(c2.notificacoes()[0]!.data["id"]).toBe(c.notificacoes()[1]!.data["id"]);
   });
 
   it("manutenção: aviso, notificação e começo chegam em ordem e o canal fecha; reaberto, chega a conclusão", async () => {

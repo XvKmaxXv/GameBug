@@ -257,18 +257,22 @@ describe("notificações", () => {
     expect(await c.tipos()).toEqual(["pedido_confirmado"]);
   });
 
-  it("reset apaga as notificações, zera a sequência e permite que os avisos voltem", async () => {
+  it("reset apaga as notificações, mantém a sequência e permite que os avisos voltem", async () => {
     await c.lista();
     await c.avancar({ dias: 1 });
     expect(await c.tipos()).toEqual(["aluguel_vencendo"]);
     expect((await c.reset()).status).toBeLessThan(300);
     expect(await prisma.sessionNotification.count({ where: { sessionId: s.sessionId } })).toBe(0);
+    // A sequência não volta: o canal em tempo real (Last-Event-ID) conta com ela sempre crescente.
     expect((await prisma.testSession.findUniqueOrThrow({ where: { id: s.sessionId } })).notificationSeq).toBe(
-      0,
+      1,
     );
     expect(await c.tipos()).toEqual([]);
     await c.avancar({ dias: 1 });
     expect(await c.tipos()).toEqual(["aluguel_vencendo"]);
+    expect(
+      (await prisma.sessionNotification.findFirstOrThrow({ where: { sessionId: s.sessionId } })).seq,
+    ).toBe(2);
   });
 });
 

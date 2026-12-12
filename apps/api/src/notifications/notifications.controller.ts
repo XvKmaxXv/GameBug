@@ -211,17 +211,16 @@ export class NotificationsController implements OnModuleDestroy {
     const ultimoId = parseSeq(req.headers["last-event-id"] ?? ultimo);
     /** Eventos `incidente` já mandados neste canal (o do fechamento pode já ter chegado pelo hub). */
     const incidentesEnviados = new Set<string>();
-    /** Notificações já mandadas neste canal, pelo id. */
-    const notificacoesEnviadas = new Set<string>();
+    /** Maior sequência que o cliente já tem: a do Last-Event-ID, depois a última mandada neste canal. */
+    let ultimaSeq = ultimoId ?? 0;
     const escrever = (e: HubEvent): void => {
       if (fechado) return;
       if (e.tipo === "notificacao") {
         // Nada sai duas vezes: a publicação atrasada (o sync grava, manda os e-mails e só depois publica) pode
-        // chegar depois do reenvio que já levou a mesma notificação, ou trazer uma que o cliente já tinha
-        // (sequência até o Last-Event-ID). O filtro é pelo id, e não pela maior sequência mandada, porque
-        // o reset da caixa de areia recomeça a sequência em 1 com o canal aberto.
-        if (notificacoesEnviadas.has(e.dados.id) || (ultimoId !== null && e.seq <= ultimoId)) return;
-        notificacoesEnviadas.add(e.dados.id);
+        // chegar depois do reenvio que já levou a mesma notificação. A sequência da sessão só cresce
+        // (nem o reset da caixa de areia a faz voltar), então basta descartar o que não passa da última.
+        if (e.seq <= ultimaSeq) return;
+        ultimaSeq = e.seq;
       } else {
         const chave = `${e.dados.tipo}|${e.dados.inicio}|${e.dados.status}`;
         if (incidentesEnviados.has(chave)) return;
