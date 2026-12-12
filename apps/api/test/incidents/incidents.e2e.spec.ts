@@ -135,6 +135,31 @@ describe("incidentes: agenda e ferramentas de teste", () => {
       expect((await get(l)).atual).toBeNull();
     });
 
+    it("surpresa que chegou durante um comando já terminado é ignorada, mesmo sem leitura no meio", async () => {
+      // comando de 300 s que acabou há 5 s; a surpresa começou 10 s antes do fim dele e ainda dura
+      await insertRow(l.sessionId, "comando", -305_000, 300_000);
+      const surpresa = await insertRow(l.sessionId, "surpresa", -15_000, 20_000);
+      const s = await get(l);
+      expect(s.atual).toBeNull();
+      const row = await app
+        .get(PrismaService)
+        .sessionIncident.findUniqueOrThrow({ where: { id: surpresa.id } });
+      expect(row.encerradoEm).not.toBeNull();
+    });
+
+    it("surpresa que começa depois de um comando encerrado cedo vira o incidente atual", async () => {
+      await request(server)
+        .post("/api/test/incident")
+        .set(auth(l))
+        .send({ tipo: "fora_do_ar", segundos: 300 });
+      await request(server).delete("/api/test/incident").set(auth(l));
+      const surpresa = await insertRow(l.sessionId, "surpresa", 1000, 20_000);
+      await new Promise((r) => setTimeout(r, 1200));
+      const s = await get(l);
+      expect(s.atual?.id).toBe(surpresa.id);
+      expect(s.atual?.status).toBe("em_andamento");
+    });
+
     it("surpresa marcada para depois de um comando encerrado cedo ainda dispara", async () => {
       await request(server)
         .post("/api/test/incident")

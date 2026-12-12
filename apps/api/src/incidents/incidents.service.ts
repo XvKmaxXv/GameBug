@@ -62,15 +62,41 @@ export class IncidentsService {
       },
       orderBy: [{ origem: "asc" }, { inicio: "asc" }],
     });
-    const [escolhido, ...outros] = rows;
-    if (!escolhido) return null;
-    if (escolhido.origem === "comando" && outros.length > 0) {
-      await this.prisma.sessionIncident.updateMany({
-        where: { id: { in: outros.filter((o) => o.origem === "surpresa").map((o) => o.id) } },
-        data: { encerradoEm: agora },
-      });
+    const [primeiro] = rows;
+    if (!primeiro) return null;
+    if (primeiro.origem === "comando") {
+      const sobrepostas = rows.filter((o) => o.origem === "surpresa").map((o) => o.id);
+      if (sobrepostas.length > 0) await this.encerrar(sobrepostas, agora);
+      return primeiro;
     }
-    return escolhido;
+    // Só surpresas ativas: vale a primeira cuja hora não chegou com um comando em andamento.
+    for (const surpresa of rows) {
+      if (!(await this.chegouComComando(surpresa))) return surpresa;
+      await this.encerrar([surpresa.id], agora);
+    }
+    return null;
+  }
+
+  private encerrar(ids: string[], agora: Date): Promise<unknown> {
+    return this.prisma.sessionIncident.updateMany({
+      where: { id: { in: ids } },
+      data: { encerradoEm: agora },
+    });
+  }
+
+  /** A hora da surpresa caiu dentro da janela de um comando (o `fim` já reflete um encerramento antecipado). */
+  private async chegouComComando(surpresa: SessionIncident): Promise<boolean> {
+    const hora = surpresa.avisoEm ?? surpresa.inicio;
+    const comando = await this.prisma.sessionIncident.findFirst({
+      where: {
+        sessionId: surpresa.sessionId,
+        origem: "comando",
+        fim: { gt: hora },
+        OR: [{ avisoEm: { lte: hora } }, { avisoEm: null, inicio: { lte: hora } }],
+      },
+      select: { id: true },
+    });
+    return comando !== null;
   }
 
   async state(sessionId: string): Promise<IncidentState> {
