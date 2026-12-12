@@ -103,14 +103,50 @@ describe("incidentes: agenda e ferramentas de teste", () => {
       }
     });
 
-    it("comando cancela surpresas que cairiam durante ele", async () => {
-      const u = await login(server, "unstable_user", { seed: "inc-01" });
-      const antes = (await get(u)).proximos;
-      const alvo = Date.parse(antes[0]!.aviso_em ?? antes[0]!.inicio);
-      const segundos = Math.min(600, Math.ceil((alvo - Date.now()) / 1000) + 1);
-      await request(server).post("/api/test/incident").set(auth(u)).send({ tipo: "fora_do_ar", segundos });
-      const depois = await get(u);
-      expect(depois.proximos.length).toBe(antes.length - 1);
+    const insertRow = (
+      sessionId: string,
+      origem: "comando" | "surpresa",
+      inicioOffsetMs: number,
+      duracaoMs: number,
+    ) => {
+      const inicio = new Date(Date.now() + inicioOffsetMs);
+      return app.get(PrismaService).sessionIncident.create({
+        data: {
+          sessionId,
+          tipo: "fora_do_ar",
+          origem,
+          inicio,
+          fim: new Date(inicio.getTime() + duracaoMs),
+        },
+      });
+    };
+
+    it("surpresa que chega com comando em andamento é ignorada: o comando vence e ela é encerrada ao ser lida", async () => {
+      const comando = await insertRow(l.sessionId, "comando", -1000, 60_000);
+      const surpresa = await insertRow(l.sessionId, "surpresa", -500, 60_000);
+      const s = await get(l);
+      expect(s.atual?.id).toBe(comando.id);
+      const row = await app
+        .get(PrismaService)
+        .sessionIncident.findUniqueOrThrow({ where: { id: surpresa.id } });
+      expect(row.encerradoEm).not.toBeNull();
+      // depois do fim do comando a surpresa ignorada não volta
+      await request(server).delete("/api/test/incident").set(auth(l));
+      expect((await get(l)).atual).toBeNull();
+    });
+
+    it("surpresa marcada para depois de um comando encerrado cedo ainda dispara", async () => {
+      await request(server)
+        .post("/api/test/incident")
+        .set(auth(l))
+        .send({ tipo: "fora_do_ar", segundos: 300 });
+      const futura = await insertRow(l.sessionId, "surpresa", 90_000, 20_000);
+      // o comando ainda roda: a surpresa continua agendada
+      expect((await get(l)).proximos.map((p) => p.id)).toEqual([futura.id]);
+      await request(server).delete("/api/test/incident").set(auth(l));
+      const s = await get(l);
+      expect(s.atual).toBeNull();
+      expect(s.proximos.map((p) => p.id)).toEqual([futura.id]);
     });
 
     it("DELETE incident/surpresas deixa proximos vazio", async () => {

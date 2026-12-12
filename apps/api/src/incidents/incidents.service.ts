@@ -106,16 +106,6 @@ export class IncidentsService {
         atrasoMs: input.atraso_ms,
       },
     });
-    // Surpresa que cairia durante o comando é ignorada.
-    await this.prisma.sessionIncident.updateMany({
-      where: {
-        sessionId,
-        origem: "surpresa",
-        encerradoEm: null,
-        OR: [{ avisoEm: { gt: agora, lte: fim } }, { avisoEm: null, inicio: { gt: agora, lte: fim } }],
-      },
-      data: { encerradoEm: agora },
-    });
     return this.toDto(row, agora);
   }
 
