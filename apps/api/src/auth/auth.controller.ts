@@ -73,7 +73,7 @@ export class AuthController {
       "Cria uma sessão nova e devolve o token de acesso (15 min) no corpo e em dois cookies HttpOnly: " +
       "`gb_access` (token de acesso) e `gb_refresh` (token de renovação, só enviado para /api/auth). " +
       "Use o `access_token` no botão **Authorize** ou no cabeçalho `Authorization: Bearer`. " +
-      "`seed` (opcional) só vale para o `chaos_user`.",
+      "`seed` (opcional) só vale para o `chaos_user` e o `unstable_user`.",
   })
   @ApiBody({
     type: LoginRequestDto,
@@ -152,7 +152,7 @@ export class AuthController {
     summary: "Usuário e sessão atuais",
     description:
       "Dados do usuário logado e da sessão: início, fim da duração máxima (`expira_em`), hora do relógio de teste " +
-      "do produto (`agora`) e a seed (só do chaos_user).",
+      "do produto (`agora`) e a seed (só do chaos_user e do unstable_user).",
   })
   @ApiOkResponse({
     description: "Sessão atual.",

@@ -1,0 +1,146 @@
+import { HttpStatus, Inject, Injectable } from "@nestjs/common";
+import {
+  type Incident,
+  type IncidentCreate,
+  type IncidentState,
+  type IncidentType,
+  MSG_INCIDENTE_EM_ANDAMENTO,
+} from "@gamebug/shared";
+import type { Prisma, SessionIncident } from "@prisma/client";
+import { REAL_NOW, type RealNow } from "../common/real-now";
+import { ProblemException } from "../common/problem-details.filter";
+import { PrismaService } from "../prisma/prisma.service";
+
+/** Tipos que seguram as cobranças enquanto estão em andamento. */
+const SEGURAM_COBRANCA: readonly string[] = ["pagamento_fora", "fora_do_ar", "manutencao"];
+
+/** Linhas ainda não começadas (nem avisadas) no instante `agora`. */
+const futuras = (agora: Date): Prisma.SessionIncidentWhereInput => ({
+  encerradoEm: null,
+  OR: [{ avisoEm: { gt: agora } }, { avisoEm: null, inicio: { gt: agora } }],
+});
+
+/** Estado dos incidentes da sessão. Tudo é calculado dos horários gravados, em hora real, sem timers. */
+@Injectable()
+export class IncidentsService {
+  constructor(
+    private readonly prisma: PrismaService,
+    @Inject(REAL_NOW) private readonly realNow: RealNow,
+  ) {}
+
+  status(row: SessionIncident, agora: Date): Incident["status"] {
+    if (row.encerradoEm || agora >= row.fim) return "encerrado";
+    if (agora >= row.inicio) return "em_andamento";
+    if (row.avisoEm && agora >= row.avisoEm) return "avisado";
+    return "agendado";
+  }
+
+  toDto(row: SessionIncident, agora: Date): Incident {
+    return {
+      id: row.id,
+      tipo: row.tipo as IncidentType,
+      origem: row.origem as Incident["origem"],
+      aviso_em: row.avisoEm?.toISOString() ?? null,
+      inicio: row.inicio.toISOString(),
+      fim: row.fim.toISOString(),
+      atraso_ms: row.atrasoMs,
+      status: this.status(row, agora),
+    };
+  }
+
+  /**
+   * O incidente não encerrado cujo `(avisoEm ?? inicio) <= agora < fim`. Uma consulta indexada;
+   * com dois ao mesmo tempo vale o comando, e a surpresa sobreposta é encerrada.
+   */
+  async current(sessionId: string, agora: Date = this.realNow()): Promise<SessionIncident | null> {
+    const rows = await this.prisma.sessionIncident.findMany({
+      where: {
+        sessionId,
+        encerradoEm: null,
+        fim: { gt: agora },
+        OR: [{ avisoEm: { lte: agora } }, { avisoEm: null, inicio: { lte: agora } }],
+      },
+      orderBy: [{ origem: "asc" }, { inicio: "asc" }],
+    });
+    const [escolhido, ...outros] = rows;
+    if (!escolhido) return null;
+    if (escolhido.origem === "comando" && outros.length > 0) {
+      await this.prisma.sessionIncident.updateMany({
+        where: { id: { in: outros.filter((o) => o.origem === "surpresa").map((o) => o.id) } },
+        data: { encerradoEm: agora },
+      });
+    }
+    return escolhido;
+  }
+
+  async state(sessionId: string): Promise<IncidentState> {
+    const agora = this.realNow();
+    const atual = await this.current(sessionId, agora);
+    const proximos = await this.prisma.sessionIncident.findMany({
+      where: { sessionId, ...futuras(agora) },
+      orderBy: { inicio: "asc" },
+    });
+    return {
+      atual: atual ? this.toDto(atual, agora) : null,
+      proximos: proximos.map((r) => this.toDto(r, agora)),
+    };
+  }
+
+  /** Dispara um incidente agora. A manutenção avisa já e começa depois do aviso. */
+  async create(sessionId: string, input: IncidentCreate): Promise<Incident> {
+    const agora = this.realNow();
+    if (await this.current(sessionId, agora)) {
+      throw new ProblemException(HttpStatus.CONFLICT, MSG_INCIDENTE_EM_ANDAMENTO);
+    }
+    const manutencao = input.tipo === "manutencao";
+    const inicio = new Date(agora.getTime() + (manutencao ? (input.aviso_segundos ?? 0) * 1000 : 0));
+    const fim = new Date(inicio.getTime() + input.segundos * 1000);
+    const row = await this.prisma.sessionIncident.create({
+      data: {
+        sessionId,
+        tipo: input.tipo,
+        origem: "comando",
+        avisoEm: manutencao ? agora : null,
+        inicio,
+        fim,
+        atrasoMs: input.atraso_ms,
+      },
+    });
+    // Surpresa que cairia durante o comando é ignorada.
+    await this.prisma.sessionIncident.updateMany({
+      where: {
+        sessionId,
+        origem: "surpresa",
+        encerradoEm: null,
+        OR: [{ avisoEm: { gt: agora, lte: fim } }, { avisoEm: null, inicio: { gt: agora, lte: fim } }],
+      },
+      data: { encerradoEm: agora },
+    });
+    return this.toDto(row, agora);
+  }
+
+  /** Encerra o incidente atual, se houver. */
+  async end(sessionId: string): Promise<void> {
+    const agora = this.realNow();
+    const atual = await this.current(sessionId, agora);
+    if (!atual) return;
+    await this.prisma.sessionIncident.update({
+      where: { id: atual.id },
+      data: { encerradoEm: agora, fim: atual.fim < agora ? atual.fim : agora },
+    });
+  }
+
+  /** Apaga as surpresas que ainda não começaram. */
+  async cancelSurprises(sessionId: string): Promise<void> {
+    await this.prisma.sessionIncident.deleteMany({
+      where: { sessionId, origem: "surpresa", ...futuras(this.realNow()) },
+    });
+  }
+
+  /** Cobranças ficam seguras enquanto o pagamento, o site ou a manutenção estão fora. */
+  async chargesHeld(sessionId: string): Promise<boolean> {
+    const agora = this.realNow();
+    const atual = await this.current(sessionId, agora);
+    return !!atual && SEGURAM_COBRANCA.includes(atual.tipo) && this.status(atual, agora) === "em_andamento";
+  }
+}

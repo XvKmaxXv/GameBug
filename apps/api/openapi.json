@@ -1385,6 +1385,245 @@
         ],
         "type": "object"
       },
+      "IncidentCreateDto": {
+        "properties": {
+          "atraso_ms": {
+            "exclusiveMaximum": false,
+            "exclusiveMinimum": false,
+            "maximum": 10000,
+            "minimum": 500,
+            "type": "integer"
+          },
+          "aviso_segundos": {
+            "exclusiveMaximum": false,
+            "exclusiveMinimum": false,
+            "maximum": 300,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "segundos": {
+            "default": 30,
+            "exclusiveMaximum": false,
+            "exclusiveMinimum": false,
+            "maximum": 600,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "tipo": {
+            "enum": [
+              "fora_do_ar",
+              "pagamento_fora",
+              "manutencao",
+              "lentidao",
+              "queda_conexao"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "tipo"
+        ],
+        "type": "object"
+      },
+      "IncidentDto": {
+        "properties": {
+          "atraso_ms": {
+            "nullable": true,
+            "type": "integer"
+          },
+          "aviso_em": {
+            "format": "date-time",
+            "nullable": true,
+            "type": "string"
+          },
+          "fim": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "inicio": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "origem": {
+            "enum": [
+              "comando",
+              "surpresa"
+            ],
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "agendado",
+              "avisado",
+              "em_andamento",
+              "encerrado"
+            ],
+            "type": "string"
+          },
+          "tipo": {
+            "enum": [
+              "fora_do_ar",
+              "pagamento_fora",
+              "manutencao",
+              "lentidao",
+              "queda_conexao"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "tipo",
+          "origem",
+          "aviso_em",
+          "inicio",
+          "fim",
+          "atraso_ms",
+          "status"
+        ],
+        "type": "object"
+      },
+      "IncidentStateDto": {
+        "properties": {
+          "atual": {
+            "nullable": true,
+            "properties": {
+              "atraso_ms": {
+                "nullable": true,
+                "type": "integer"
+              },
+              "aviso_em": {
+                "format": "date-time",
+                "nullable": true,
+                "type": "string"
+              },
+              "fim": {
+                "format": "date-time",
+                "type": "string"
+              },
+              "id": {
+                "format": "uuid",
+                "type": "string"
+              },
+              "inicio": {
+                "format": "date-time",
+                "type": "string"
+              },
+              "origem": {
+                "enum": [
+                  "comando",
+                  "surpresa"
+                ],
+                "type": "string"
+              },
+              "status": {
+                "enum": [
+                  "agendado",
+                  "avisado",
+                  "em_andamento",
+                  "encerrado"
+                ],
+                "type": "string"
+              },
+              "tipo": {
+                "enum": [
+                  "fora_do_ar",
+                  "pagamento_fora",
+                  "manutencao",
+                  "lentidao",
+                  "queda_conexao"
+                ],
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "tipo",
+              "origem",
+              "aviso_em",
+              "inicio",
+              "fim",
+              "atraso_ms",
+              "status"
+            ],
+            "type": "object"
+          },
+          "proximos": {
+            "items": {
+              "properties": {
+                "atraso_ms": {
+                  "nullable": true,
+                  "type": "integer"
+                },
+                "aviso_em": {
+                  "format": "date-time",
+                  "nullable": true,
+                  "type": "string"
+                },
+                "fim": {
+                  "format": "date-time",
+                  "type": "string"
+                },
+                "id": {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                "inicio": {
+                  "format": "date-time",
+                  "type": "string"
+                },
+                "origem": {
+                  "enum": [
+                    "comando",
+                    "surpresa"
+                  ],
+                  "type": "string"
+                },
+                "status": {
+                  "enum": [
+                    "agendado",
+                    "avisado",
+                    "em_andamento",
+                    "encerrado"
+                  ],
+                  "type": "string"
+                },
+                "tipo": {
+                  "enum": [
+                    "fora_do_ar",
+                    "pagamento_fora",
+                    "manutencao",
+                    "lentidao",
+                    "queda_conexao"
+                  ],
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "tipo",
+                "origem",
+                "aviso_em",
+                "inicio",
+                "fim",
+                "atraso_ms",
+                "status"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "atual",
+          "proximos"
+        ],
+        "type": "object"
+      },
       "LibraryDto": {
         "properties": {
           "alugados": {
@@ -2871,7 +3110,7 @@
     },
     "/api/auth/login": {
       "post": {
-        "description": "Usuários de teste entram pelo nome de usuário (exato) e a senha comum; contas do cadastro entram pelo e-mail. Cria uma sessão nova e devolve o token de acesso (15 min) no corpo e em dois cookies HttpOnly: `gb_access` (token de acesso) e `gb_refresh` (token de renovação, só enviado para /api/auth). Use o `access_token` no botão **Authorize** ou no cabeçalho `Authorization: Bearer`. `seed` (opcional) só vale para o `chaos_user`.",
+        "description": "Usuários de teste entram pelo nome de usuário (exato) e a senha comum; contas do cadastro entram pelo e-mail. Cria uma sessão nova e devolve o token de acesso (15 min) no corpo e em dois cookies HttpOnly: `gb_access` (token de acesso) e `gb_refresh` (token de renovação, só enviado para /api/auth). Use o `access_token` no botão **Authorize** ou no cabeçalho `Authorization: Bearer`. `seed` (opcional) só vale para o `chaos_user` e o `unstable_user`.",
         "operationId": "AuthController_login",
         "parameters": [],
         "requestBody": {
@@ -3003,7 +3242,7 @@
     },
     "/api/auth/me": {
       "get": {
-        "description": "Dados do usuário logado e da sessão: início, fim da duração máxima (`expira_em`), hora do relógio de teste do produto (`agora`) e a seed (só do chaos_user).",
+        "description": "Dados do usuário logado e da sessão: início, fim da duração máxima (`expira_em`), hora do relógio de teste do produto (`agora`) e a seed (só do chaos_user e do unstable_user).",
         "operationId": "AuthController_me",
         "parameters": [],
         "responses": {
@@ -9248,6 +9487,270 @@
           }
         ],
         "summary": "Volta o relógio da sessão ao normal",
+        "tags": [
+          "Ferramentas de teste"
+        ]
+      }
+    },
+    "/api/test/incident": {
+      "delete": {
+        "description": "Encerra já o incidente atual. Sem incidente atual, também responde 204.",
+        "operationId": "IncidentsController_end",
+        "parameters": [],
+        "responses": {
+          "204": {
+            "description": "Incidente encerrado (ou nenhum em andamento)."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "Sessão expirada ou inválida.",
+                  "status": 401,
+                  "title": "Não autenticado",
+                  "type": "about:blank"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "Sem sessão válida."
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Encerra o incidente atual",
+        "tags": [
+          "Ferramentas de teste"
+        ]
+      },
+      "get": {
+        "description": "Devolve o incidente atual (em aviso ou em andamento, ou `null`) e os próximos agendados, as surpresas sorteadas no login do `unstable_user` e do `chaos_user`. Horários em hora real.",
+        "operationId": "IncidentsController_state",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "atual": {
+                    "atraso_ms": null,
+                    "aviso_em": null,
+                    "fim": "2026-01-10T12:00:05.000Z",
+                    "id": "0b6f2a9e-3c4d-4e5f-8a1b-2c3d4e5f6a7b",
+                    "inicio": "2026-01-10T12:00:00.000Z",
+                    "origem": "comando",
+                    "status": "em_andamento",
+                    "tipo": "fora_do_ar"
+                  },
+                  "proximos": [
+                    {
+                      "atraso_ms": null,
+                      "aviso_em": "2026-01-10T12:03:00.000Z",
+                      "fim": "2026-01-10T12:03:35.000Z",
+                      "id": "7c1d9e0f-1a2b-4c3d-9e4f-5a6b7c8d9e0f",
+                      "inicio": "2026-01-10T12:03:15.000Z",
+                      "origem": "surpresa",
+                      "status": "agendado",
+                      "tipo": "manutencao"
+                    }
+                  ]
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/IncidentStateDto"
+                }
+              }
+            },
+            "description": "Estado dos incidentes."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "Sessão expirada ou inválida.",
+                  "status": 401,
+                  "title": "Não autenticado",
+                  "type": "about:blank"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "Sem sessão válida."
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Incidente atual e próximos",
+        "tags": [
+          "Ferramentas de teste"
+        ]
+      },
+      "post": {
+        "description": "Começa já um incidente na sessão: `fora_do_ar`, `pagamento_fora`, `manutencao`, `lentidao` ou `queda_conexao`. `segundos` (1 a 600, padrão 30) é a duração. `aviso_segundos` (0 a 300, padrão 30) só vale para manutenção: o aviso sai agora e o incidente começa depois dele. `atraso_ms` (500 a 10000, padrão 3000) só vale para lentidão. Só um incidente por vez: se já houver um em andamento, responde 409.",
+        "operationId": "IncidentsController_create",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "examples": {
+                "foraDoAr": {
+                  "summary": "Fora do ar por 5 segundos",
+                  "value": {
+                    "segundos": 5,
+                    "tipo": "fora_do_ar"
+                  }
+                },
+                "lentidao": {
+                  "summary": "Lentidão de 4 s por resposta",
+                  "value": {
+                    "atraso_ms": 4000,
+                    "tipo": "lentidao"
+                  }
+                },
+                "manutencao": {
+                  "summary": "Manutenção com aviso de 10 segundos",
+                  "value": {
+                    "aviso_segundos": 10,
+                    "segundos": 30,
+                    "tipo": "manutencao"
+                  }
+                }
+              },
+              "schema": {
+                "$ref": "#/components/schemas/IncidentCreateDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "atraso_ms": null,
+                  "aviso_em": null,
+                  "fim": "2026-01-10T12:00:05.000Z",
+                  "id": "0b6f2a9e-3c4d-4e5f-8a1b-2c3d4e5f6a7b",
+                  "inicio": "2026-01-10T12:00:00.000Z",
+                  "origem": "comando",
+                  "status": "em_andamento",
+                  "tipo": "fora_do_ar"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/IncidentDto"
+                }
+              }
+            },
+            "description": "Incidente iniciado."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "Sessão expirada ou inválida.",
+                  "status": 401,
+                  "title": "Não autenticado",
+                  "type": "about:blank"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "Sem sessão válida."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "Já existe um incidente em andamento nesta sessão.",
+                  "status": 409,
+                  "title": "Conflito",
+                  "type": "about:blank"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "Já existe um incidente em andamento."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "Incidente inválido: confira os campos informados.",
+                  "errors": [
+                    {
+                      "campo": "aviso_segundos",
+                      "mensagem": "aviso_segundos só vale para manutenção"
+                    }
+                  ],
+                  "status": 422,
+                  "title": "Dados inválidos",
+                  "type": "about:blank"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "Corpo inválido (tipo desconhecido, valor fora da faixa ou campo que não vale para o tipo)."
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Dispara um incidente agora",
+        "tags": [
+          "Ferramentas de teste"
+        ]
+      }
+    },
+    "/api/test/incident/surpresas": {
+      "delete": {
+        "description": "Apaga as surpresas que ainda não começaram. Não afeta o incidente atual nem os disparados por comando.",
+        "operationId": "IncidentsController_cancelSurprises",
+        "parameters": [],
+        "responses": {
+          "204": {
+            "description": "Surpresas canceladas."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "Sessão expirada ou inválida.",
+                  "status": 401,
+                  "title": "Não autenticado",
+                  "type": "about:blank"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "Sem sessão válida."
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Cancela as surpresas agendadas",
         "tags": [
           "Ferramentas de teste"
         ]
