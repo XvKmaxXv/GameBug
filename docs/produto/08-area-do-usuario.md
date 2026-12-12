@@ -45,11 +45,11 @@ Tudo é da caixa de areia da sessão. O reset (`POST /api/test/reset`) apaga o p
 
 Três toggles que **salvam na hora**, sem botão. Cada um mostra o estado salvo; se a gravação falhar, volta ao estado anterior e mostra o erro.
 
-| Preferência                    | Chave           | Padrão    | Efeito                                                                                                                                                                                             |
-| ------------------------------ | --------------- | --------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Receber ofertas por e-mail     | `ofertas_email` | desligada | Só guarda                                                                                                                                                                                          |
-| Avisos de aluguel e assinatura | `avisos`        | ligada    | Só guarda                                                                                                                                                                                          |
-| Esconder jogos 18+             | `esconder_18`   | desligada | Ligada: a listagem e a busca (`GET /api/games`) e a home (`GET /api/home`) não mostram jogos com classificação "18". O detalhe continua abrindo pelo link; biblioteca e lista de desejos não mudam |
+| Preferência                    | Chave           | Padrão    | Efeito                                                                                                                                                                                                                           |
+| ------------------------------ | --------------- | --------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Receber ofertas por e-mail     | `ofertas_email` | desligada | Ligada, em conta do cadastro: o aviso de promoção da lista de desejos também chega por e-mail (veja [Notificações e incidentes](09-notificacoes-e-incidentes))                                                                   |
+| Avisos de aluguel e assinatura | `avisos`        | ligada    | Desligada: não saem os avisos de aluguel (vencendo e vencido), do teste grátis e das cobranças da assinatura, no sino e no e-mail. Os outros avisos saem sempre (veja [Notificações e incidentes](09-notificacoes-e-incidentes)) |
+| Esconder jogos 18+             | `esconder_18`   | desligada | Ligada: a listagem e a busca (`GET /api/games`) e a home (`GET /api/home`) não mostram jogos com classificação "18". O detalhe continua abrindo pelo link; biblioteca e lista de desejos não mudam                               |
 
 A quarta preferência, `perfil_publico` (padrão desligada), é a do cartão do jogador, abaixo. Só guarda.
 
