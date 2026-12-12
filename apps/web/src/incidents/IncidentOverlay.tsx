@@ -58,8 +58,8 @@ export function IncidentOverlay({ children, onBloqueio }: IncidentOverlayProps) 
   useEffect(() => {
     const ouvir = (ev: Event) => {
       const { motivo, detail, retryAfter } = (ev as CustomEvent<UnavailableDetail>).detail;
-      if (variacoes.current.telaVazia) {
-        // Variação de apresentação: a página some, sem aviso nem botão, até recarregar.
+      if (variacoes.current.telaVazia && motivo === "manutencao") {
+        // Variação de apresentação: na manutenção, a página some, sem aviso nem botão, até recarregar.
         setVazia(true);
         return;
       }

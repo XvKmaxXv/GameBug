@@ -544,9 +544,15 @@ describe("notificações e incidentes não vazam código de bug nem sintoma (res
     confere("POST /api/test/incident", await inicia({ tipo: "fora_do_ar", segundos: 60 }), 201);
     confere("POST /api/test/incident 409", await inicia({ tipo: "fora_do_ar" }), 409);
     confere("GET /api/test/incident", await auth(request(server).get("/api/test/incident")), 200);
-    // fora_do_ar com o INC_STATUS_500: o 500 sem motivo.
-    const queda = confere("GET /api/cart 500", await auth(request(server).get("/api/cart")), 500);
+    // fora_do_ar com o INC_STATUS_500: a ação que altera dados dá o 500 sem motivo; a leitura, o 503.
+    const queda = confere(
+      "POST /api/cart/items 500",
+      await auth(request(server).post("/api/cart/items")).send({ jogo_id: 3 }),
+      500,
+    );
     expect(queda.headers["retry-after"], "âncora: o INC_STATUS_500 está ligado").toBeUndefined();
+    const leitura = confere("GET /api/cart 503", await auth(request(server).get("/api/cart")), 503);
+    expect(leitura.body.motivo).toBe("fora_do_ar");
     await encerra();
     confere("POST /api/test/incident 422", await inicia({ tipo: "lentidao", aviso_segundos: 5 }), 422);
     confere("POST /api/test/incident 422 extra", await inicia({ tipo: "fora_do_ar", x: 1 }), 422);

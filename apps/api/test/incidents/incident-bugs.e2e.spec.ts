@@ -71,23 +71,40 @@ describe.each(CASOS)("bugs de resiliência dos incidentes: $nome", ({ usuario, e
         total_esperado: 79.9,
       });
 
-  it("INC_STATUS_500: no fora_do_ar, 500 sem Retry-After (desligado: 503)", async () => {
+  it("INC_STATUS_500: no fora_do_ar, as ações que alteram dados dão 500 sem Retry-After (desligado: 503)", async () => {
     await disparar({ tipo: "fora_do_ar" });
-    const r = await carrinho();
-    expect(r.headers["content-type"]).toMatch(/application\/problem\+json/);
-    if (bug) {
-      expect(r.status, r.text).toBe(500);
-      expect(r.body).toEqual({
-        type: "about:blank",
-        title: "Erro interno",
-        status: 500,
-        detail: "Erro interno.",
-      });
-      expect(r.headers["retry-after"]).toBeUndefined();
-    } else {
+    for (const r of [
+      await request(server).post("/api/cart/items").set(auth()).send({ jogo_id: VALE }),
+      await request(server).delete(`/api/cart/items/${VALE}`).set(auth()),
+    ]) {
+      expect(r.headers["content-type"]).toMatch(/application\/problem\+json/);
+      if (bug) {
+        expect(r.status, r.text).toBe(500);
+        expect(r.body).toEqual({
+          type: "about:blank",
+          title: "Erro interno",
+          status: 500,
+          detail: "Erro interno.",
+        });
+        expect(r.headers["retry-after"]).toBeUndefined();
+      } else {
+        expect(r.status, r.text).toBe(503);
+        expect(r.body).toMatchObject({ detail: MSG_FORA_DO_AR, motivo: "fora_do_ar" });
+        expect(r.headers["retry-after"]).toBeDefined();
+      }
+    }
+  });
+
+  it("INC_STATUS_500: as leituras (GET) seguem com o 503 certo, ligado ou não", async () => {
+    await disparar({ tipo: "fora_do_ar" });
+    for (const r of [await carrinho(), await request(server).get("/api/auth/me").set(auth())]) {
       expect(r.status, r.text).toBe(503);
-      expect(r.body).toMatchObject({ detail: MSG_FORA_DO_AR, motivo: "fora_do_ar" });
-      expect(r.headers["retry-after"]).toBeDefined();
+      expect(r.body).toMatchObject({
+        title: "Serviço indisponível",
+        detail: MSG_FORA_DO_AR,
+        motivo: "fora_do_ar",
+      });
+      expect(Number(r.headers["retry-after"])).toBeGreaterThanOrEqual(1);
     }
   });
 

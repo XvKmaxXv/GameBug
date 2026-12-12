@@ -30,7 +30,8 @@ export const RESILIENCE_BUGS: readonly BugDefinition[] = [
     area: "incidentes",
     type: "api",
     severity: "media",
-    description: 'No `fora_do_ar`, as rotas respondem 500 "Erro interno.", sem `Retry-After`, em vez do 503.',
+    description:
+      'No `fora_do_ar`, as ações que alteram dados (`POST`, `PUT`, `PATCH`, `DELETE`) respondem 500 "Erro interno.", sem `Retry-After`, em vez do 503. As leituras (`GET`) seguem com o 503.',
     symptom: "Incidente: queda responde 500 em vez de 503",
     frontend: false,
     scope: "sessao",
@@ -95,7 +96,7 @@ export const RESILIENCE_BUGS: readonly BugDefinition[] = [
     type: "visual",
     severity: "critica",
     description:
-      "No 503 de `fora_do_ar` ou `manutencao`, a página atual é desmontada e sobra a tela vazia, sem aviso nem botão. Só volta recarregando, e o formulário preenchido se perde.",
+      "No 503 de `manutencao`, a página atual é desmontada e sobra a tela vazia, sem aviso nem botão. Só volta recarregando, e o formulário preenchido se perde. No `fora_do_ar`, o aviso aparece normalmente.",
     symptom: "Incidente: tela branca quando o site cai",
     frontend: true,
     scope: "sessao",

@@ -105,8 +105,13 @@ export class IncidentMiddleware implements NestMiddleware {
 
     // 2. Site fora do ar ou em manutenção.
     if (andamento && (andamento.tipo === "fora_do_ar" || andamento.tipo === "manutencao")) {
-      // ⚠️ Bug proposital (INC_STATUS_500): no fora_do_ar, responde 500 "Erro interno.", sem Retry-After e sem motivo.
-      if (andamento.tipo === "fora_do_ar" && isActive(session, "INC_STATUS_500", this.env)) {
+      // ⚠️ Bug proposital (INC_STATUS_500): no fora_do_ar, as ações que alteram dados (POST, PUT, PATCH, DELETE)
+      // respondem 500 "Erro interno.", sem Retry-After e sem motivo. As leituras (GET) seguem com o 503 certo.
+      if (
+        andamento.tipo === "fora_do_ar" &&
+        MUTAVEIS.includes(req.method) &&
+        isActive(session, "INC_STATUS_500", this.env)
+      ) {
         return problem(res, 500, "Erro interno.");
       }
       return this.unavailable(res, andamento.tipo, andamento.fim, agora);

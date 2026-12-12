@@ -245,17 +245,41 @@ describe("IncidentOverlay", () => {
     expect(chamadasMe(fetchMock)).toBe(1);
   });
 
-  test("com VIEW_DROP, a página desmonta e não há aviso", async () => {
+  test("com VIEW_DROP, na manutenção a página desmonta e não há aviso", async () => {
     ligarVariacoes(VIEW_DROP);
     const fetchMock = me({ status: 200 });
     montar();
     await variacoesProntas();
     expect(screen.getByLabelText("Nome")).toBeInTheDocument();
-    indisponivel();
+    indisponivel({ motivo: "manutencao", detail: MSG_MANUTENCAO });
     expect(screen.queryByLabelText("Nome")).toBeNull();
     expect(screen.queryByRole("alert")).toBeNull();
     expect(screen.queryByRole("button", { name: "Tentar de novo" })).toBeNull();
     expect(chamadasMe(fetchMock)).toBe(0);
+  });
+
+  test("com VIEW_DROP, no fora do ar o aviso aparece por cima e a página continua", async () => {
+    ligarVariacoes(VIEW_DROP);
+    me({ status: 200 });
+    montar();
+    await variacoesProntas();
+    indisponivel();
+    expect(screen.getByRole("alert")).toHaveTextContent("O GameBug está fora do ar");
+    expect(screen.getByRole("button", { name: "Tentar de novo" })).toBeInTheDocument();
+    expect(screen.getByLabelText("Nome")).toBeInTheDocument();
+  });
+
+  test("com VIEW_DROP e RETRY_MANUAL, o fora do ar mostra o aviso sem tentativa sozinha", async () => {
+    ligarVariacoes(VIEW_DROP, RETRY_MANUAL);
+    const fetchMock = me({ status: 200 });
+    montar();
+    await variacoesProntas();
+    relogio();
+    indisponivel({ retryAfter: 2 });
+    expect(screen.getByRole("alert")).toHaveTextContent("O GameBug está fora do ar");
+    await avancar(30_000);
+    expect(chamadasMe(fetchMock)).toBe(0);
+    expect(screen.getByRole("alert")).toBeInTheDocument();
   });
 
   test("com RETRY_MANUAL, nenhuma tentativa sozinha nem contagem, e o botão não faz nada", async () => {
