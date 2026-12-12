@@ -20,12 +20,12 @@ import { PrismaService } from "../prisma/prisma.service";
 import { ProfileState } from "../profile/profile-state";
 import { SubscriptionService } from "../subscription/subscription.service";
 import { normalizeText } from "./catalog-seed.service";
+import { promoEndsAt } from "./promo";
 import { GENRES } from "./data/genres";
 import { PLATFORMS } from "./data/platforms";
 
 export const JOGO_NAO_ENCONTRADO = "Jogo não encontrado.";
 export const LISTA_INDISPONIVEL = "Não foi possível carregar os jogos agora. Tente novamente.";
-const DIA_MS = 86400_000;
 
 /** Preço de um jogo no relógio da sessão, para o carrinho. Centavos. */
 export interface Vigente {
@@ -97,7 +97,7 @@ export class CatalogService {
       if (row.promoPrecoCentavos !== null && row.promoDias !== null) {
         if (!session || agora === null) emPromocao = true;
         else {
-          const fim = session.startedAt.getTime() + row.promoDias * DIA_MS;
+          const fim = promoEndsAt(session.startedAt, row.promoDias).getTime();
           emPromocao = agora < fim;
           terminaEm = emPromocao ? new Date(fim) : null;
         }

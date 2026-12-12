@@ -6150,6 +6150,171 @@
         ]
       }
     },
+    "/api/notifications": {
+      "get": {
+        "description": "Exige login. Calcula antes os avisos por data pelo relógio da sessão (aluguel perto de vencer ou vencido, teste grátis, promoção da lista de desejos) e os de estado (pedido pago, cobrança da assinatura), e devolve as 50 mais novas, da mais nova para a mais antiga. `nao_lidas` conta todas as não lidas da sessão, não só as 50 devolvidas. Cada aviso por data sai uma vez só.",
+        "operationId": "NotificationsController_list",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "itens": [
+                    {
+                      "criada_em": "2026-12-12T15:00:00.000Z",
+                      "id": "5b0c2a52-3d0e-4a39-9a54-6c1f1d6a7e21",
+                      "lida": false,
+                      "link": "/biblioteca?aba=alugados",
+                      "mensagem": "O aluguel de Noite sem Lua vence em 13/12/2026 às 00:00.",
+                      "tipo": "aluguel_vencendo",
+                      "titulo": "Seu aluguel vence amanhã"
+                    },
+                    {
+                      "criada_em": "2026-12-12T14:30:00.000Z",
+                      "id": "0d9f3b1e-8a47-4c55-b2f6-3e7a9c4d1b08",
+                      "lida": true,
+                      "link": "/pedidos/7a1e5c90-2b34-4d6f-8e01-9c3b5d7f1a24",
+                      "mensagem": "Seu pagamento foi aprovado.",
+                      "tipo": "pedido_confirmado",
+                      "titulo": "Pedido GB-0004 confirmado"
+                    }
+                  ],
+                  "nao_lidas": 1
+                }
+              }
+            },
+            "description": "As notificações e o total de não lidas."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "Sessão expirada ou inválida.",
+                  "status": 401,
+                  "title": "Não autenticado",
+                  "type": "about:blank"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "Sem sessão válida."
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Listar as notificações",
+        "tags": [
+          "Notificações"
+        ]
+      }
+    },
+    "/api/notifications/read-all": {
+      "post": {
+        "description": "Exige login. Marca todas as notificações da sessão como lidas.",
+        "operationId": "NotificationsController_readAll",
+        "parameters": [],
+        "responses": {
+          "204": {
+            "description": "Todas marcadas como lidas."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "Sessão expirada ou inválida.",
+                  "status": 401,
+                  "title": "Não autenticado",
+                  "type": "about:blank"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "Sem sessão válida."
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Marcar todas como lidas",
+        "tags": [
+          "Notificações"
+        ]
+      }
+    },
+    "/api/notifications/{id}/read": {
+      "post": {
+        "description": "Exige login. Marcar uma notificação que já está lida não muda nada. Notificação inexistente, de outra sessão ou com `id` que não é um UUID responde 404.",
+        "operationId": "NotificationsController_read",
+        "parameters": [
+          {
+            "description": "Id da notificação.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "example": "5b0c2a52-3d0e-4a39-9a54-6c1f1d6a7e21",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Notificação marcada como lida."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "Sessão expirada ou inválida.",
+                  "status": 401,
+                  "title": "Não autenticado",
+                  "type": "about:blank"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "Sem sessão válida."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "Notificação não encontrada.",
+                  "status": 404,
+                  "title": "Não encontrado",
+                  "type": "about:blank"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "Notificação inexistente ou de outra sessão."
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Marcar uma notificação como lida",
+        "tags": [
+          "Notificações"
+        ]
+      }
+    },
     "/api/orders": {
       "get": {
         "description": "Exige login. Lista os pedidos da sessão, do mais novo para o mais antigo. Os usuários de teste começam com 2 pedidos pagos (GB-0001 e GB-0002); as contas do cadastro começam sem pedidos. `status`: `pago`, `aguardando_pagamento`, `recusado` ou `expirado` (Pix vencido, calculado na leitura pelo relógio da sessão).",

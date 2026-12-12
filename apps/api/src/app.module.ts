@@ -10,6 +10,7 @@ import { CommerceModule } from "./commerce/commerce.module";
 import { BugsModule } from "./bugs/bugs.module";
 import { IncidentMiddleware } from "./incidents/incident.middleware";
 import { IncidentsModule } from "./incidents/incidents.module";
+import { NotificationsModule } from "./notifications/notifications.module";
 import { ProfileModule } from "./profile/profile.module";
 import { PrismaModule } from "./prisma/prisma.module";
 import { SandboxModule } from "./sandbox/sandbox.module";
@@ -58,6 +59,7 @@ function canResolve(id: string): boolean {
     SandboxModule,
     TestToolsModule,
     IncidentsModule,
+    NotificationsModule,
     SessionFlagsModule,
   ],
   controllers: [HealthController],
