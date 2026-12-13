@@ -46,18 +46,25 @@ const intEntre = (campo: string, min: number, max: number) =>
 
 /**
  * Corpo de `POST /api/test/incident`. Campo que não vale para o tipo é um erro no próprio campo.
+ * As descrições vão para o OpenAPI: a API gera o DTO do Swagger deste schema.
  * Saída: `aviso_segundos` só na manutenção e `atraso_ms` só na lentidão; nos outros tipos, null.
  */
 export const incidentCreateSchema = z
   .object({
-    tipo: z.enum(INCIDENT_TYPES, {
-      errorMap: () => ({ message: `tipo precisa ser um de: ${INCIDENT_TYPES.join(", ")}` }),
-    }),
-    segundos: intEntre("segundos", INCIDENT_SEGUNDOS_MIN, INCIDENT_SEGUNDOS_MAX).default(
-      INCIDENT_SEGUNDOS_PADRAO,
-    ),
-    aviso_segundos: intEntre("aviso_segundos", INCIDENT_AVISO_MIN, INCIDENT_AVISO_MAX).optional(),
-    atraso_ms: intEntre("atraso_ms", INCIDENT_ATRASO_MIN, INCIDENT_ATRASO_MAX).optional(),
+    tipo: z
+      .enum(INCIDENT_TYPES, {
+        errorMap: () => ({ message: `tipo precisa ser um de: ${INCIDENT_TYPES.join(", ")}` }),
+      })
+      .describe("Tipo do incidente."),
+    segundos: intEntre("segundos", INCIDENT_SEGUNDOS_MIN, INCIDENT_SEGUNDOS_MAX)
+      .default(INCIDENT_SEGUNDOS_PADRAO)
+      .describe("Duração do incidente, em segundos."),
+    aviso_segundos: intEntre("aviso_segundos", INCIDENT_AVISO_MIN, INCIDENT_AVISO_MAX)
+      .optional()
+      .describe(`Só para manutencao: antecedência do aviso, em segundos (padrão ${INCIDENT_AVISO_PADRAO}).`),
+    atraso_ms: intEntre("atraso_ms", INCIDENT_ATRASO_MIN, INCIDENT_ATRASO_MAX)
+      .optional()
+      .describe(`Só para lentidao: atraso por resposta, em ms (padrão ${INCIDENT_ATRASO_PADRAO}).`),
   })
   .strict()
   .superRefine((v, ctx) => {

@@ -174,6 +174,17 @@ describe("Swagger, ReDoc e OpenAPI", () => {
     expect(exemplo).toEqual((await request(app.getHttpServer()).get("/api/plans")).body);
   });
 
+  it("corpo do incidente gerado do incidentCreateSchema, com os padrões documentados", () => {
+    const dto = (
+      schema as unknown as {
+        components: { schemas: Record<string, { properties: Record<string, Record<string, unknown>> }> };
+      }
+    ).components.schemas.IncidentCreateDto!;
+    expect(dto.properties.segundos).toMatchObject({ default: 30, minimum: 1, maximum: 600 });
+    expect(dto.properties.aviso_segundos!.description).toMatch(/padrão 30\)/);
+    expect(dto.properties.atraso_ms!.description).toMatch(/padrão 3000\)/);
+  });
+
   it("dias do aluguel documentados como 3, 7 ou 14 nos corpos de pedido", () => {
     const { schemas } = (
       schema as unknown as {
