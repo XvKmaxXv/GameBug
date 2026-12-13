@@ -3,9 +3,6 @@ import { Inject, Injectable, type NestMiddleware } from "@nestjs/common";
 import { MSG_FORA_DO_AR, MSG_MANUTENCAO, MSG_PAGAMENTO_FORA, type UnavailableMotivo } from "@gamebug/shared";
 import type { SessionIncident, TestSession } from "@prisma/client";
 import type { NextFunction, Request, Response } from "express";
-import { AccessTokenService } from "../auth/access-tokens";
-import { accessTokenFrom, refreshTokenFrom } from "../auth/cookies";
-import { RefreshTokenService } from "../auth/refresh-tokens";
 import { isActive } from "../bugs/active";
 import { sendProblem as problem } from "../common/problem-response";
 import { REAL_NOW, type RealNow } from "../common/real-now";
@@ -14,7 +11,7 @@ import { SLEEP, type Sleep } from "../common/sleep";
 import { ENV } from "../config/env.module";
 import type { Env } from "../config/env";
 import { PrismaService } from "../prisma/prisma.service";
-import { SessionsService } from "../sessions/sessions.service";
+import { SessionIdentifier } from "../sessions/session-identifier";
 import { IncidentsService } from "./incidents.service";
 
 /** As 7 rotas de pagamento do `pagamento_fora` (método + caminho, qualquer que seja o corpo). */
@@ -59,9 +56,7 @@ export function retryAfter(fim: Date, agora: Date): number {
 export class IncidentMiddleware implements NestMiddleware {
   constructor(
     private readonly incidents: IncidentsService,
-    private readonly accessTokens: AccessTokenService,
-    private readonly refreshTokens: RefreshTokenService,
-    private readonly sessions: SessionsService,
+    private readonly identifier: SessionIdentifier,
     private readonly prisma: PrismaService,
     @Inject(ENV) private readonly env: Env,
     @Inject(SLEEP) private readonly sleep: Sleep,
@@ -80,7 +75,7 @@ export class IncidentMiddleware implements NestMiddleware {
     const path = requestPath(req);
     // 1. Rota isenta.
     if (isento(req.method, path)) return next();
-    const session = await this.identify(req, path);
+    const session = await this.identifier.identify(req);
     if (!session) return next();
 
     const agora = this.realNow();
@@ -143,22 +138,6 @@ export class IncidentMiddleware implements NestMiddleware {
       if (count === 1) this.cut(req, res);
     }
     return next();
-  }
-
-  /** Sessão pelo token de acesso (assinatura válida, mesmo vencido) ou, na renovação, pelo cookie de renovação. */
-  private async identify(req: Request, path: string): Promise<TestSession | null> {
-    const token = accessTokenFrom(req);
-    const claims = token ? await this.accessTokens.verify(token) : null;
-    if (claims) {
-      const session = await this.sessions.findAlive(claims.sid);
-      if (session && session.username === claims.sub) return session;
-    }
-    if (path === "/api/auth/refresh") {
-      const raw = refreshTokenFrom(req);
-      const sessionId = raw ? await this.refreshTokens.sessionIdOf(raw) : null;
-      if (sessionId) return this.sessions.findAlive(sessionId);
-    }
-    return null;
   }
 
   private unavailable(res: Response, motivo: UnavailableMotivo, fim: Date, agora: Date): void {

@@ -5,6 +5,8 @@ import { EnvModule, ENV } from "./config/env.module";
 import type { Env } from "./config/env";
 import { AccountsModule } from "./accounts/accounts.module";
 import { AdminModule } from "./admin/admin.module";
+import { AreaMiddleware } from "./areas/area.middleware";
+import { AreasModule } from "./areas/areas.module";
 import { AuthModule } from "./auth/auth.module";
 import { CatalogModule } from "./catalog/catalog.module";
 import { CommerceModule } from "./commerce/commerce.module";
@@ -66,14 +68,18 @@ function canResolve(id: string): boolean {
     NotificationsModule,
     SessionFlagsModule,
     AdminModule,
+    AreasModule,
   ],
   // Depois de cada ação que altera dados, as notificações são calculadas e vão para o canal em tempo real.
   providers: [{ provide: APP_INTERCEPTOR, useClass: SyncAfterMutationInterceptor }],
 })
 export class AppModule implements NestModule {
-  /** Os efeitos dos incidentes valem antes de todas as rotas (o middleware decide o que é isento). */
+  /**
+   * Antes de todas as rotas: primeiro o registro das áreas exercitadas (grava na entrada, então conta mesmo
+   * quando o incidente responde 503), depois os efeitos dos incidentes (cada middleware decide o que é isento).
+   */
   configure(consumer: MiddlewareConsumer): void {
     // "{*splat}" é o "todas as rotas" do path-to-regexp 8 (Nest 11), sem o aviso de rota legada do "*".
-    consumer.apply(IncidentMiddleware).forRoutes("{*splat}");
+    consumer.apply(AreaMiddleware, IncidentMiddleware).forRoutes("{*splat}");
   }
 }
