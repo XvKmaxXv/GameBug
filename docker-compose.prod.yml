@@ -1,0 +1,50 @@
+# Modo publicação do GameBug: usado JUNTO com o docker-compose.yml, nunca sozinho.
+#   docker compose -f docker-compose.yml -f docker-compose.prod.yml --env-file .env up -d --build
+# Acrescenta o Caddy (HTTPS automático para DOMAIN), esconde a porta do site, força APP_ENV=production na
+# API e limita o tamanho dos logs. Passo a passo em docs/deploy.md; modelo do .env em .env.production.example.
+
+x-logs: &logs
+  logging:
+    driver: json-file
+    options:
+      max-size: "10m"
+      max-file: "3"
+
+services:
+  caddy:
+    image: caddy:2-alpine
+    <<: *logs
+    environment:
+      DOMAIN: "${DOMAIN:?defina DOMAIN no .env, por exemplo localhost ou meusite.com.br}"
+      # Vira a linha "email <ACME_EMAIL>" do bloco global do Caddyfile, ou nada se ACME_EMAIL estiver vazio.
+      ACME_EMAIL_DIRETIVA: "${ACME_EMAIL:+email $ACME_EMAIL}"
+    ports:
+      - "${HTTP_PORT:-80}:80"
+      - "${HTTPS_PORT:-443}:443"
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      # Certificados e chaves: não apague, ou o Caddy pede tudo de novo.
+      - caddy-data:/data
+      - caddy-config:/config
+    depends_on:
+      - web
+    restart: unless-stopped
+
+  web:
+    <<: *logs
+    # Só o Caddy fala com o site.
+    ports: !reset []
+
+  api:
+    <<: *logs
+    environment:
+      APP_ENV: production
+      # Caddy e nginx na frente da API.
+      TRUST_PROXY_HOPS: "2"
+
+  db:
+    <<: *logs
+
+volumes:
+  caddy-data:
+  caddy-config:
