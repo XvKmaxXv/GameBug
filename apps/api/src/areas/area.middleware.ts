@@ -26,7 +26,10 @@ export class AreaMiddleware implements NestMiddleware {
     try {
       await this.record(req);
     } catch (e) {
-      this.logger.error(`Falha ao registrar a área de ${req.method} ${requestPath(req)}`, e);
+      this.logger.error(
+        `Falha ao registrar a área de ${req.method} ${requestPath(req)}`,
+        e instanceof Error ? e.stack : String(e),
+      );
     }
     next();
   }
