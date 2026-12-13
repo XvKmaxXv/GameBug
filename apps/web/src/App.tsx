@@ -1,3 +1,4 @@
+import { lazy, Suspense } from "react";
 import { Route, Routes } from "react-router-dom";
 import { AuthProvider } from "./auth/AuthProvider";
 import { RequireAuth } from "./auth/RequireAuth";
@@ -27,6 +28,10 @@ import { WishlistPage } from "./pages/WishlistPage";
 import { SubscriptionPage } from "./pages/SubscriptionPage";
 import { RegisterPage } from "./pages/RegisterPage";
 import { ResetPasswordPage } from "./pages/ResetPasswordPage";
+import { t } from "./i18n/pt-BR";
+
+/** O painel admin fica num pedaço separado do build, baixado só em `/admin`. */
+const AdminApp = lazy(() => import("./admin/AdminApp"));
 
 /** Fica dentro do AuthProvider: limpa o cache de compras quando a sessão muda. */
 function CommerceReset() {
@@ -34,7 +39,8 @@ function CommerceReset() {
   return null;
 }
 
-export function App() {
+/** O site: os providers e as rotas de sempre. */
+function SiteApp() {
   return (
     <AuthProvider>
       <ToastProvider>
@@ -133,5 +139,28 @@ export function App() {
         </NotificationsProvider>
       </ToastProvider>
     </AuthProvider>
+  );
+}
+
+/** O admin fica fora dos providers do site (sessão, toasts e notificações). */
+export function App() {
+  return (
+    <Routes>
+      <Route
+        path="/admin/*"
+        element={
+          <Suspense
+            fallback={
+              <p role="status" className="p-6 text-slate-400">
+                {t.admin.carregando}
+              </p>
+            }
+          >
+            <AdminApp />
+          </Suspense>
+        }
+      />
+      <Route path="*" element={<SiteApp />} />
+    </Routes>
   );
 }
