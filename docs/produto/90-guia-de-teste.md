@@ -1,27 +1,25 @@
 # Guia de teste
 
-Existe um painel do dono do site; ele não faz parte do treino.
-
 Este guia explica as **ferramentas de teste** do GameBug: os usuários disponíveis, a seed, os relógios de teste e o reset. Elas não fazem parte do produto; existem para você montar cenários e testar sem esperar.
 
 ## Usuários de teste
 
 Todos usam a mesma senha: **`gamebug123`**.
 
-| Usuário                 | Para que serve                                                                                |
-| ----------------------- | --------------------------------------------------------------------------------------------- |
-| `qa_user`               | **Referência, sem bugs.** Sempre se comporta conforme a documentação                          |
-| `auth_bug_user`         | Bugs de login e sessão                                                                        |
-| `checkout_bug_user`     | Bugs de carrinho, cupom, checkout e pedidos (a partir da Etapa 3)                             |
-| `rental_bug_user`       | Bugs de aluguel: datas, vencimento, calendário, renovação e "Jogar" (Etapa 4)                 |
-| `subscription_bug_user` | Bugs de assinatura: planos, cobrança, upgrade, downgrade, cancelamento (Etapa 5)              |
-| `profile_bug_user`      | Bugs da área do usuário: perfil, avatar, histórico, lista de desejos e tela do jogo (Etapa 6) |
-| `resilience_bug_user`   | Bugs de resiliência: notificações e incidentes (Etapa 7)                                      |
-| `visual_bug_user`       | Bugs visuais (no catálogo, a partir da Etapa 2)                                               |
-| `slow_user`             | Lentidão e carregamentos demorados (no catálogo, a partir da Etapa 2)                         |
-| `flaky_user`            | Falhas intermitentes (no catálogo, a partir da Etapa 2)                                       |
-| `unstable_user`         | Incidentes de surpresa, com seed (a partir da Etapa 7)                                        |
-| `chaos_user`            | Bugs sorteados a cada login, a partir de uma seed                                             |
+| Usuário                 | Para que serve                                                                      |
+| ----------------------- | ----------------------------------------------------------------------------------- |
+| `qa_user`               | **Referência, sem bugs.** Sempre se comporta conforme a documentação                |
+| `auth_bug_user`         | Bugs de login e sessão                                                              |
+| `checkout_bug_user`     | Bugs de carrinho, cupom, checkout e pedidos                                         |
+| `rental_bug_user`       | Bugs de aluguel: datas, vencimento, calendário, renovação e "Jogar"                 |
+| `subscription_bug_user` | Bugs de assinatura: planos, cobrança, upgrade, downgrade, cancelamento              |
+| `profile_bug_user`      | Bugs da área do usuário: perfil, avatar, histórico, lista de desejos e tela do jogo |
+| `resilience_bug_user`   | Bugs de resiliência: notificações e incidentes                                      |
+| `visual_bug_user`       | Bugs visuais (no catálogo)                                                          |
+| `slow_user`             | Lentidão e carregamentos demorados (no catálogo)                                    |
+| `flaky_user`            | Falhas intermitentes (no catálogo)                                                  |
+| `unstable_user`         | Incidentes de surpresa, com seed                                                    |
+| `chaos_user`            | Bugs sorteados a cada login, a partir de uma seed                                   |
 
 - Usuários de teste entram pelo nome de usuário e não têm e-mail.
 - Vários testes podem usar o mesmo usuário ao mesmo tempo: cada login tem a sua própria sessão.
@@ -38,7 +36,7 @@ Todos usam a mesma senha: **`gamebug123`**.
 - A cada login, o `chaos_user` recebe um conjunto de bugs sorteado a partir de uma **seed**. O `unstable_user` também aceita seed: ela sorteia a agenda dos incidentes de surpresa (veja "Incidentes").
 - Informe a seed no login (campo **"Seed (só chaos_user e unstable_user)"** em "Opções de teste", ou `seed` na API) para repetir exatamente o mesmo conjunto. Sem seed, o site gera uma, que aparece em `GET /api/auth/me`.
 
-> A seed vale para uma **versão do catálogo de bugs**. Quando uma etapa nova acrescenta bugs (como os de carrinho e compra da Etapa 3, os de aluguel da Etapa 4, os de assinatura da Etapa 5, os da área do usuário da Etapa 6 e os de notificações e incidentes da Etapa 7), a mesma seed passa a sortear outro conjunto. Com a Etapa 7, o sorteio do `chaos_user` passa a ter **74 bugs** (eram 62), e as seeds já anotadas, inclusive as deste guia, sorteiam outro conjunto. Para repetir um cenário antigo, anote também a versão (etapa) em que ele foi gravado.
+> A seed vale para uma **versão do catálogo de bugs**. Quando o catálogo ganha bugs novos, a mesma seed passa a sortear outro conjunto, e as seeds anotadas (inclusive as deste guia) deixam de repetir o cenário antigo. Hoje o sorteio do `chaos_user` escolhe entre **74 bugs**. Para repetir um cenário, anote também a versão do site em que ele foi gravado.
 
 ## Área do usuário
 
@@ -133,7 +131,7 @@ Os avisos por data seguem o relógio da sessão, e o site os calcula em segundos
   - **Noite sem Lua** (`noite-sem-lua`), 7 dias, **ativo**, vence em 2 dias: serve para "Jogar", "Renovar" e para ver o vencimento chegar.
   - Os aluguéis iniciais acima são o comportamento documentado (o do `qa_user`). Se um usuário com bugs estiver sem aluguel ativo, alugue um jogo para ter um.
 - Contas do cadastro começam sem aluguéis. O reset volta aos dois aluguéis, com as datas recalculadas pelo relógio da sessão.
-- **Mudança de resposta:** `GET /api/library` passou de uma lista a `{ comprados, alugados }`. Quem usava a forma antiga precisa atualizar.
+- `GET /api/library` responde `{ comprados, alugados }`.
 
 ## Aluguel e o relógio
 
@@ -210,3 +208,14 @@ Cadastro, confirmação e recuperação de senha acontecem sem login. Os prazos 
 | `POST /api/test/account-clock/reset`   | Volta à hora real: `{ "email": "..." }`     |
 
 - Não exigem login. E-mail sem conta → **404**. Mesmas regras de avanço do relógio da sessão.
+
+## No site publicado
+
+Se você treina num site GameBug publicado na internet (e não no seu computador), vale saber:
+
+- **Sessões e dados de teste somem.** Uma sessão sem uso há 7 dias (tempo real, não o relógio de teste) é apagada com tudo o que ela criou: carrinho, pedidos, biblioteca, notificações. As contas cadastradas ficam, mas cada login continua começando numa caixa de areia nova. Não guarde nada importante no site.
+- **O site é compartilhado.** Outras pessoas também usam, e os dados de cadastro não são privados. Use e-mails fictícios, como `qa+<algo-único>@exemplo.test`, e nunca dados reais.
+- **Existe um limite de requisições por endereço IP.** Passando dele, a API responde **429** (`application/problem+json`, `title` "Muitas requisições") com o cabeçalho **`Retry-After`**, que traz em segundos inteiros quanto falta para tentar de novo. A janela é de 60 segundos e o limite vale para a API (a página e os arquivos do site não contam). As rotas de login, cadastro, confirmação de e-mail, reenvio de código e recuperação de senha têm um limite próprio, menor. Quem tem o mesmo IP (a mesma rede, por exemplo) divide o limite.
+- **Numa suíte grande**, uma bateria de testes de API rápida pode bater nesse limite. Espere o tempo do `Retry-After` antes de continuar, ou rode o GameBug localmente, onde **não há limite**.
+- **Incidentes e o limite:** o efeito de um incidente de teste vem antes do limite. Uma resposta 503 de incidente não conta no limite, e, na lentidão, o 429 chega depois do atraso. A regra completa está em [Notificações e incidentes](09-notificacoes-e-incidentes).
+- **Rodando localmente** não há limite de requisições nem remoção de sessões antigas por inatividade de 7 dias.
