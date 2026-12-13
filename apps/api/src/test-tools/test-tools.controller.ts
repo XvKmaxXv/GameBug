@@ -129,6 +129,11 @@ export class TestToolsController {
     }
     const updated = await this.sessions.advanceClock(session.id, seconds, parsed.data.afeta_login === true);
     if (!updated) throw new ProblemException(HttpStatus.UNPROCESSABLE_ENTITY, AVANCO_INVALIDO);
+    // `at` no relógio depois do avanço.
+    await this.sessions.recordEvent(updated, "clock_advance", undefined, {
+      segundos: seconds,
+      afeta_login: parsed.data.afeta_login === true,
+    });
     return clockState(updated);
   }
 
@@ -147,7 +152,11 @@ export class TestToolsController {
   })
   @unauthorized
   async resetClock(@CurrentSession() session: TestSession): Promise<ClockState> {
-    return clockState(await this.sessions.setClockOffset(session.id, 0));
+    const updated = await this.sessions.setClockOffset(session.id, 0);
+    await this.sessions.recordEvent(updated, "clock_reset", undefined, {
+      deslocamento_anterior_segundos: session.clockOffsetSeconds,
+    });
+    return clockState(updated);
   }
 
   @Post("reset")

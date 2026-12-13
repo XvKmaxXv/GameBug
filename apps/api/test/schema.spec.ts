@@ -106,3 +106,20 @@ describe("esquema da área do usuário", () => {
     expect(rows.some((r) => r.indexdef.includes("UNIQUE") && r.indexdef.includes("game_id"))).toBe(false);
   });
 });
+
+describe("esquema do admin: pacotes e usuários próprios", () => {
+  it("custom_packs e custom_users têm as colunas do admin", async () => {
+    expect(await columns("custom_packs")).toEqual(["bugs", "created_at", "name", "updated_at"]);
+    expect(await columns("custom_users")).toEqual(["created_at", "pack", "username"]);
+  });
+
+  it("custom_users tem índice por pacote e nenhuma chave estrangeira (o pacote pode ser fixo)", async () => {
+    const idx = await prisma.$queryRaw<{ indexdef: string }[]>`
+      SELECT indexdef FROM pg_indexes WHERE tablename = 'custom_users'`;
+    expect(idx.some((r) => r.indexdef.includes("(pack)"))).toBe(true);
+    const fks = await prisma.$queryRaw<{ n: bigint }[]>`
+      SELECT count(*) AS n FROM information_schema.table_constraints
+      WHERE table_name = 'custom_users' AND constraint_type = 'FOREIGN KEY'`;
+    expect(Number(fks[0]!.n)).toBe(0);
+  });
+});

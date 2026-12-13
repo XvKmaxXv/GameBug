@@ -3,23 +3,16 @@ import { Inject, Injectable, type NestMiddleware } from "@nestjs/common";
 import { MSG_FORA_DO_AR, MSG_MANUTENCAO, MSG_PAGAMENTO_FORA, type UnavailableMotivo } from "@gamebug/shared";
 import type { SessionIncident, TestSession } from "@prisma/client";
 import type { NextFunction, Request, Response } from "express";
-import { AccessTokenService } from "../auth/access-tokens";
-import { accessTokenFrom, refreshTokenFrom } from "../auth/cookies";
-import { RefreshTokenService } from "../auth/refresh-tokens";
 import { isActive } from "../bugs/active";
-import { PROBLEM_TITLES } from "../common/problem-details.filter";
+import { sendProblem as problem } from "../common/problem-response";
 import { REAL_NOW, type RealNow } from "../common/real-now";
+import { ISENTOS, OPENAPI, requestPath, underPrefix } from "../common/request-path";
 import { SLEEP, type Sleep } from "../common/sleep";
 import { ENV } from "../config/env.module";
 import type { Env } from "../config/env";
 import { PrismaService } from "../prisma/prisma.service";
-import { SessionsService } from "../sessions/sessions.service";
+import { SessionIdentifier } from "../sessions/session-identifier";
 import { IncidentsService } from "./incidents.service";
-
-/** Prefixos que nenhum incidente afeta. */
-const ISENTOS = ["/api/test", "/api/health", "/api/docs", "/api/redoc"];
-/** O documento OpenAPI, isento só nos caminhos exatos. */
-const OPENAPI = ["/api/openapi.json", "/api/openapi.yaml"];
 
 /** As 7 rotas de pagamento do `pagamento_fora` (método + caminho, qualquer que seja o corpo). */
 const PAGAMENTO: readonly (readonly [method: string, path: RegExp])[] = [
@@ -43,27 +36,15 @@ const MENSAGENS: Readonly<Record<UnavailableMotivo, string>> = {
   pagamento_fora: MSG_PAGAMENTO_FORA,
 };
 
-/** Caminho sem a query e sem a barra final, em minúsculas: o roteador do Express não diferencia maiúsculas. */
-function caminho(req: Request): string {
-  const path = (req.originalUrl.split("?")[0] ?? "").toLowerCase();
-  return path.length > 1 ? path.replace(/\/+$/, "") : path;
-}
-
 function isento(method: string, path: string): boolean {
   if (method === "POST" && path === "/api/auth/login") return true;
   // Prefixo só no limite do segmento: `/api/health` e `/api/health/...`, mas não `/api/healthy`.
-  return OPENAPI.includes(path) || ISENTOS.some((p) => path === p || path.startsWith(`${p}/`));
+  return OPENAPI.includes(path) || ISENTOS.some((p) => underPrefix(path, p));
 }
 
 /** Segundos que faltam para o fim, arredondados para cima, no mínimo 1. */
 export function retryAfter(fim: Date, agora: Date): number {
   return Math.max(1, Math.ceil((fim.getTime() - agora.getTime()) / 1000));
-}
-
-/** Problem Details escrito direto: o middleware roda fora dos filtros de exceção do Nest. */
-function problem(res: Response, status: number, detail: string, extra: Record<string, unknown> = {}): void {
-  const body = { type: "about:blank", title: PROBLEM_TITLES[status], status, detail, ...extra };
-  res.status(status).type("application/problem+json").send(JSON.stringify(body));
 }
 
 /**
@@ -75,9 +56,7 @@ function problem(res: Response, status: number, detail: string, extra: Record<st
 export class IncidentMiddleware implements NestMiddleware {
   constructor(
     private readonly incidents: IncidentsService,
-    private readonly accessTokens: AccessTokenService,
-    private readonly refreshTokens: RefreshTokenService,
-    private readonly sessions: SessionsService,
+    private readonly identifier: SessionIdentifier,
     private readonly prisma: PrismaService,
     @Inject(ENV) private readonly env: Env,
     @Inject(SLEEP) private readonly sleep: Sleep,
@@ -93,10 +72,10 @@ export class IncidentMiddleware implements NestMiddleware {
   }
 
   private async apply(req: Request, res: Response, next: NextFunction): Promise<void> {
-    const path = caminho(req);
+    const path = requestPath(req);
     // 1. Rota isenta.
     if (isento(req.method, path)) return next();
-    const session = await this.identify(req, path);
+    const session = await this.identifier.identify(req);
     if (!session) return next();
 
     const agora = this.realNow();
@@ -159,22 +138,6 @@ export class IncidentMiddleware implements NestMiddleware {
       if (count === 1) this.cut(req, res);
     }
     return next();
-  }
-
-  /** Sessão pelo token de acesso (assinatura válida, mesmo vencido) ou, na renovação, pelo cookie de renovação. */
-  private async identify(req: Request, path: string): Promise<TestSession | null> {
-    const token = accessTokenFrom(req);
-    const claims = token ? await this.accessTokens.verify(token) : null;
-    if (claims) {
-      const session = await this.sessions.findAlive(claims.sid);
-      if (session && session.username === claims.sub) return session;
-    }
-    if (path === "/api/auth/refresh") {
-      const raw = refreshTokenFrom(req);
-      const sessionId = raw ? await this.refreshTokens.sessionIdOf(raw) : null;
-      if (sessionId) return this.sessions.findAlive(sessionId);
-    }
-    return null;
   }
 
   private unavailable(res: Response, motivo: UnavailableMotivo, fim: Date, agora: Date): void {

@@ -47,7 +47,10 @@ describe("SandboxRegistry", () => {
       "biblioteca",
     ]);
     expect(chamadas).toEqual(["carrinho:qa_user", "biblioteca:qa_user"]);
-    const eventos = await prisma.sessionEvent.findMany({ where: { sessionId: session.id } });
+    // Só os de reset: o login grava também o evento da área de autenticação.
+    const eventos = await prisma.sessionEvent.findMany({
+      where: { sessionId: session.id, kind: "sandbox_reset" },
+    });
     expect(eventos).toHaveLength(1);
     expect(eventos[0]).toMatchObject({
       kind: "sandbox_reset",
@@ -90,7 +93,9 @@ describe("SandboxRegistry só com os handlers das áreas", () => {
       "lista_desejos",
       "notificacoes",
     ]);
-    const eventos = await app.get(PrismaService).sessionEvent.findMany({ where: { sessionId: session.id } });
-    expect(eventos.map((e) => e.kind)).toEqual(["sandbox_reset"]);
+    const eventos = await app
+      .get(PrismaService)
+      .sessionEvent.findMany({ where: { sessionId: session.id, kind: "sandbox_reset" } });
+    expect(eventos).toHaveLength(1);
   });
 });

@@ -30,7 +30,7 @@ model TestSession {
   /// Última atividade, na hora do RELÓGIO DO LOGIN.
   lastActivityAt         DateTime              @default(now()) @map("last_activity_at") @db.Timestamptz(3)
   revokedAt              DateTime?             @map("revoked_at") @db.Timestamptz(3)
-  /// logout | inatividade | duracao_maxima | reuso_renovacao | senha_alterada
+  /// logout | inatividade | duracao_maxima | reuso_renovacao | senha_alterada | usuario_removido
   revokeReason           String?               @map("revoke_reason")
   /// Tentativas de renovação nesta sessão (base do bug de renovação instável).
   refreshAttempts        Int                   @default(0) @map("refresh_attempts")
@@ -154,18 +154,45 @@ model InboxMessage {
   @@map("inbox_messages")
 }
 
-/// Evento relevante de uma sessão (áreas exercitadas, resets...). `at` segue o relógio da sessão.
+/// Evento relevante de uma sessão (áreas exercitadas, resets, relógio...). `at` segue o relógio da sessão; `real_at`, a hora real.
 model SessionEvent {
   id        Int         @id @default(autoincrement())
   sessionId String      @map("session_id") @db.Uuid
   session   TestSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
   at        DateTime    @db.Timestamptz(3)
+  /// Hora real do evento (o admin ordena por ela).
+  realAt    DateTime    @default(now()) @map("real_at") @db.Timestamptz(3)
   kind      String
   area      String?
+  /// Só nos eventos únicos por sessão (ex.: `area:catalogo`).
+  chave     String?
   data      Json        @default("{}")
 
+  @@unique([sessionId, chave])
   @@index([sessionId, at])
+  @@index([sessionId, realAt])
   @@map("session_events")
+}
+
+/// Pacote de bugs próprio, criado no admin. Uma mudança vale no próximo login dos usuários dele.
+model CustomPack {
+  name      String   @id
+  bugs      String[]
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@map("custom_packs")
+}
+
+/// Usuário de teste próprio, criado no admin. Entra com a senha comum dos usuários de teste.
+model CustomUser {
+  username  String   @id
+  /// Nome de um pacote fixo ou próprio
+  pack      String
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@index([pack])
+  @@map("custom_users")
 }
 
 /// Gênero do catálogo (dados fixos, carregados na subida).
@@ -219,6 +246,7 @@ model Game {
   @@map("games")
 }
 
+/// Gêneros de cada jogo do catálogo (dados fixos).
 model GameGenre {
   gameId  Int    @map("game_id")
   genreId String @map("genre_id")
@@ -229,6 +257,7 @@ model GameGenre {
   @@map("game_genres")
 }
 
+/// Plataformas de cada jogo do catálogo (dados fixos).
 model GamePlatform {
   gameId     Int      @map("game_id")
   platformId String   @map("platform_id")

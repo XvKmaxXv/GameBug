@@ -166,6 +166,45 @@ describe("Ferramentas de teste com sessão", () => {
     expect(chamados).toEqual(["qa_user"]);
   });
 
+  /** Eventos de um tipo (o banco é limpo antes de cada teste: só os da sessão do teste). */
+  const eventos = (kind: string) =>
+    app.get(PrismaService).sessionEvent.findMany({ where: { kind }, orderBy: { id: "asc" } });
+
+  it("avançar o relógio grava clock_advance, com o at do relógio depois do avanço", async () => {
+    expect((await request(server).post("/api/test/clock/advance").send({ dias: 1 })).status).toBe(200);
+    const [e, ...resto] = await eventos("clock_advance");
+    expect(resto).toHaveLength(0);
+    expect(e?.data).toEqual({ segundos: 86400, afeta_login: false });
+    expect(e?.area).toBeNull();
+    expect(Math.abs(e!.at.getTime() - (Date.now() + 86400_000))).toBeLessThan(5000);
+    expect(Math.abs(e!.realAt.getTime() - Date.now())).toBeLessThan(5000);
+  });
+
+  it("avanço com afeta_login grava afeta_login true; avanço inválido não grava", async () => {
+    await request(server).post("/api/test/clock/advance").send({ minutos: 5, afeta_login: true });
+    expect((await request(server).post("/api/test/clock/advance").send({ dias: -1 })).status).toBe(422);
+    expect((await eventos("clock_advance")).map((e) => e.data)).toEqual([
+      { segundos: 300, afeta_login: true },
+    ]);
+  });
+
+  it("reset do relógio grava clock_reset com o deslocamento anterior", async () => {
+    await request(server).post("/api/test/clock/advance").send({ horas: 2 });
+    expect((await request(server).post("/api/test/clock/reset")).status).toBe(200);
+    const [e] = await eventos("clock_reset");
+    expect(e?.data).toEqual({ deslocamento_anterior_segundos: 7200 });
+    expect(Math.abs(e!.at.getTime() - Date.now())).toBeLessThan(5000);
+  });
+
+  it("o reset da caixa de areia grava sandbox_reset com a hora real", async () => {
+    await request(server).post("/api/test/clock/advance").send({ dias: 3 });
+    await request(server).post("/api/test/reset");
+    const [e] = await eventos("sandbox_reset");
+    expect(e).toBeDefined();
+    expect(Math.abs(e!.realAt.getTime() - Date.now())).toBeLessThan(5000);
+    expect(Math.abs(e!.at.getTime() - (Date.now() + 3 * 86400_000))).toBeLessThan(5000);
+  });
+
   it("toda requisição com sessão atualiza o último acesso", async () => {
     const prisma = app.get(PrismaService);
     const s = await app.get(SessionsService).create("qa_user");

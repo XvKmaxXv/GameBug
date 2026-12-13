@@ -18,9 +18,19 @@ import { InvalidSeedError, UnknownProfileError } from "./errors";
 /** Detalhe de todo 401 de sessão (guard e renovação). */
 export const SESSAO_INVALIDA = "Sessão expirada ou inválida.";
 
-export type RevokeReason = "logout" | "inatividade" | "duracao_maxima" | "reuso_renovacao" | "senha_alterada";
+export type RevokeReason =
+  "logout" | "inatividade" | "duracao_maxima" | "reuso_renovacao" | "senha_alterada" | "usuario_removido";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/**
+ * O login exercita a `autenticacao` (toda suíte loga: aproximação aceita). Gravado junto com a sessão, que
+ * nasce com o relógio sem deslocamento: `at` e `real_at` são a hora real.
+ */
+function loginAreaEvent(): Prisma.SessionEventCreateWithoutSessionInput {
+  const agora = new Date();
+  return { kind: "area", area: "autenticacao", chave: "area:autenticacao", at: agora, realAt: agora };
+}
 
 @Injectable()
 export class SessionsService {
@@ -72,6 +82,7 @@ export class SessionsService {
         activeBugs,
         nonce: randomBytes(8).toString("hex"),
         lastSeenAt: new Date(),
+        events: { create: loginAreaEvent() },
         ...(agenda.length > 0
           ? { incidents: { createMany: { data: agenda.map((a) => ({ ...a, origem: "surpresa" })) } } }
           : {}),
@@ -94,6 +105,25 @@ export class SessionsService {
         activeBugs,
         nonce: randomBytes(8).toString("hex"),
         lastSeenAt: new Date(),
+        events: { create: loginAreaEvent() },
+      },
+    });
+  }
+
+  /**
+   * Sessão de um usuário de teste próprio (criado no admin): os bugs atuais do pacote dele, sem seed (a seed
+   * informada no login é ignorada, como nos usuários de pacote fixo) e sem incidentes de surpresa.
+   */
+  createForCustomUser(username: string, bugs: readonly string[]): Promise<TestSession> {
+    const activeBugs = this.env.BUGS_ENABLED ? [...bugs].sort() : [];
+    return this.prisma.testSession.create({
+      data: {
+        username,
+        seed: null,
+        activeBugs,
+        nonce: randomBytes(8).toString("hex"),
+        lastSeenAt: new Date(),
+        events: { create: loginAreaEvent() },
       },
     });
   }
@@ -154,7 +184,7 @@ export class SessionsService {
     await this.prisma.refreshToken.deleteMany({ where: { sessionId } });
   }
 
-  /** Grava um evento da sessão, com a hora do relógio da sessão. */
+  /** Grava um evento da sessão, com a hora do relógio da sessão e a hora real. */
   recordEvent(
     session: TestSession,
     kind: string,
@@ -165,6 +195,7 @@ export class SessionsService {
       data: {
         sessionId: session.id,
         at: now(session),
+        realAt: new Date(),
         kind,
         area: area ?? null,
         data: data as Prisma.InputJsonObject,

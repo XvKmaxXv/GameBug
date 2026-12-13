@@ -3,11 +3,14 @@ import { APP_INTERCEPTOR } from "@nestjs/core";
 import { LoggerModule } from "nestjs-pino";
 import { EnvModule, ENV } from "./config/env.module";
 import type { Env } from "./config/env";
-import { HealthController } from "./health/health.controller";
 import { AccountsModule } from "./accounts/accounts.module";
+import { AdminModule } from "./admin/admin.module";
+import { AreaMiddleware } from "./areas/area.middleware";
+import { AreasModule } from "./areas/areas.module";
 import { AuthModule } from "./auth/auth.module";
 import { CatalogModule } from "./catalog/catalog.module";
 import { CommerceModule } from "./commerce/commerce.module";
+import { HealthModule } from "./health/health.module";
 import { BugsModule } from "./bugs/bugs.module";
 import { IncidentMiddleware } from "./incidents/incident.middleware";
 import { IncidentsModule } from "./incidents/incidents.module";
@@ -20,6 +23,7 @@ import { SessionFlagsModule } from "./session-flags/session-flags.module";
 import { SessionsModule } from "./sessions/sessions.module";
 import { SubscriptionModule } from "./subscription/subscription.module";
 import { TestToolsModule } from "./test-tools/test-tools.module";
+import { UsersModule } from "./users/users.module";
 import { WishlistModule } from "./wishlist/wishlist.module";
 
 function canResolve(id: string): boolean {
@@ -49,8 +53,10 @@ function canResolve(id: string): boolean {
       }),
     }),
     PrismaModule,
+    HealthModule,
     BugsModule,
     SessionsModule,
+    UsersModule,
     AuthModule,
     AccountsModule,
     CatalogModule,
@@ -63,15 +69,19 @@ function canResolve(id: string): boolean {
     IncidentsModule,
     NotificationsModule,
     SessionFlagsModule,
+    AdminModule,
+    AreasModule,
   ],
-  controllers: [HealthController],
   // Depois de cada ação que altera dados, as notificações são calculadas e vão para o canal em tempo real.
   providers: [{ provide: APP_INTERCEPTOR, useClass: SyncAfterMutationInterceptor }],
 })
 export class AppModule implements NestModule {
-  /** Os efeitos dos incidentes valem antes de todas as rotas (o middleware decide o que é isento). */
+  /**
+   * Antes de todas as rotas: primeiro o registro das áreas exercitadas (grava na entrada, então conta mesmo
+   * quando o incidente responde 503), depois os efeitos dos incidentes (cada middleware decide o que é isento).
+   */
   configure(consumer: MiddlewareConsumer): void {
     // "{*splat}" é o "todas as rotas" do path-to-regexp 8 (Nest 11), sem o aviso de rota legada do "*".
-    consumer.apply(IncidentMiddleware).forRoutes("{*splat}");
+    consumer.apply(AreaMiddleware, IncidentMiddleware).forRoutes("{*splat}");
   }
 }

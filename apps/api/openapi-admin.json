@@ -1,0 +1,2526 @@
+{
+  "components": {
+    "schemas": {
+      "AdminBugsDto": {
+        "properties": {
+          "itens": {
+            "items": {
+              "properties": {
+                "area": {
+                  "type": "string"
+                },
+                "codigo": {
+                  "type": "string"
+                },
+                "descricao": {
+                  "type": "string"
+                },
+                "escopo": {
+                  "enum": [
+                    "sessao",
+                    "conta"
+                  ],
+                  "type": "string"
+                },
+                "frontend": {
+                  "type": "boolean"
+                },
+                "pacotes": {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                "severidade": {
+                  "type": "string"
+                },
+                "sintoma": {
+                  "type": "string"
+                },
+                "tipo": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "codigo",
+                "area",
+                "tipo",
+                "severidade",
+                "descricao",
+                "sintoma",
+                "frontend",
+                "escopo",
+                "pacotes"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "seeds_conhecidas": {
+            "properties": {
+              "chaos_bug_count": {
+                "type": "integer"
+              },
+              "itens": {
+                "items": {
+                  "properties": {
+                    "codigo": {
+                      "type": "string"
+                    },
+                    "seed": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "codigo",
+                    "seed"
+                  ],
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              "valem": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "valem",
+              "chaos_bug_count",
+              "itens"
+            ],
+            "type": "object"
+          },
+          "sorteaveis": {
+            "type": "integer"
+          },
+          "total": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "total",
+          "sorteaveis",
+          "itens",
+          "seeds_conhecidas"
+        ],
+        "type": "object"
+      },
+      "AdminChaosDto": {
+        "properties": {
+          "bugs": {
+            "items": {
+              "properties": {
+                "area": {
+                  "type": "string"
+                },
+                "codigo": {
+                  "type": "string"
+                },
+                "descricao": {
+                  "type": "string"
+                },
+                "escopo": {
+                  "enum": [
+                    "sessao",
+                    "conta"
+                  ],
+                  "type": "string"
+                },
+                "frontend": {
+                  "type": "boolean"
+                },
+                "pacotes": {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                "severidade": {
+                  "type": "string"
+                },
+                "sintoma": {
+                  "type": "string"
+                },
+                "tipo": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "codigo",
+                "area",
+                "tipo",
+                "severidade",
+                "descricao",
+                "sintoma",
+                "frontend",
+                "escopo",
+                "pacotes"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "bugs_enabled": {
+            "type": "boolean"
+          },
+          "chaos_bug_count": {
+            "type": "integer"
+          },
+          "seed": {
+            "type": "string"
+          },
+          "surpresas": {
+            "items": {
+              "properties": {
+                "atraso_ms": {
+                  "nullable": true,
+                  "type": "integer"
+                },
+                "aviso_segundos": {
+                  "nullable": true,
+                  "type": "number"
+                },
+                "fim_segundos": {
+                  "type": "number"
+                },
+                "inicio_segundos": {
+                  "type": "number"
+                },
+                "tipo": {
+                  "enum": [
+                    "fora_do_ar",
+                    "pagamento_fora",
+                    "manutencao",
+                    "lentidao",
+                    "queda_conexao"
+                  ],
+                  "type": "string"
+                }
+              },
+              "required": [
+                "tipo",
+                "aviso_segundos",
+                "inicio_segundos",
+                "fim_segundos",
+                "atraso_ms"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "seed",
+          "chaos_bug_count",
+          "bugs_enabled",
+          "bugs",
+          "surpresas"
+        ],
+        "type": "object"
+      },
+      "AdminCustomPackDto": {
+        "properties": {
+          "bugs": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "criado_em": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "nome": {
+            "type": "string"
+          },
+          "usuarios": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "nome",
+          "bugs",
+          "usuarios",
+          "criado_em"
+        ],
+        "type": "object"
+      },
+      "AdminCustomUserDto": {
+        "properties": {
+          "criado_em": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "pacote": {
+            "type": "string"
+          },
+          "ultima_sessao": {
+            "format": "date-time",
+            "nullable": true,
+            "type": "string"
+          },
+          "usuario": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "usuario",
+          "pacote",
+          "criado_em",
+          "ultima_sessao"
+        ],
+        "type": "object"
+      },
+      "AdminLoginDto": {
+        "properties": {
+          "senha": {
+            "maxLength": 128,
+            "minLength": 1,
+            "type": "string"
+          },
+          "usuario": {
+            "maxLength": 64,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "usuario",
+          "senha"
+        ],
+        "type": "object"
+      },
+      "AdminMeDto": {
+        "properties": {
+          "expira_em": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "usuario": {
+            "enum": [
+              "admin"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "usuario",
+          "expira_em"
+        ],
+        "type": "object"
+      },
+      "AdminPackCreateDto": {
+        "properties": {
+          "bugs": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 74,
+            "minItems": 1,
+            "type": "array"
+          },
+          "nome": {
+            "pattern": "^[a-z][a-z0-9_]{2,29}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "nome",
+          "bugs"
+        ],
+        "type": "object"
+      },
+      "AdminPackUpdateDto": {
+        "properties": {
+          "bugs": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 74,
+            "minItems": 1,
+            "type": "array"
+          }
+        },
+        "required": [
+          "bugs"
+        ],
+        "type": "object"
+      },
+      "AdminPacksDto": {
+        "properties": {
+          "fixos": {
+            "items": {
+              "properties": {
+                "bugs": {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                "nome": {
+                  "type": "string"
+                },
+                "usuario": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "nome",
+                "usuario",
+                "bugs"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "proprios": {
+            "items": {
+              "properties": {
+                "bugs": {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                "criado_em": {
+                  "format": "date-time",
+                  "type": "string"
+                },
+                "nome": {
+                  "type": "string"
+                },
+                "usuarios": {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                }
+              },
+              "required": [
+                "nome",
+                "bugs",
+                "usuarios",
+                "criado_em"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "fixos",
+          "proprios"
+        ],
+        "type": "object"
+      },
+      "AdminSchemaDto": {
+        "properties": {
+          "conexao": {
+            "properties": {
+              "banco": {
+                "type": "string"
+              },
+              "comando": {
+                "type": "string"
+              },
+              "host": {
+                "type": "string"
+              },
+              "porta": {
+                "type": "integer"
+              }
+            },
+            "required": [
+              "host",
+              "porta",
+              "banco",
+              "comando"
+            ],
+            "type": "object"
+          },
+          "exemplos": {
+            "items": {
+              "properties": {
+                "sql": {
+                  "type": "string"
+                },
+                "titulo": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "titulo",
+                "sql"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "tabelas": {
+            "items": {
+              "properties": {
+                "colunas": {
+                  "items": {
+                    "properties": {
+                      "descricao": {
+                        "nullable": true,
+                        "type": "string"
+                      },
+                      "nome": {
+                        "type": "string"
+                      },
+                      "nulo": {
+                        "type": "boolean"
+                      },
+                      "padrao": {
+                        "nullable": true,
+                        "type": "string"
+                      },
+                      "tipo": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "nome",
+                      "tipo",
+                      "nulo",
+                      "padrao",
+                      "descricao"
+                    ],
+                    "type": "object"
+                  },
+                  "type": "array"
+                },
+                "descricao": {
+                  "nullable": true,
+                  "type": "string"
+                },
+                "nome": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "nome",
+                "descricao",
+                "colunas"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "tabelas",
+          "conexao",
+          "exemplos"
+        ],
+        "type": "object"
+      },
+      "AdminScreensDto": {
+        "properties": {
+          "telas": {
+            "items": {
+              "properties": {
+                "classificacao": {
+                  "enum": [
+                    "com_testid",
+                    "sem_nada"
+                  ],
+                  "type": "string"
+                },
+                "rota": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "rota",
+                "classificacao"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "telas"
+        ],
+        "type": "object"
+      },
+      "AdminSessionDetailDto": {
+        "properties": {
+          "areas": {
+            "items": {
+              "properties": {
+                "area": {
+                  "type": "string"
+                },
+                "primeira_vez": {
+                  "format": "date-time",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "area",
+                "primeira_vez"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "bugs": {
+            "type": "integer"
+          },
+          "bugs_conta": {
+            "items": {
+              "properties": {
+                "area": {
+                  "type": "string"
+                },
+                "area_exercitada": {
+                  "type": "boolean"
+                },
+                "codigo": {
+                  "type": "string"
+                },
+                "descricao": {
+                  "type": "string"
+                },
+                "frontend": {
+                  "type": "boolean"
+                },
+                "severidade": {
+                  "type": "string"
+                },
+                "sintoma": {
+                  "type": "string"
+                },
+                "tipo": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "codigo",
+                "area",
+                "tipo",
+                "severidade",
+                "descricao",
+                "sintoma",
+                "frontend",
+                "area_exercitada"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "bugs_sessao": {
+            "items": {
+              "properties": {
+                "area": {
+                  "type": "string"
+                },
+                "area_exercitada": {
+                  "type": "boolean"
+                },
+                "codigo": {
+                  "type": "string"
+                },
+                "descricao": {
+                  "type": "string"
+                },
+                "frontend": {
+                  "type": "boolean"
+                },
+                "severidade": {
+                  "type": "string"
+                },
+                "sintoma": {
+                  "type": "string"
+                },
+                "tipo": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "codigo",
+                "area",
+                "tipo",
+                "severidade",
+                "descricao",
+                "sintoma",
+                "frontend",
+                "area_exercitada"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "deslocamento_login_segundos": {
+            "type": "integer"
+          },
+          "deslocamento_segundos": {
+            "type": "integer"
+          },
+          "eventos": {
+            "items": {
+              "properties": {
+                "dados": {
+                  "additionalProperties": {},
+                  "type": "object"
+                },
+                "real_em": {
+                  "format": "date-time",
+                  "type": "string"
+                },
+                "relogio_sessao_em": {
+                  "format": "date-time",
+                  "type": "string"
+                },
+                "tipo": {
+                  "enum": [
+                    "sandbox_reset",
+                    "clock_advance",
+                    "clock_reset"
+                  ],
+                  "type": "string"
+                }
+              },
+              "required": [
+                "tipo",
+                "real_em",
+                "relogio_sessao_em",
+                "dados"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "incidentes": {
+            "items": {
+              "properties": {
+                "fim": {
+                  "format": "date-time",
+                  "type": "string"
+                },
+                "inicio": {
+                  "format": "date-time",
+                  "type": "string"
+                },
+                "origem": {
+                  "enum": [
+                    "comando",
+                    "surpresa"
+                  ],
+                  "type": "string"
+                },
+                "status": {
+                  "type": "string"
+                },
+                "tipo": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "tipo",
+                "origem",
+                "inicio",
+                "fim",
+                "status"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "inicio": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "motivo": {
+            "nullable": true,
+            "type": "string"
+          },
+          "reproduzir": {
+            "type": "string"
+          },
+          "seed": {
+            "nullable": true,
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "ativa",
+              "encerrada"
+            ],
+            "type": "string"
+          },
+          "tipo_usuario": {
+            "enum": [
+              "qa",
+              "fixed",
+              "chaos",
+              "incident",
+              "proprio",
+              "conta"
+            ],
+            "type": "string"
+          },
+          "ultimo_acesso": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "usuario": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "usuario",
+          "inicio",
+          "ultimo_acesso",
+          "seed",
+          "bugs",
+          "status",
+          "motivo",
+          "tipo_usuario",
+          "deslocamento_segundos",
+          "deslocamento_login_segundos",
+          "bugs_sessao",
+          "bugs_conta",
+          "areas",
+          "incidentes",
+          "eventos",
+          "reproduzir"
+        ],
+        "type": "object"
+      },
+      "AdminSessionPageDto": {
+        "properties": {
+          "itens": {
+            "items": {
+              "properties": {
+                "bugs": {
+                  "type": "integer"
+                },
+                "id": {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                "inicio": {
+                  "format": "date-time",
+                  "type": "string"
+                },
+                "motivo": {
+                  "nullable": true,
+                  "type": "string"
+                },
+                "seed": {
+                  "nullable": true,
+                  "type": "string"
+                },
+                "status": {
+                  "enum": [
+                    "ativa",
+                    "encerrada"
+                  ],
+                  "type": "string"
+                },
+                "ultimo_acesso": {
+                  "format": "date-time",
+                  "type": "string"
+                },
+                "usuario": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "usuario",
+                "inicio",
+                "ultimo_acesso",
+                "seed",
+                "bugs",
+                "status",
+                "motivo"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "pagina": {
+            "type": "integer"
+          },
+          "por_pagina": {
+            "maximum": 20,
+            "minimum": 20,
+            "type": "number"
+          },
+          "total": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "itens",
+          "pagina",
+          "por_pagina",
+          "total"
+        ],
+        "type": "object"
+      },
+      "AdminUserCreateDto": {
+        "properties": {
+          "pacote": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "usuario": {
+            "pattern": "^[a-z][a-z0-9_]{2,29}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "usuario",
+          "pacote"
+        ],
+        "type": "object"
+      },
+      "AdminUsersDto": {
+        "properties": {
+          "contas": {
+            "items": {
+              "properties": {
+                "criado_em": {
+                  "format": "date-time",
+                  "type": "string"
+                },
+                "email": {
+                  "type": "string"
+                },
+                "status": {
+                  "enum": [
+                    "pendente",
+                    "ativa"
+                  ],
+                  "type": "string"
+                }
+              },
+              "required": [
+                "email",
+                "status",
+                "criado_em"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "fixos": {
+            "items": {
+              "properties": {
+                "pacote": {
+                  "nullable": true,
+                  "type": "string"
+                },
+                "tipo": {
+                  "enum": [
+                    "qa",
+                    "fixed",
+                    "chaos",
+                    "incident"
+                  ],
+                  "type": "string"
+                },
+                "usuario": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "usuario",
+                "tipo",
+                "pacote"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "proprios": {
+            "items": {
+              "properties": {
+                "criado_em": {
+                  "format": "date-time",
+                  "type": "string"
+                },
+                "pacote": {
+                  "type": "string"
+                },
+                "ultima_sessao": {
+                  "format": "date-time",
+                  "nullable": true,
+                  "type": "string"
+                },
+                "usuario": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "usuario",
+                "pacote",
+                "criado_em",
+                "ultima_sessao"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "fixos",
+          "proprios",
+          "contas"
+        ],
+        "type": "object"
+      },
+      "ProblemDetailsDto": {
+        "properties": {
+          "detail": {
+            "description": "Explicação em pt-BR",
+            "type": "string"
+          },
+          "errors": {
+            "description": "Erros de validação, campo a campo",
+            "items": {
+              "properties": {
+                "campo": {
+                  "type": "string"
+                },
+                "mensagem": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "campo",
+                "mensagem"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "status": {
+            "description": "Status HTTP",
+            "type": "integer"
+          },
+          "title": {
+            "description": "Título curto em pt-BR",
+            "type": "string"
+          },
+          "type": {
+            "description": "URI do tipo de problema (about:blank quando genérico)",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "title",
+          "status",
+          "detail"
+        ],
+        "type": "object"
+      }
+    },
+    "securitySchemes": {
+      "admin": {
+        "in": "cookie",
+        "name": "gb_admin",
+        "type": "apiKey"
+      }
+    }
+  },
+  "info": {
+    "contact": {},
+    "description": "API do **painel do dono** do GameBug. Não faz parte do treino de QA: revela o **gabarito** (os bugs ativos de cada sessão, o catálogo de bugs, os pacotes e a prévia do sorteio do `chaos_user`).\n\nTodas as rotas, menos o login, exigem o cookie `gb_admin`, gravado pelo `POST /api/admin/login`. Tokens e cookies dos usuários de teste não valem aqui. Erros seguem o padrão Problem Details (RFC 9457), em `application/problem+json`. Dados inválidos respondem **422**.",
+    "title": "GameBug Admin API",
+    "version": "0.1.0"
+  },
+  "openapi": "3.0.0",
+  "paths": {
+    "/api/admin/bugs": {
+      "get": {
+        "description": "Todos os bugs do catálogo, por código, com área, tipo, severidade, descrição, sintoma, escopo e os pacotes que os contêm (os fixos, depois os próprios). Traz também as seeds do `chaos_user` que sorteiam os bugs fora de qualquer pacote; elas só valem com `CHAOS_BUG_COUNT` igual a 5 (`valem`).",
+        "operationId": "AdminBugsController_list",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "itens": [
+                    {
+                      "area": "catalogo",
+                      "codigo": "CAT_TOTAL_ERRADO",
+                      "descricao": "O campo total da listagem vem com 1 a menos (mínimo 0), e total_paginas é calculado do total errado.",
+                      "escopo": "sessao",
+                      "frontend": false,
+                      "pacotes": [],
+                      "severidade": "media",
+                      "sintoma": "Catálogo: total de jogos da listagem incorreto",
+                      "tipo": "api"
+                    }
+                  ],
+                  "seeds_conhecidas": {
+                    "chaos_bug_count": 5,
+                    "itens": [
+                      {
+                        "codigo": "CAT_TOTAL_ERRADO",
+                        "seed": "cat-0005"
+                      }
+                    ],
+                    "valem": true
+                  },
+                  "sorteaveis": 74,
+                  "total": 76
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/AdminBugsDto"
+                }
+              }
+            },
+            "description": "O catálogo."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "Faça login como admin.",
+                  "status": 401,
+                  "title": "Não autenticado",
+                  "type": "about:blank"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "Sem o cookie `gb_admin` válido (ausente, vencido, revogado ou um token do produto)."
+          }
+        },
+        "security": [
+          {
+            "admin": []
+          }
+        ],
+        "summary": "Catálogo de bugs",
+        "tags": [
+          "Admin"
+        ]
+      }
+    },
+    "/api/admin/chaos": {
+      "get": {
+        "description": "O que o `chaos_user` recebe ao entrar com a seed: os bugs sorteados (`CHAOS_BUG_COUNT` entre os sorteáveis) e as surpresas, em segundos desde o login. Com `BUGS_ENABLED=false` o login não dá bugs, mas a prévia mostra o sorteio mesmo assim (`bugs_enabled` avisa).",
+        "operationId": "AdminBugsController_chaos",
+        "parameters": [
+          {
+            "description": "Seed do login (1 a 32 caracteres: letras, números, _ e -).",
+            "in": "query",
+            "name": "seed",
+            "required": true,
+            "schema": {
+              "example": "cat-0005",
+              "pattern": "^[A-Za-z0-9_-]{1,32}$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "bugs": [
+                    {
+                      "area": "catalogo",
+                      "codigo": "CAT_TOTAL_ERRADO",
+                      "descricao": "O campo total da listagem vem com 1 a menos (mínimo 0), e total_paginas é calculado do total errado.",
+                      "escopo": "sessao",
+                      "frontend": false,
+                      "pacotes": [],
+                      "severidade": "media",
+                      "sintoma": "Catálogo: total de jogos da listagem incorreto",
+                      "tipo": "api"
+                    }
+                  ],
+                  "bugs_enabled": true,
+                  "chaos_bug_count": 5,
+                  "seed": "cat-0005",
+                  "surpresas": [
+                    {
+                      "atraso_ms": 3000,
+                      "aviso_segundos": null,
+                      "fim_segundos": 255,
+                      "inicio_segundos": 240,
+                      "tipo": "lentidao"
+                    }
+                  ]
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/AdminChaosDto"
+                }
+              }
+            },
+            "description": "O sorteio da seed."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "Faça login como admin.",
+                  "status": 401,
+                  "title": "Não autenticado",
+                  "type": "about:blank"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "Sem o cookie `gb_admin` válido (ausente, vencido, revogado ou um token do produto)."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "Os dados enviados são inválidos.",
+                  "errors": [
+                    {
+                      "campo": "seed",
+                      "mensagem": "Seed inválida: use de 1 a 32 caracteres entre letras, números, '_' e '-'."
+                    }
+                  ],
+                  "status": 422,
+                  "title": "Dados inválidos",
+                  "type": "about:blank"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "Seed ausente ou fora do formato."
+          }
+        },
+        "security": [
+          {
+            "admin": []
+          }
+        ],
+        "summary": "Prévia do sorteio do chaos_user",
+        "tags": [
+          "Admin"
+        ]
+      }
+    },
+    "/api/admin/login": {
+      "post": {
+        "description": "Login do dono do site: usuário `admin` e a senha da `ADMIN_PASSWORD` do ambiente. Grava o cookie `gb_admin` (HttpOnly, SameSite=Strict, só enviado para /api/admin), que vale por 8 horas em hora real, sem renovação. Cinco tentativas erradas do mesmo IP em 1 minuto bloqueiam o login (inclusive com a senha certa) até a mais antiga sair da janela.",
+        "operationId": "AdminAuthController_login",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "examples": {
+                "admin": {
+                  "summary": "Login do admin",
+                  "value": {
+                    "senha": "a-senha-do-env",
+                    "usuario": "admin"
+                  }
+                }
+              },
+              "schema": {
+                "$ref": "#/components/schemas/AdminLoginDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "expira_em": "2026-01-10T20:00:00.000Z",
+                  "usuario": "admin"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/AdminMeDto"
+                }
+              }
+            },
+            "description": "Login feito; o cookie `gb_admin` vem no `Set-Cookie`."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "Usuário ou senha inválidos.",
+                  "status": 401,
+                  "title": "Não autenticado",
+                  "type": "about:blank"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "Usuário ou senha errados (mensagem sempre igual)."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "Os dados enviados são inválidos.",
+                  "errors": [
+                    {
+                      "campo": "senha",
+                      "mensagem": "senha é obrigatório"
+                    }
+                  ],
+                  "status": 422,
+                  "title": "Dados inválidos",
+                  "type": "about:blank"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "Campos ausentes, inválidos ou a mais."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "Muitas tentativas. Tente de novo em 1 minuto.",
+                  "status": 429,
+                  "title": "Muitas requisições",
+                  "type": "about:blank"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "Tentativas erradas demais deste IP. O `Retry-After` diz em quantos segundos tentar de novo.",
+            "headers": {
+              "Retry-After": {
+                "description": "Segundos até liberar.",
+                "schema": {
+                  "example": 42,
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Entrar no admin",
+        "tags": [
+          "Admin"
+        ]
+      }
+    },
+    "/api/admin/logout": {
+      "post": {
+        "description": "Revoga o token do admin (ele deixa de valer na hora) e apaga o cookie `gb_admin`.",
+        "operationId": "AdminAuthController_logout",
+        "parameters": [],
+        "responses": {
+          "204": {
+            "description": "Saiu; o `Set-Cookie` apaga o `gb_admin`."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "Faça login como admin.",
+                  "status": 401,
+                  "title": "Não autenticado",
+                  "type": "about:blank"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "Sem o cookie `gb_admin` válido (ausente, vencido, revogado ou um token do produto)."
+          }
+        },
+        "security": [
+          {
+            "admin": []
+          }
+        ],
+        "summary": "Sair do admin",
+        "tags": [
+          "Admin"
+        ]
+      }
+    },
+    "/api/admin/me": {
+      "get": {
+        "description": "Confirma o login do admin e diz quando ele vence (hora real).",
+        "operationId": "AdminAuthController_me",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "expira_em": "2026-01-10T20:00:00.000Z",
+                  "usuario": "admin"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/AdminMeDto"
+                }
+              }
+            },
+            "description": "Logado como admin."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "Faça login como admin.",
+                  "status": 401,
+                  "title": "Não autenticado",
+                  "type": "about:blank"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "Sem o cookie `gb_admin` válido (ausente, vencido, revogado ou um token do produto)."
+          }
+        },
+        "security": [
+          {
+            "admin": []
+          }
+        ],
+        "summary": "Login atual do admin",
+        "tags": [
+          "Admin"
+        ]
+      }
+    },
+    "/api/admin/packs": {
+      "get": {
+        "description": "Os pacotes fixos (somente leitura, com o usuário de teste que os usa) e os pacotes próprios, por nome, com os usuários próprios que os usam. Os bugs vêm ordenados.",
+        "operationId": "AdminPacksController_list",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "fixos": [
+                    {
+                      "bugs": [
+                        "CAT_AVALIACOES_LENTAS",
+                        "CAT_BUSCA_LENTA"
+                      ],
+                      "nome": "slow",
+                      "usuario": "slow_user"
+                    }
+                  ],
+                  "proprios": [
+                    {
+                      "bugs": [
+                        "CAT_BUSCA_LENTA",
+                        "CHK_TOTAL_CENTAVO"
+                      ],
+                      "criado_em": "2026-01-10T12:00:00.000Z",
+                      "nome": "meu_pacote",
+                      "usuarios": [
+                        "cenario_1"
+                      ]
+                    }
+                  ]
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/AdminPacksDto"
+                }
+              }
+            },
+            "description": "Pacotes fixos e próprios."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "Faça login como admin.",
+                  "status": 401,
+                  "title": "Não autenticado",
+                  "type": "about:blank"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "Sem o cookie `gb_admin` válido (ausente, vencido, revogado ou um token do produto)."
+          }
+        },
+        "security": [
+          {
+            "admin": []
+          }
+        ],
+        "summary": "Pacotes de bugs",
+        "tags": [
+          "Admin"
+        ]
+      },
+      "post": {
+        "description": "Cria um pacote com 1 a 74 bugs de escopo sessão, sem repetição (gravados ordenados). O nome é único entre os fixos e os próprios.",
+        "operationId": "AdminPacksController_create",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "examples": {
+                "pacote": {
+                  "summary": "Pacote com dois bugs",
+                  "value": {
+                    "bugs": [
+                      "CHK_TOTAL_CENTAVO",
+                      "CAT_BUSCA_LENTA"
+                    ],
+                    "nome": "meu_pacote"
+                  }
+                }
+              },
+              "schema": {
+                "$ref": "#/components/schemas/AdminPackCreateDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "bugs": [
+                    "CAT_BUSCA_LENTA",
+                    "CHK_TOTAL_CENTAVO"
+                  ],
+                  "criado_em": "2026-01-10T12:00:00.000Z",
+                  "nome": "meu_pacote",
+                  "usuarios": []
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/AdminCustomPackDto"
+                }
+              }
+            },
+            "description": "Pacote criado."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "Faça login como admin.",
+                  "status": 401,
+                  "title": "Não autenticado",
+                  "type": "about:blank"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "Sem o cookie `gb_admin` válido (ausente, vencido, revogado ou um token do produto)."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "Já existe um pacote com esse nome.",
+                  "status": 409,
+                  "title": "Conflito",
+                  "type": "about:blank"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "Já existe um pacote (fixo ou próprio) com esse nome."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "examples": {
+                  "invalido": {
+                    "summary": "Bug inexistente ou de escopo conta",
+                    "value": {
+                      "detail": "Bug inexistente ou fora do escopo de sessão: NAO_EXISTE.",
+                      "errors": [
+                        {
+                          "campo": "bugs",
+                          "mensagem": "Bug inexistente ou fora do escopo de sessão: NAO_EXISTE."
+                        }
+                      ],
+                      "status": 422,
+                      "title": "Dados inválidos",
+                      "type": "about:blank"
+                    }
+                  },
+                  "repetido": {
+                    "summary": "Bug repetido",
+                    "value": {
+                      "detail": "Bug repetido: CAT_BUSCA_LENTA.",
+                      "errors": [
+                        {
+                          "campo": "bugs",
+                          "mensagem": "Bug repetido: CAT_BUSCA_LENTA."
+                        }
+                      ],
+                      "status": 422,
+                      "title": "Dados inválidos",
+                      "type": "about:blank"
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "Corpo inválido: nome fora do padrão (3 a 30 caracteres: uma letra minúscula e depois minúsculas, dígitos ou `_`), lista vazia ou com mais de 74 bugs, campos a mais, ou um bug repetido, inexistente ou fora do escopo de sessão (o primeiro, na ordem da lista)."
+          }
+        },
+        "security": [
+          {
+            "admin": []
+          }
+        ],
+        "summary": "Criar pacote próprio",
+        "tags": [
+          "Admin"
+        ]
+      }
+    },
+    "/api/admin/packs/{nome}": {
+      "delete": {
+        "description": "Exclui o pacote, se nenhum usuário próprio o usa.",
+        "operationId": "AdminPacksController_remove",
+        "parameters": [
+          {
+            "description": "Nome do pacote próprio.",
+            "in": "path",
+            "name": "nome",
+            "required": true,
+            "schema": {
+              "example": "meu_pacote",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Pacote excluído."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "Faça login como admin.",
+                  "status": 401,
+                  "title": "Não autenticado",
+                  "type": "about:blank"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "Sem o cookie `gb_admin` válido (ausente, vencido, revogado ou um token do produto)."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "Pacotes fixos não podem ser alterados.",
+                  "status": 403,
+                  "title": "Acesso negado",
+                  "type": "about:blank"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "O nome é de um pacote fixo (somente leitura)."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "Pacote não encontrado.",
+                  "status": 404,
+                  "title": "Não encontrado",
+                  "type": "about:blank"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "Não existe pacote próprio com esse nome."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "Pacote em uso por cenario_1.",
+                  "status": 409,
+                  "title": "Conflito",
+                  "type": "about:blank"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "Algum usuário próprio usa o pacote (o `detail` cita o primeiro em ordem alfabética)."
+          }
+        },
+        "security": [
+          {
+            "admin": []
+          }
+        ],
+        "summary": "Excluir pacote próprio",
+        "tags": [
+          "Admin"
+        ]
+      },
+      "put": {
+        "description": "Troca a lista de bugs do pacote. Vale no próximo login dos usuários dele; as sessões abertas mantêm os bugs com que nasceram.",
+        "operationId": "AdminPacksController_update",
+        "parameters": [
+          {
+            "description": "Nome do pacote próprio.",
+            "in": "path",
+            "name": "nome",
+            "required": true,
+            "schema": {
+              "example": "meu_pacote",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "examples": {
+                "pacote": {
+                  "summary": "Só um bug",
+                  "value": {
+                    "bugs": [
+                      "CAT_BUSCA_LENTA"
+                    ]
+                  }
+                }
+              },
+              "schema": {
+                "$ref": "#/components/schemas/AdminPackUpdateDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "bugs": [
+                    "CAT_BUSCA_LENTA",
+                    "CHK_TOTAL_CENTAVO"
+                  ],
+                  "criado_em": "2026-01-10T12:00:00.000Z",
+                  "nome": "meu_pacote",
+                  "usuarios": [
+                    "cenario_1"
+                  ]
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/AdminCustomPackDto"
+                }
+              }
+            },
+            "description": "Pacote alterado."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "Faça login como admin.",
+                  "status": 401,
+                  "title": "Não autenticado",
+                  "type": "about:blank"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "Sem o cookie `gb_admin` válido (ausente, vencido, revogado ou um token do produto)."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "Pacotes fixos não podem ser alterados.",
+                  "status": 403,
+                  "title": "Acesso negado",
+                  "type": "about:blank"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "O nome é de um pacote fixo (somente leitura)."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "Pacote não encontrado.",
+                  "status": 404,
+                  "title": "Não encontrado",
+                  "type": "about:blank"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "Não existe pacote próprio com esse nome."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "examples": {
+                  "invalido": {
+                    "summary": "Bug inexistente ou de escopo conta",
+                    "value": {
+                      "detail": "Bug inexistente ou fora do escopo de sessão: NAO_EXISTE.",
+                      "errors": [
+                        {
+                          "campo": "bugs",
+                          "mensagem": "Bug inexistente ou fora do escopo de sessão: NAO_EXISTE."
+                        }
+                      ],
+                      "status": 422,
+                      "title": "Dados inválidos",
+                      "type": "about:blank"
+                    }
+                  },
+                  "repetido": {
+                    "summary": "Bug repetido",
+                    "value": {
+                      "detail": "Bug repetido: CAT_BUSCA_LENTA.",
+                      "errors": [
+                        {
+                          "campo": "bugs",
+                          "mensagem": "Bug repetido: CAT_BUSCA_LENTA."
+                        }
+                      ],
+                      "status": 422,
+                      "title": "Dados inválidos",
+                      "type": "about:blank"
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "Corpo inválido: nome fora do padrão (3 a 30 caracteres: uma letra minúscula e depois minúsculas, dígitos ou `_`), lista vazia ou com mais de 74 bugs, campos a mais, ou um bug repetido, inexistente ou fora do escopo de sessão (o primeiro, na ordem da lista)."
+          }
+        },
+        "security": [
+          {
+            "admin": []
+          }
+        ],
+        "summary": "Alterar pacote próprio",
+        "tags": [
+          "Admin"
+        ]
+      }
+    },
+    "/api/admin/schema": {
+      "get": {
+        "description": "As tabelas do banco (menos `_prisma_migrations`), por nome, com as colunas na ordem da tabela: tipo, se aceita nulo e o padrão, do PostgreSQL, e a descrição dos comentários do schema.prisma. Traz também a conexão (sem a senha) e consultas de exemplo.",
+        "operationId": "AdminMetaController_schema",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "conexao": {
+                    "banco": "gamebug",
+                    "comando": "docker compose exec db psql -U gamebug -d gamebug",
+                    "host": "db",
+                    "porta": 5432
+                  },
+                  "exemplos": [
+                    {
+                      "sql": "SELECT id, username, started_at, active_bugs FROM test_sessions WHERE seed = 'cat-0005' ORDER BY started_at DESC;",
+                      "titulo": "Bugs ativos das sessões de uma seed"
+                    }
+                  ],
+                  "tabelas": [
+                    {
+                      "colunas": [
+                        {
+                          "descricao": "Gabarito da sessão. Nunca é exposto fora do admin.",
+                          "nome": "active_bugs",
+                          "nulo": true,
+                          "padrao": null,
+                          "tipo": "text[]"
+                        }
+                      ],
+                      "descricao": "Sessão de teste: criada a cada login. Guarda o gabarito (bugs ativos) e o relógio próprio.",
+                      "nome": "test_sessions"
+                    }
+                  ]
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/AdminSchemaDto"
+                }
+              }
+            },
+            "description": "O esquema."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "Faça login como admin.",
+                  "status": 401,
+                  "title": "Não autenticado",
+                  "type": "about:blank"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "Sem o cookie `gb_admin` válido (ausente, vencido, revogado ou um token do produto)."
+          }
+        },
+        "security": [
+          {
+            "admin": []
+          }
+        ],
+        "summary": "Esquema do banco",
+        "tags": [
+          "Admin"
+        ]
+      }
+    },
+    "/api/admin/screens": {
+      "get": {
+        "description": "A política de localizadores do site: cada tela tem `data-testid` (`com_testid`) ou nenhum (`sem_nada`, só roles, labels e textos). As telas do admin ficam fora: todas têm `data-testid`.",
+        "operationId": "AdminMetaController_screens",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "telas": [
+                    {
+                      "classificacao": "com_testid",
+                      "rota": "/login"
+                    },
+                    {
+                      "classificacao": "sem_nada",
+                      "rota": "/checkout"
+                    }
+                  ]
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/AdminScreensDto"
+                }
+              }
+            },
+            "description": "As telas, na ordem do registro."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "Faça login como admin.",
+                  "status": 401,
+                  "title": "Não autenticado",
+                  "type": "about:blank"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "Sem o cookie `gb_admin` válido (ausente, vencido, revogado ou um token do produto)."
+          }
+        },
+        "security": [
+          {
+            "admin": []
+          }
+        ],
+        "summary": "Telas e localizadores",
+        "tags": [
+          "Admin"
+        ]
+      }
+    },
+    "/api/admin/sessions": {
+      "get": {
+        "description": "Todas as sessões de teste, mais novas primeiro (início desc, depois id), 20 por página. `usuario` e `seed` são exatos (`usuario` também acha a sessão de uma conta pelo e-mail). `de` e `ate` são dias inclusivos (AAAA-MM-DD) no horário de Brasília, sobre o início da sessão em hora real. O status segue as regras corretas da Etapa 1 (revogação, inatividade e duração máxima no relógio do login), sem olhar bugs; o motivo calculado não é gravado.",
+        "operationId": "AdminSessionsController_list",
+        "parameters": [
+          {
+            "description": "A partir de 1 (padrão 1).",
+            "in": "query",
+            "name": "pagina",
+            "required": false,
+            "schema": {
+              "example": 1
+            }
+          },
+          {
+            "description": "Último dia (Brasília).",
+            "in": "query",
+            "name": "ate",
+            "required": false,
+            "schema": {
+              "example": "2026-03-10"
+            }
+          },
+          {
+            "description": "Primeiro dia (Brasília).",
+            "in": "query",
+            "name": "de",
+            "required": false,
+            "schema": {
+              "example": "2026-03-09"
+            }
+          },
+          {
+            "description": "Seed exata.",
+            "in": "query",
+            "name": "seed",
+            "required": false,
+            "schema": {
+              "example": "cat-0005"
+            }
+          },
+          {
+            "description": "Usuário ou e-mail exato.",
+            "in": "query",
+            "name": "usuario",
+            "required": false,
+            "schema": {
+              "example": "qa_user"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "itens": [
+                    {
+                      "bugs": 5,
+                      "id": "6f1c2a9e-3b7d-4e21-9a55-0c8d1e2f3a4b",
+                      "inicio": "2026-03-10T12:00:00.000Z",
+                      "motivo": "inatividade",
+                      "seed": "cat-0005",
+                      "status": "encerrada",
+                      "ultimo_acesso": "2026-03-10T12:20:00.000Z",
+                      "usuario": "chaos_user"
+                    }
+                  ],
+                  "pagina": 1,
+                  "por_pagina": 20,
+                  "total": 1
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/AdminSessionPageDto"
+                }
+              }
+            },
+            "description": "Uma página de sessões."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "Faça login como admin.",
+                  "status": 401,
+                  "title": "Não autenticado",
+                  "type": "about:blank"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "Sem o cookie `gb_admin` válido (ausente, vencido, revogado ou um token do produto)."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "A data inicial não pode ser depois da final.",
+                  "errors": [
+                    {
+                      "campo": "de",
+                      "mensagem": "A data inicial não pode ser depois da final."
+                    }
+                  ],
+                  "status": 422,
+                  "title": "Dados inválidos",
+                  "type": "about:blank"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "Filtro inválido (data que não existe, seed fora do padrão, página menor que 1) ou `de` depois de `ate`."
+          }
+        },
+        "security": [
+          {
+            "admin": []
+          }
+        ],
+        "summary": "Sessões de teste",
+        "tags": [
+          "Admin"
+        ]
+      }
+    },
+    "/api/admin/sessions/{id}": {
+      "get": {
+        "description": "O cabeçalho da lista, mais: os deslocamentos dos relógios da sessão e do login; os bugs da sessão e, nas contas do cadastro, os da conta, cada um com `area_exercitada` (a sessão fez alguma requisição da área do bug; o login conta para `autenticacao`); a primeira vez de cada área (hora real); os incidentes; os resets da caixa de areia e as mudanças de relógio (hora real e relógio da sessão); e como reproduzir a sessão.",
+        "operationId": "AdminSessionsController_detail",
+        "parameters": [
+          {
+            "description": "Id da sessão (UUID).",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "example": "6f1c2a9e-3b7d-4e21-9a55-0c8d1e2f3a4b",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "areas": [
+                    {
+                      "area": "autenticacao",
+                      "primeira_vez": "2026-03-10T12:00:00.000Z"
+                    },
+                    {
+                      "area": "catalogo",
+                      "primeira_vez": "2026-03-10T12:01:00.000Z"
+                    }
+                  ],
+                  "bugs": 5,
+                  "bugs_conta": [],
+                  "bugs_sessao": [
+                    {
+                      "area": "catalogo",
+                      "area_exercitada": true,
+                      "codigo": "CAT_TOTAL_ERRADO",
+                      "descricao": "O campo total da listagem vem com 1 a menos (mínimo 0), e total_paginas é calculado do total errado.",
+                      "frontend": false,
+                      "severidade": "media",
+                      "sintoma": "Catálogo: total de jogos da listagem incorreto",
+                      "tipo": "api"
+                    }
+                  ],
+                  "deslocamento_login_segundos": 0,
+                  "deslocamento_segundos": 266400,
+                  "eventos": [
+                    {
+                      "dados": {
+                        "afeta_login": false,
+                        "segundos": 266400
+                      },
+                      "real_em": "2026-03-10T12:10:00.000Z",
+                      "relogio_sessao_em": "2026-03-13T14:10:00.000Z",
+                      "tipo": "clock_advance"
+                    }
+                  ],
+                  "id": "6f1c2a9e-3b7d-4e21-9a55-0c8d1e2f3a4b",
+                  "incidentes": [
+                    {
+                      "fim": "2026-03-10T12:05:05.000Z",
+                      "inicio": "2026-03-10T12:05:00.000Z",
+                      "origem": "comando",
+                      "status": "encerrado",
+                      "tipo": "lentidao"
+                    }
+                  ],
+                  "inicio": "2026-03-10T12:00:00.000Z",
+                  "motivo": "inatividade",
+                  "reproduzir": "Entre como `chaos_user` com a seed `cat-0005`.",
+                  "seed": "cat-0005",
+                  "status": "encerrada",
+                  "tipo_usuario": "chaos",
+                  "ultimo_acesso": "2026-03-10T12:20:00.000Z",
+                  "usuario": "chaos_user"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/AdminSessionDetailDto"
+                }
+              }
+            },
+            "description": "A sessão."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "Faça login como admin.",
+                  "status": 401,
+                  "title": "Não autenticado",
+                  "type": "about:blank"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "Sem o cookie `gb_admin` válido (ausente, vencido, revogado ou um token do produto)."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "Sessão não encontrada.",
+                  "status": 404,
+                  "title": "Não encontrado",
+                  "type": "about:blank"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "Não existe sessão com esse id (ou o id não é um UUID)."
+          }
+        },
+        "security": [
+          {
+            "admin": []
+          }
+        ],
+        "summary": "Detalhe de uma sessão",
+        "tags": [
+          "Admin"
+        ]
+      }
+    },
+    "/api/admin/users": {
+      "get": {
+        "description": "Os usuários de teste fixos (tipo e pacote), os próprios (por nome, com a última sessão: o início da sessão mais recente com esse nome, inclusive de um usuário antigo com o mesmo nome) e as contas do cadastro (mais novas primeiro). Os próprios não aparecem na lista de usuários do site.",
+        "operationId": "AdminUsersController_list",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "contas": [
+                    {
+                      "criado_em": "2026-01-09T18:00:00.000Z",
+                      "email": "ana@exemplo.test",
+                      "status": "ativa"
+                    }
+                  ],
+                  "fixos": [
+                    {
+                      "pacote": null,
+                      "tipo": "qa",
+                      "usuario": "qa_user"
+                    },
+                    {
+                      "pacote": "checkout",
+                      "tipo": "fixed",
+                      "usuario": "checkout_bug_user"
+                    }
+                  ],
+                  "proprios": [
+                    {
+                      "criado_em": "2026-01-10T12:00:00.000Z",
+                      "pacote": "meu_pacote",
+                      "ultima_sessao": "2026-01-10T12:05:00.000Z",
+                      "usuario": "cenario_1"
+                    }
+                  ]
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/AdminUsersDto"
+                }
+              }
+            },
+            "description": "Usuários fixos, próprios e contas."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "Faça login como admin.",
+                  "status": 401,
+                  "title": "Não autenticado",
+                  "type": "about:blank"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "Sem o cookie `gb_admin` válido (ausente, vencido, revogado ou um token do produto)."
+          }
+        },
+        "security": [
+          {
+            "admin": []
+          }
+        ],
+        "summary": "Usuários de teste e contas",
+        "tags": [
+          "Admin"
+        ]
+      },
+      "post": {
+        "description": "Cria um usuário que entra com a senha comum dos usuários de teste e recebe, a cada login, os bugs atuais do pacote (fixo ou próprio). Não tem seed: a seed informada no login é ignorada.",
+        "operationId": "AdminUsersController_create",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "examples": {
+                "usuario": {
+                  "summary": "Usuário num pacote próprio",
+                  "value": {
+                    "pacote": "meu_pacote",
+                    "usuario": "cenario_1"
+                  }
+                }
+              },
+              "schema": {
+                "$ref": "#/components/schemas/AdminUserCreateDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "criado_em": "2026-01-10T12:00:00.000Z",
+                  "pacote": "meu_pacote",
+                  "ultima_sessao": null,
+                  "usuario": "cenario_1"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/AdminCustomUserDto"
+                }
+              }
+            },
+            "description": "Usuário criado (`ultima_sessao` é a do histórico com esse nome, se houver)."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "Faça login como admin.",
+                  "status": 401,
+                  "title": "Não autenticado",
+                  "type": "about:blank"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "Sem o cookie `gb_admin` válido (ausente, vencido, revogado ou um token do produto)."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "Já existe um usuário com esse nome.",
+                  "status": 409,
+                  "title": "Conflito",
+                  "type": "about:blank"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "O nome é de um usuário fixo, do `admin` ou de outro usuário próprio."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "Pacote não encontrado: nao_tem.",
+                  "errors": [
+                    {
+                      "campo": "pacote",
+                      "mensagem": "Pacote não encontrado: nao_tem."
+                    }
+                  ],
+                  "status": 422,
+                  "title": "Dados inválidos",
+                  "type": "about:blank"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "Corpo inválido (nome fora do padrão: 3 a 30 caracteres, uma letra minúscula e depois minúsculas, dígitos ou `_`; campos ausentes ou a mais) ou pacote inexistente (campo `pacote`)."
+          }
+        },
+        "security": [
+          {
+            "admin": []
+          }
+        ],
+        "summary": "Criar usuário de teste próprio",
+        "tags": [
+          "Admin"
+        ]
+      }
+    },
+    "/api/admin/users/{usuario}": {
+      "delete": {
+        "description": "Encerra as sessões abertas dele (motivo `usuario_removido`) e apaga o usuário. O histórico de sessões continua.",
+        "operationId": "AdminUsersController_remove",
+        "parameters": [
+          {
+            "description": "Nome do usuário próprio.",
+            "in": "path",
+            "name": "usuario",
+            "required": true,
+            "schema": {
+              "example": "cenario_1",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Usuário excluído."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "Faça login como admin.",
+                  "status": 401,
+                  "title": "Não autenticado",
+                  "type": "about:blank"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "Sem o cookie `gb_admin` válido (ausente, vencido, revogado ou um token do produto)."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "Usuários fixos não podem ser removidos.",
+                  "status": 403,
+                  "title": "Acesso negado",
+                  "type": "about:blank"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "O nome é de um usuário de teste fixo."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "Usuário não encontrado.",
+                  "status": 404,
+                  "title": "Não encontrado",
+                  "type": "about:blank"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "Não existe usuário próprio com esse nome."
+          }
+        },
+        "security": [
+          {
+            "admin": []
+          }
+        ],
+        "summary": "Excluir usuário de teste próprio",
+        "tags": [
+          "Admin"
+        ]
+      }
+    }
+  },
+  "servers": [],
+  "tags": [
+    {
+      "description": "Login do admin, sessões, bugs, pacotes, usuários de teste, telas e esquema do banco.",
+      "name": "Admin"
+    }
+  ]
+}
