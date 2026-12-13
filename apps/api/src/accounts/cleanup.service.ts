@@ -6,7 +6,9 @@ import { PrismaService } from "../prisma/prisma.service";
 const DIAS_RETIDOS = 7;
 const UMA_HORA = 3600_000;
 
-/** Apaga contas pendentes e e-mails com mais de 7 dias (hora real). Roda na subida e a cada hora. */
+/**
+ * Apaga contas pendentes, e-mails e sessões de teste paradas (`lastSeenAt`, hora real) há mais de 7 dias.
+ * A sessão leva junto tudo o que pende dela (cascata); contas ativas ficam. Roda na subida e a cada hora. */
 @Injectable()
 export class CleanupService implements OnModuleInit, OnModuleDestroy {
   private readonly logger = new Logger("Limpeza");
@@ -29,12 +31,18 @@ export class CleanupService implements OnModuleInit, OnModuleDestroy {
     if (this.timer) clearInterval(this.timer);
   }
 
-  async run(realNow: Date = new Date()): Promise<{ contas: number; emails: number }> {
+  async run(realNow: Date = new Date()): Promise<{ contas: number; emails: number; sessoes: number }> {
     const limite = new Date(realNow.getTime() - DIAS_RETIDOS * 86400_000);
     const contas = await this.prisma.account.deleteMany({
       where: { status: "pendente", createdAt: { lt: limite } },
     });
     const emails = await this.prisma.inboxMessage.deleteMany({ where: { createdAt: { lt: limite } } });
-    return { contas: contas.count, emails: emails.count };
+    const sessoes = await this.prisma.testSession.deleteMany({ where: { lastSeenAt: { lt: limite } } });
+    if (contas.count + emails.count + sessoes.count > 0) {
+      this.logger.log(
+        `Limpeza: ${contas.count} conta(s) pendente(s), ${emails.count} e-mail(s), ${sessoes.count} sessão(ões) apagados.`,
+      );
+    }
+    return { contas: contas.count, emails: emails.count, sessoes: sessoes.count };
   }
 }
