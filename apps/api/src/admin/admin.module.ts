@@ -4,6 +4,8 @@ import { SessionsModule } from "../sessions/sessions.module";
 import { UsersModule } from "../users/users.module";
 import { AdminAuthController } from "./admin-auth.controller";
 import { AdminPacksController } from "./admin-packs.controller";
+import { AdminSessionsController } from "./admin-sessions.controller";
+import { AdminSessionsService } from "./admin-sessions.service";
 import { AdminUsersController } from "./admin-users.controller";
 import { AdminAuthService } from "./admin-auth.service";
 import { AdminGuard } from "./admin.guard";
@@ -14,8 +16,8 @@ import { AdminGuard } from "./admin.guard";
  */
 @Module({
   imports: [IncidentsModule, SessionsModule, UsersModule],
-  controllers: [AdminAuthController, AdminPacksController, AdminUsersController],
-  providers: [AdminAuthService, AdminGuard],
+  controllers: [AdminAuthController, AdminPacksController, AdminUsersController, AdminSessionsController],
+  providers: [AdminAuthService, AdminGuard, AdminSessionsService],
   exports: [AdminAuthService, AdminGuard],
 })
 export class AdminModule {}

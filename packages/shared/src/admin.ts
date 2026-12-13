@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { seedSchema } from "./seed";
 
 /** Login errado do admin (mesma mensagem para usuário e senha). */
 export const MSG_ADMIN_CREDENCIAL = "Usuário ou senha inválidos.";
@@ -136,3 +137,124 @@ export const adminUsersSchema = z.object({
   ),
 });
 export type AdminUsers = z.infer<typeof adminUsersSchema>;
+
+/** Sessão inexistente no admin (ou id que não é UUID). */
+export const MSG_ADMIN_SESSAO_NAO_ENCONTRADA = "Sessão não encontrada.";
+/** Filtro da lista de sessões com `de` depois de `ate`. */
+export const MSG_ADMIN_DATAS_INVERTIDAS = "A data inicial não pode ser depois da final.";
+/** Sessões por página na lista do admin. */
+export const ADMIN_SESSOES_POR_PAGINA = 20;
+
+/** `AAAA-MM-DD` que existe no calendário (2026-02-30 não passa). */
+const dataDoFiltro = (campo: string) =>
+  z
+    .string({ invalid_type_error: `${campo} precisa ser um texto` })
+    .regex(/^\d{4}-\d{2}-\d{2}$/, `${campo} precisa ser uma data no formato AAAA-MM-DD`)
+    .refine((v) => {
+      const [a, m, d] = v.split("-").map(Number) as [number, number, number];
+      const data = new Date(Date.UTC(a, m - 1, d));
+      return data.getUTCFullYear() === a && data.getUTCMonth() === m - 1 && data.getUTCDate() === d;
+    }, `${campo} precisa ser uma data que existe`);
+
+/**
+ * Query de `GET /api/admin/sessions`. `usuario` e `seed` são exatos (`usuario` também casa o e-mail de
+ * uma conta do cadastro). `de` e `ate` são dias inclusivos no horário de Brasília.
+ */
+export const adminSessionsQuerySchema = z
+  .object({
+    usuario: z
+      .string({ invalid_type_error: "usuario precisa ser um texto" })
+      .min(1, "usuario não pode ser vazio")
+      .max(254, "usuario pode ter no máximo 254 caracteres")
+      .optional(),
+    seed: seedSchema.optional(),
+    de: dataDoFiltro("de").optional(),
+    ate: dataDoFiltro("ate").optional(),
+    pagina: z.coerce
+      .number({ invalid_type_error: "pagina precisa ser um número inteiro" })
+      .int("pagina precisa ser um número inteiro")
+      .min(1, "pagina precisa ser no mínimo 1")
+      .default(1),
+  })
+  .superRefine((v, ctx) => {
+    if (v.de !== undefined && v.ate !== undefined && v.de > v.ate) {
+      ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["de"], message: MSG_ADMIN_DATAS_INVERTIDAS });
+    }
+  });
+export type AdminSessionsQuery = z.infer<typeof adminSessionsQuerySchema>;
+
+/** Uma linha da lista de sessões. Horários em hora real. */
+export const adminSessionRowSchema = z.object({
+  id: z.string().uuid(),
+  usuario: z.string(),
+  inicio: instante,
+  ultimo_acesso: instante,
+  seed: z.string().nullable(),
+  /** Quantidade de bugs da sessão. */
+  bugs: z.number().int(),
+  /** Pelas regras corretas da Etapa 1 (revogação, inatividade e duração máxima), sem olhar bugs. */
+  status: z.enum(["ativa", "encerrada"]),
+  /** O motivo gravado da revogação ou o calculado (`inatividade`, `duracao_maxima`); null se ativa. */
+  motivo: z.string().nullable(),
+});
+export type AdminSessionRow = z.infer<typeof adminSessionRowSchema>;
+
+/** Resposta de `GET /api/admin/sessions`: mais novas primeiro, 20 por página. */
+export const adminSessionPageSchema = z.object({
+  itens: z.array(adminSessionRowSchema),
+  pagina: z.number().int(),
+  por_pagina: z.literal(ADMIN_SESSOES_POR_PAGINA),
+  total: z.number().int(),
+});
+export type AdminSessionPage = z.infer<typeof adminSessionPageSchema>;
+
+/** Um bug ativo na sessão (ou na conta). Códigos fora do catálogo vêm com os textos vazios. */
+export const adminSessionBugSchema = z.object({
+  codigo: z.string(),
+  area: z.string(),
+  tipo: z.string(),
+  severidade: z.string(),
+  descricao: z.string(),
+  sintoma: z.string(),
+  frontend: z.boolean(),
+  /** A sessão fez alguma requisição da área deste bug. */
+  area_exercitada: z.boolean(),
+});
+export type AdminSessionBug = z.infer<typeof adminSessionBugSchema>;
+
+/** Resposta de `GET /api/admin/sessions/:id`. */
+export const adminSessionDetailSchema = adminSessionRowSchema.extend({
+  tipo_usuario: z.enum(["qa", "fixed", "chaos", "incident", "proprio", "conta"]),
+  /** Deslocamento do relógio da sessão (produto), em segundos. */
+  deslocamento_segundos: z.number().int(),
+  /** Deslocamento do relógio do login, em segundos. */
+  deslocamento_login_segundos: z.number().int(),
+  bugs_sessao: z.array(adminSessionBugSchema),
+  /** Bugs da conta do cadastro (vazio fora das contas). */
+  bugs_conta: z.array(adminSessionBugSchema),
+  /** Primeira vez (hora real) em que a sessão exercitou cada área, em ordem. */
+  areas: z.array(z.object({ area: z.string(), primeira_vez: instante })),
+  incidentes: z.array(
+    z.object({
+      tipo: z.string(),
+      origem: z.enum(["comando", "surpresa"]),
+      inicio: instante,
+      fim: instante,
+      status: z.string(),
+    }),
+  ),
+  /** Resets da caixa de areia e mudanças de relógio, por hora real. */
+  eventos: z.array(
+    z.object({
+      tipo: z.enum(["sandbox_reset", "clock_advance", "clock_reset"]),
+      real_em: instante,
+      /** O mesmo instante no relógio da sessão. */
+      relogio_sessao_em: instante,
+      dados: z.record(z.unknown()),
+    }),
+  ),
+  /** Como reproduzir a sessão. */
+  reproduzir: z.string(),
+});
+export type AdminSessionDetail = z.infer<typeof adminSessionDetailSchema>;
+export type AdminUserKind = AdminSessionDetail["tipo_usuario"];
