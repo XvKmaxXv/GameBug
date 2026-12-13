@@ -1,6 +1,6 @@
 import type { INestApplication, Type } from "@nestjs/common";
 import { DocumentBuilder, type OpenAPIObject, SwaggerModule } from "@nestjs/swagger";
-import { MSG_ADMIN_LOGIN } from "@gamebug/shared";
+import { MSG_ADMIN_LOGIN, msgLimiteRequisicoes } from "@gamebug/shared";
 import type { NextFunction, Request, Response } from "express";
 import cookieParser from "cookie-parser";
 import helmet from "helmet";
@@ -51,6 +51,43 @@ export function publicModules(): Type[] {
   return imports.filter((m): m is Type => typeof m === "function" && m !== AdminModule);
 }
 
+/** Rotas públicas fora do limite de requisições por IP (as do admin nem entram no documento público). */
+const SEM_LIMITE = ["/api/health"];
+
+/** O 429 do limite por IP, igual em todas as rotas limitadas. */
+const LIMITE_429 = {
+  description: "Limite de requisições do site publicado (desligado ao rodar localmente).",
+  headers: {
+    "Retry-After": {
+      description: "Segundos até liberar.",
+      schema: { type: "integer", example: 42 },
+    },
+  },
+  content: {
+    "application/json": {
+      schema: { $ref: "#/components/schemas/ProblemDetailsDto" },
+      example: {
+        type: "about:blank",
+        title: "Muitas requisições",
+        status: 429,
+        detail: msgLimiteRequisicoes(42),
+      },
+    },
+  },
+};
+
+/** Acrescenta o 429 do limite a todas as operações, menos as que ficam fora dele. */
+function withRateLimitResponse(doc: OpenAPIObject): OpenAPIObject {
+  for (const [path, item] of Object.entries(doc.paths)) {
+    if (SEM_LIMITE.includes(path)) continue;
+    for (const method of ["get", "put", "post", "delete", "patch", "options", "head", "trace"] as const) {
+      const op = item[method];
+      if (op) op.responses = { ...op.responses, "429": LIMITE_429 };
+    }
+  }
+  return doc;
+}
+
 /** Documento OpenAPI público (sem as rotas de admin). Reutilizado pelo export do snapshot. */
 export function buildOpenApiDocument(app: INestApplication): OpenAPIObject {
   const builder = new DocumentBuilder()
@@ -65,8 +102,10 @@ export function buildOpenApiDocument(app: INestApplication): OpenAPIObject {
     .setVersion("0.1.0")
     .addBearerAuth({ type: "http", scheme: "bearer", bearerFormat: "JWT" }, "bearer");
   for (const tag of OPENAPI_TAGS) builder.addTag(tag.name, tag.description);
-  return cleanupOpenApiDoc(
-    SwaggerModule.createDocument(app, builder.build(), { include: publicModules(), deepScanRoutes: true }),
+  return withRateLimitResponse(
+    cleanupOpenApiDoc(
+      SwaggerModule.createDocument(app, builder.build(), { include: publicModules(), deepScanRoutes: true }),
+    ),
   );
 }
 
@@ -113,8 +152,13 @@ export function configureApp(app: INestApplication): void {
   app.useGlobalPipes(new ZodValidationPipe());
   app.useGlobalFilters(new ProblemDetailsFilter());
 
-  const http = app.getHttpAdapter().getInstance() as { disable(setting: string): void };
+  const http = app.getHttpAdapter().getInstance() as {
+    disable(setting: string): void;
+    set(key: string, value: unknown): void;
+  };
   http.disable("x-powered-by");
+  // IP e protocolo reais: só os N últimos saltos de X-Forwarded-* são confiáveis (0 = ignora os cabeçalhos).
+  http.set("trust proxy", env.TRUST_PROXY_HOPS);
 
   // ReDoc: página própria, com CSP que libera só o script do ReDoc (CDN) e os workers dele.
   app.use(

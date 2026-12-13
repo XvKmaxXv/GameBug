@@ -1,16 +1,17 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, describe, expect, test, vi } from "vitest";
 import { AuthContext, type AuthValue } from "@/auth/AuthProvider";
+import { NotificationsContext } from "@/realtime/NotificationsProvider";
 import { mockApi } from "@/test/api";
 import { Header } from "./Header";
 
-function renderHeader(auth: Partial<AuthValue>) {
+function renderHeader(auth: Partial<AuthValue>, mobile = false) {
   vi.stubGlobal(
     "matchMedia",
-    vi.fn(() => ({ matches: false, addEventListener: vi.fn(), removeEventListener: vi.fn() })),
+    vi.fn(() => ({ matches: mobile, addEventListener: vi.fn(), removeEventListener: vi.fn() })),
   );
   mockApi({});
   const value: AuthValue = {
@@ -24,9 +25,13 @@ function renderHeader(auth: Partial<AuthValue>) {
   render(
     <QueryClientProvider client={client}>
       <AuthContext.Provider value={value}>
-        <MemoryRouter>
-          <Header />
-        </MemoryRouter>
+        <NotificationsContext.Provider
+          value={{ lista: undefined, marcarLida: vi.fn(), marcarTodas: vi.fn() }}
+        >
+          <MemoryRouter>
+            <Header />
+          </MemoryRouter>
+        </NotificationsContext.Provider>
       </AuthContext.Provider>
     </QueryClientProvider>,
   );
@@ -53,23 +58,53 @@ const ME = {
 };
 
 describe("Header", () => {
-  test("logado mostra o nome, Minha sessão e Sair", async () => {
+  test("logado, a barra tem a navegação principal e a conta fica no menu do avatar", async () => {
     const auth = renderHeader({ status: "logado", me: ME });
-    expect(screen.getByTestId("header-usuario")).toHaveTextContent("Fulana de Tal");
-    expect(screen.getByText("FT")).toBeInTheDocument();
-    expect(screen.getByTestId("header-perfil")).toHaveAttribute("href", "/perfil");
-    expect(screen.getByTestId("header-lista-desejos")).toHaveAttribute("href", "/lista-de-desejos");
-    expect(screen.getByRole("link", { name: "Perfil" })).toBe(screen.getByTestId("header-perfil"));
-    expect(screen.getByRole("link", { name: "Lista de desejos" })).toBe(
-      screen.getByTestId("header-lista-desejos"),
-    );
-    expect(screen.getByRole("link", { name: "Minha sessão" })).toHaveAttribute("href", "/minha-sessao");
-    expect(screen.getByRole("link", { name: "Pedidos" })).toHaveAttribute("href", "/pedidos");
-    expect(screen.getByRole("link", { name: "Biblioteca" })).toHaveAttribute("href", "/biblioteca");
+    const nav = screen.getByRole("navigation", { name: "Principal" });
+    expect(
+      within(nav)
+        .getAllByRole("link")
+        .map((l) => l.textContent),
+    ).toEqual(["Início", "Jogos", "Biblioteca", "Assinatura", "Documentação"]);
+    expect(screen.getByTestId("header-biblioteca")).toHaveAttribute("href", "/biblioteca");
+    expect(screen.getByTestId("header-notificacoes")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Carrinho" })).toHaveAttribute("href", "/carrinho");
-    expect(screen.queryByRole("link", { name: "Entrar" })).toBeNull();
-    await userEvent.click(screen.getByRole("button", { name: "Sair" }));
+    for (const id of ["perfil", "pedidos", "lista-desejos", "minha-sessao", "sair", "usuario"]) {
+      expect(screen.queryByTestId(`header-${id}`)).toBeNull();
+    }
+
+    const botao = screen.getByTestId("header-menu-conta");
+    expect(botao).toHaveAttribute("aria-haspopup", "menu");
+    await userEvent.click(botao);
+    const menu = await screen.findByRole("menu");
+    expect(within(menu).getByTestId("header-usuario")).toHaveTextContent("Fulana de Tal");
+    expect(within(menu).getByText("qa_user")).toBeInTheDocument();
+    expect(
+      within(menu)
+        .getAllByRole("menuitem")
+        .map((i) => i.textContent),
+    ).toEqual(["Perfil", "Pedidos", "Lista de desejos", "Minha sessão", "Sair"]);
+    expect(screen.getByTestId("header-perfil")).toHaveAttribute("href", "/perfil");
+    expect(screen.getByTestId("header-pedidos")).toHaveAttribute("href", "/pedidos");
+    expect(screen.getByTestId("header-lista-desejos")).toHaveAttribute("href", "/lista-de-desejos");
+    expect(screen.getByTestId("header-minha-sessao")).toHaveAttribute("href", "/minha-sessao");
+    await userEvent.click(screen.getByTestId("header-sair"));
     expect(auth.logout).toHaveBeenCalled();
+  });
+
+  test("pelo teclado: Enter abre, seta move o foco, Esc fecha e devolve o foco ao avatar", async () => {
+    renderHeader({ status: "logado", me: ME });
+    const botao = screen.getByTestId("header-menu-conta");
+    botao.focus();
+    await userEvent.keyboard("{Enter}");
+    const menu = await screen.findByRole("menu");
+    const itens = within(menu).getAllByRole("menuitem");
+    expect(itens[0]).toHaveFocus();
+    await userEvent.keyboard("{ArrowDown}");
+    expect(itens[1]).toHaveFocus();
+    await userEvent.keyboard("{Escape}");
+    expect(screen.queryByRole("menu")).toBeNull();
+    expect(botao).toHaveFocus();
   });
 
   test("com foto, o cabeçalho mostra a imagem em vez das iniciais", () => {
@@ -89,15 +124,48 @@ describe("Header", () => {
     expect(screen.getByRole("link", { name: "Assinatura" })).toHaveAttribute("href", "/assinatura");
   });
 
-  test("anônimo mostra Entrar", () => {
+  test("anônimo mostra Entrar, sem Biblioteca nem menu da conta", () => {
     renderHeader({ status: "anonimo" });
+    const nav = screen.getByRole("navigation", { name: "Principal" });
+    expect(
+      within(nav)
+        .getAllByRole("link")
+        .map((l) => l.textContent),
+    ).toEqual(["Início", "Jogos", "Assinatura", "Documentação"]);
     expect(screen.getByTestId("header-entrar")).toHaveAttribute("href", "/login");
-    expect(screen.queryByRole("button", { name: "Sair" })).toBeNull();
+    expect(screen.queryByTestId("header-biblioteca")).toBeNull();
+    expect(screen.queryByTestId("header-menu-conta")).toBeNull();
   });
 
-  test("carregando não mostra nem Entrar nem Sair", () => {
+  test("carregando não mostra nem Entrar nem o menu da conta", () => {
     renderHeader({ status: "carregando" });
     expect(screen.queryByTestId("header-entrar")).toBeNull();
-    expect(screen.queryByRole("button", { name: "Sair" })).toBeNull();
+    expect(screen.queryByTestId("header-menu-conta")).toBeNull();
+  });
+
+  test("celular: a gaveta fechada não aponta para id inexistente; aberta lista tudo sem submenu", async () => {
+    renderHeader({ status: "logado", me: ME }, true);
+    const toggle = screen.getByRole("button", { name: "Abrir menu" });
+    expect(toggle).not.toHaveAttribute("aria-controls");
+    await userEvent.click(toggle);
+    const gaveta = screen.getByRole("navigation", { name: "Principal" });
+    expect(toggle).toHaveAttribute("aria-controls", gaveta.id);
+    expect(gaveta.id).not.toBe("");
+    expect(screen.queryByTestId("header-menu-conta")).toBeNull();
+    expect(within(gaveta).getByTestId("header-usuario")).toHaveTextContent("Fulana de Tal");
+    for (const nome of [
+      "Início",
+      "Jogos",
+      "Biblioteca",
+      "Assinatura",
+      "Documentação",
+      "Perfil",
+      "Pedidos",
+      "Lista de desejos",
+      "Minha sessão",
+    ]) {
+      expect(within(gaveta).getByRole("link", { name: nome })).toBeInTheDocument();
+    }
+    await userEvent.click(within(gaveta).getByTestId("header-sair"));
   });
 });

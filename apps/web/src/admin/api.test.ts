@@ -57,4 +57,26 @@ describe("adminFetch", () => {
     expect(init?.method).toBe("POST");
     expect(JSON.parse(init?.body as string)).toEqual({ nome: "abc" });
   });
+
+  test("preserva cabeçalhos passados como Headers (não perde no spread)", async () => {
+    const fetchMock = mockApi({ "GET /admin/me": { status: 200, body: {} } });
+    await adminFetch("/me", { headers: new Headers({ "X-Teste": "1" }) });
+    const headers = new Headers(fetchMock.mock.calls[0]?.[1]?.headers);
+    expect(headers.get("X-Teste")).toBe("1");
+    expect(headers.get("Accept")).toBe("application/json");
+  });
+
+  test("POST sem corpo não manda Content-Type", async () => {
+    const fetchMock = mockApi({ "POST /admin/logout": { status: 204 } });
+    await adminPost("/logout");
+    const headers = new Headers(fetchMock.mock.calls[0]?.[1]?.headers);
+    expect(headers.has("Content-Type")).toBe(false);
+  });
+
+  test("POST com corpo manda Content-Type JSON", async () => {
+    const fetchMock = mockApi({ "POST /admin/packs": { status: 201, body: {} } });
+    await adminPost("/packs", { nome: "abc" });
+    const headers = new Headers(fetchMock.mock.calls[0]?.[1]?.headers);
+    expect(headers.get("Content-Type")).toBe("application/json");
+  });
 });

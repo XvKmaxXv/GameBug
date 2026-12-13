@@ -113,7 +113,7 @@ Esta página define como se entra e se sai do GameBug e como a sessão se compor
 ## Telas
 
 - **Login** (`/login`): "Usuário ou e-mail", "Senha", "Opções de teste" (seed), botão **"Entrar"**, links **"Esqueci minha senha"** e **"Criar conta"**, e um bloco com os usuários de teste e a senha comum. Erros de login aparecem anunciados para leitores de tela. Depois de entrar, o site volta para a página que o usuário tentava abrir, ou para a home.
-- **Menu do usuário** (cabeçalho): logado, mostra o nome, **"Minha sessão"** e **"Sair"**. Sem login, mostra **"Entrar"**.
+- **Cabeçalho:** a barra tem **Início**, **Jogos**, **Biblioteca** (só com login), **Assinatura** e **Documentação**, além dos ícones de notificações e carrinho. Logado, o botão de avatar **"Menu da conta"** abre um menu com o nome e o usuário, **Perfil**, **Pedidos**, **Lista de desejos**, **Minha sessão** e **Sair**. Sem login, o cabeçalho mostra **"Entrar"**. No celular, um menu lateral lista tudo isso diretamente.
 - **Minha sessão** (`/minha-sessao`): dados de `/api/auth/me` e o botão **"Resetar dados de teste"**.
 - Páginas que exigem login levam à tela de login e voltam para a página depois de entrar.
 

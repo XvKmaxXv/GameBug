@@ -4,6 +4,9 @@ import { now } from "../clock/clock";
 import { PrismaService } from "../prisma/prisma.service";
 import type { Area } from "./areas";
 
+/** Teto do memo: passou disso, esvazia. É só um atalho; a unicidade vem do banco. */
+const MAX_GRAVADAS = 10_000;
+
 /** Grava a primeira vez que cada sessão exercita cada área (um evento `area` por sessão e área). */
 @Injectable()
 export class AreasService {
@@ -29,6 +32,7 @@ export class AreasService {
       ],
       skipDuplicates: true,
     });
+    if (this.gravadas.size >= MAX_GRAVADAS) this.gravadas.clear();
     this.gravadas.add(memo);
   }
 }

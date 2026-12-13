@@ -21,6 +21,7 @@ import { ProblemDetailsDto } from "../common/problem-details.dto";
 import { problem, SEM_LOGIN } from "./admin-docs";
 import { AdminBugsService } from "./admin-bugs.service";
 import { AdminGuard } from "./admin.guard";
+import { SemLimite } from "../rate-limit/login-limit.decorator";
 
 class AdminBugsDto extends createZodDto(adminBugsSchema) {}
 class AdminChaosDto extends createZodDto(adminChaosSchema) {}
@@ -42,6 +43,7 @@ const BUG_EXAMPLE: AdminBug = {
 @ApiTags("Admin")
 @ApiCookieAuth("admin")
 @UseGuards(AdminGuard)
+@SemLimite()
 @Controller("admin")
 export class AdminBugsController {
   constructor(private readonly bugs: AdminBugsService) {}

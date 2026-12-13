@@ -150,4 +150,12 @@ describe("admin: usuários", () => {
       expect(chamada(fetchMock, "DELETE", "/api/admin/users/cenario_1")).toBeGreaterThan(-1),
     );
   });
+
+  test("depois de excluir, o foco volta ao título da página (o botão sumiu)", async () => {
+    await abrir({ "DELETE /admin/users/cenario_1": { status: 204 } });
+    await userEvent.click(screen.getByTestId("admin-usuario-excluir"));
+    await userEvent.click(screen.getByTestId("admin-confirmar"));
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument());
+    expect(screen.getByRole("heading", { level: 1 })).toHaveFocus();
+  });
 });

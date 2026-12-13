@@ -80,6 +80,32 @@ describe("loadEnv", () => {
     );
   });
 
+  it("production recusa a senha padrão do banco", () => {
+    const prod = { ...base, APP_ENV: "production" };
+    expect(() => loadEnv({ ...prod, DATABASE_URL: "postgresql://gamebug:gamebug@db:5432/gamebug" })).toThrow(
+      /DATABASE_URL: valor de exemplo; troque antes de publicar/,
+    );
+    expect(() =>
+      loadEnv({ ...prod, DATABASE_URL: "postgresql://gamebug:s3nh4-forte@db:5432/gamebug" }),
+    ).not.toThrow();
+  });
+
+  it("production recusa a senha de exemplo TROQUE do banco", () => {
+    const prod = { ...base, APP_ENV: "production" };
+    expect(() =>
+      loadEnv({ ...prod, DATABASE_URL: "postgresql://gamebug:TROQUE-senha-do-banco@db:5432/gamebug" }),
+    ).toThrow(/DATABASE_URL: valor de exemplo; troque antes de publicar/);
+  });
+
+  it("proxy e limites: padrões e valor inválido", () => {
+    expect(loadEnv(base)).toMatchObject({
+      TRUST_PROXY_HOPS: 1,
+      RATE_LIMIT_PER_MINUTE: 0,
+      RATE_LIMIT_LOGIN_PER_MINUTE: 0,
+    });
+    expect(() => loadEnv({ ...base, TRUST_PROXY_HOPS: "-1" })).toThrow(/TRUST_PROXY_HOPS/);
+  });
+
   it("development aceita os de exemplo", () => {
     expect(() =>
       loadEnv({

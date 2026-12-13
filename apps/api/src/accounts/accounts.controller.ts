@@ -25,6 +25,7 @@ import { ProblemDetailsDto } from "../common/problem-details.dto";
 import { publicOrigin } from "../common/public-origin";
 import { AccountsService, EMAIL_JA_CADASTRADO } from "./accounts.service";
 import { CODIGO_INVALIDO } from "./email-codes";
+import { LimiteLogin } from "../rate-limit/login-limit.decorator";
 
 class RegisterRequestDto extends createZodDto(registerRequestSchema) {}
 class ConfirmRequestDto extends createZodDto(confirmRequestSchema) {}
@@ -48,6 +49,7 @@ export class AccountsController {
   constructor(private readonly accounts: AccountsService) {}
 
   @Post("register")
+  @LimiteLogin()
   @HttpCode(HttpStatus.CREATED)
   @ApiOperation({
     summary: "Criar conta",
@@ -81,6 +83,7 @@ export class AccountsController {
   }
 
   @Post("confirm")
+  @LimiteLogin()
   @HttpCode(HttpStatus.OK)
   @ApiOperation({
     summary: "Confirmar cadastro",
@@ -108,6 +111,7 @@ export class AccountsController {
   }
 
   @Post("confirm/resend")
+  @LimiteLogin()
   @HttpCode(HttpStatus.ACCEPTED)
   @ApiOperation({
     summary: "Reenviar código de confirmação",
@@ -123,6 +127,7 @@ export class AccountsController {
   }
 
   @Post("password/forgot")
+  @LimiteLogin()
   @HttpCode(HttpStatus.ACCEPTED)
   @ApiOperation({
     summary: "Pedir recuperação de senha",
@@ -144,6 +149,7 @@ export class AccountsController {
   }
 
   @Post("password/reset")
+  @LimiteLogin()
   @HttpCode(HttpStatus.OK)
   @ApiOperation({
     summary: "Definir nova senha",

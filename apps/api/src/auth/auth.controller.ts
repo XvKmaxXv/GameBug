@@ -38,6 +38,7 @@ import { CurrentSession } from "../sessions/current-session.decorator";
 import { CurrentSessionGuard } from "../sessions/current-session.guard";
 import { AuthService, CONTA_PENDENTE, CREDENCIAL_INVALIDA, type IssuedTokens } from "./auth.service";
 import { accessTokenFrom, clearAuthCookies, refreshTokenFrom, setAuthCookies } from "./cookies";
+import { LimiteLogin } from "../rate-limit/login-limit.decorator";
 
 class LoginRequestDto extends createZodDto(loginRequestSchema) {}
 class LoginResponseDto extends createZodDto(loginResponseSchema) {}
@@ -65,6 +66,7 @@ export class AuthController {
   ) {}
 
   @Post("login")
+  @LimiteLogin()
   @HttpCode(HttpStatus.OK)
   @ApiOperation({
     summary: "Entrar",

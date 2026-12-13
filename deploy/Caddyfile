@@ -1,0 +1,21 @@
+# Caddy do modo publicação do GameBug: HTTPS automático na frente do site (nginx do serviço "web").
+# Usado pelo docker-compose.prod.yml; as variáveis vêm do .env.
+#
+# Com DOMAIN=localhost (teste no próprio PC), o Caddy não pede certificado à internet: ele emite um
+# certificado próprio (CA interna), e o navegador mostra um aviso de certificado.
+
+{
+	# E-mail para o aviso de vencimento do certificado (opcional). O docker-compose.prod.yml monta a
+	# linha "email <ACME_EMAIL>" só quando ACME_EMAIL está preenchido; vazio, a linha some.
+	{$ACME_EMAIL_DIRETIVA}
+}
+
+{$DOMAIN} {
+	encode gzip
+	# O Caddy sobrescreve X-Forwarded-For e X-Forwarded-Proto com os valores reais do visitante
+	# (o que vier do cliente é ignorado), e o nginx do "web" repassa esse protocolo à API.
+	reverse_proxy web:80 {
+		# Sem buffer: o tempo real (WebSocket e respostas longas) chega na hora.
+		flush_interval -1
+	}
+}

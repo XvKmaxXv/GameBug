@@ -107,6 +107,18 @@ describe("Swagger do admin", () => {
       }
     });
 
+    it("o logout fecha as docs: o mesmo cookie volta a dar 401", async () => {
+      const sessao = await adminCookie(server);
+      for (const path of ["/api/admin/docs", "/api/admin/openapi.json"]) {
+        expect((await request(server).get(path).set("Cookie", sessao)).status, path).toBe(200);
+      }
+      expect((await request(server).post("/api/admin/logout").set("Cookie", sessao)).status).toBe(204);
+      for (const path of ["/api/admin/docs", "/api/admin/openapi.json", "/api/admin/openapi.yaml"]) {
+        const r = await request(server).get(path).set("Cookie", sessao);
+        expect(r.status, path).toBe(401);
+      }
+    });
+
     it("o /api/admin/docs-json padrão do Swagger não existe", async () => {
       const r = await request(server).get("/api/admin/docs-json");
       expect(r.status).not.toBe(200);

@@ -69,6 +69,12 @@ SELECT a.area FROM unnest(ARRAY['autenticacao', 'catalogo', 'checkout', 'inciden
 
 As **áreas exercitadas** são uma aproximação: a primeira chamada da sessão a uma rota do produto marca a área daquela rota. O login sempre marca `autenticacao` (toda sessão começa por ele). As chamadas que o site faz em toda página (`/api/auth/me`, `/api/session/flags`, `/api/cart`, `/api/notifications` e o canal em tempo real, no GET) não marcam nada. Bugs de frontend contam a área da rota da API que a tela chama.
 
+## Publicar
+
+O GameBug pode ir para a internet num servidor Linux simples, com Docker e HTTPS automático (Caddy). O modo publicação usa o `docker-compose.prod.yml` e o modelo `.env.production.example`; no PC, serve para testar com `DOMAIN=localhost`.
+
+Passo a passo, com os comandos prontos, backup e solução de problemas: [Publicar o GameBug](docs/deploy.md).
+
 ## Documentos
 
 - [Documento de design](docs/superpowers/specs/2026-11-28-site-jogos-qa-design.md)

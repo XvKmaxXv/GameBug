@@ -4,6 +4,7 @@ import type { Response } from "express";
 import { createZodDto } from "nestjs-zod";
 import { z } from "zod";
 import { PrismaService } from "../prisma/prisma.service";
+import { SemLimite } from "../rate-limit/login-limit.decorator";
 
 const healthOkSchema = z.object({ status: z.literal("ok"), database: z.literal("ok") });
 const healthDegradedSchema = z.object({ status: z.literal("degraded"), database: z.literal("error") });
@@ -14,6 +15,7 @@ class HealthDegradedDto extends createZodDto(healthDegradedSchema) {}
 type Health = z.infer<typeof healthOkSchema> | z.infer<typeof healthDegradedSchema>;
 
 @ApiTags("Sistema")
+@SemLimite()
 @Controller("health")
 export class HealthController {
   constructor(private readonly prisma: PrismaService) {}

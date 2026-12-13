@@ -25,6 +25,7 @@ import { SubscriptionModule } from "./subscription/subscription.module";
 import { TestToolsModule } from "./test-tools/test-tools.module";
 import { UsersModule } from "./users/users.module";
 import { WishlistModule } from "./wishlist/wishlist.module";
+import { RateLimitModule } from "./rate-limit/rate-limit.module";
 
 function canResolve(id: string): boolean {
   try {
@@ -71,6 +72,7 @@ function canResolve(id: string): boolean {
     SessionFlagsModule,
     AdminModule,
     AreasModule,
+    RateLimitModule,
   ],
   // Depois de cada ação que altera dados, as notificações são calculadas e vão para o canal em tempo real.
   providers: [{ provide: APP_INTERCEPTOR, useClass: SyncAfterMutationInterceptor }],

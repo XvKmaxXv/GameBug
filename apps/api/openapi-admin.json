@@ -7,6 +7,16 @@
             "items": {
               "properties": {
                 "area": {
+                  "enum": [
+                    "autenticacao",
+                    "catalogo",
+                    "checkout",
+                    "incidentes",
+                    "notificacoes",
+                    "profile",
+                    "rental",
+                    "subscription"
+                  ],
                   "type": "string"
                 },
                 "codigo": {
@@ -32,12 +42,30 @@
                   "type": "array"
                 },
                 "severidade": {
+                  "enum": [
+                    "baixa",
+                    "media",
+                    "alta",
+                    "critica"
+                  ],
                   "type": "string"
                 },
                 "sintoma": {
                   "type": "string"
                 },
                 "tipo": {
+                  "enum": [
+                    "funcional",
+                    "calculo",
+                    "visual",
+                    "desempenho",
+                    "intermitente",
+                    "api",
+                    "validacao",
+                    "acessibilidade",
+                    "resiliencia",
+                    "data"
+                  ],
                   "type": "string"
                 }
               },
@@ -111,6 +139,16 @@
             "items": {
               "properties": {
                 "area": {
+                  "enum": [
+                    "autenticacao",
+                    "catalogo",
+                    "checkout",
+                    "incidentes",
+                    "notificacoes",
+                    "profile",
+                    "rental",
+                    "subscription"
+                  ],
                   "type": "string"
                 },
                 "codigo": {
@@ -136,12 +174,30 @@
                   "type": "array"
                 },
                 "severidade": {
+                  "enum": [
+                    "baixa",
+                    "media",
+                    "alta",
+                    "critica"
+                  ],
                   "type": "string"
                 },
                 "sintoma": {
                   "type": "string"
                 },
                 "tipo": {
+                  "enum": [
+                    "funcional",
+                    "calculo",
+                    "visual",
+                    "desempenho",
+                    "intermitente",
+                    "api",
+                    "validacao",
+                    "acessibilidade",
+                    "resiliencia",
+                    "data"
+                  ],
                   "type": "string"
                 }
               },

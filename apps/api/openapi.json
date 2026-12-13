@@ -3061,6 +3061,31 @@
               }
             },
             "description": "Código errado, expirado, já usado ou substituído (ou corpo inválido)."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "Muitas requisições deste endereço. Tente de novo em 42 s.",
+                  "status": 429,
+                  "title": "Muitas requisições",
+                  "type": "about:blank"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "Limite de requisições do site publicado (desligado ao rodar localmente).",
+            "headers": {
+              "Retry-After": {
+                "description": "Segundos até liberar.",
+                "schema": {
+                  "example": 42,
+                  "type": "integer"
+                }
+              }
+            }
           }
         },
         "summary": "Confirmar cadastro",
@@ -3104,6 +3129,31 @@
               }
             },
             "description": "E-mail inválido."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "Muitas requisições deste endereço. Tente de novo em 42 s.",
+                  "status": 429,
+                  "title": "Muitas requisições",
+                  "type": "about:blank"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "Limite de requisições do site publicado (desligado ao rodar localmente).",
+            "headers": {
+              "Retry-After": {
+                "description": "Segundos até liberar.",
+                "schema": {
+                  "example": 42,
+                  "type": "integer"
+                }
+              }
+            }
           }
         },
         "summary": "Reenviar código de confirmação",
@@ -3220,6 +3270,31 @@
               }
             },
             "description": "Campos ausentes ou inválidos (inclusive seed fora do formato)."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "Muitas requisições deste endereço. Tente de novo em 42 s.",
+                  "status": 429,
+                  "title": "Muitas requisições",
+                  "type": "about:blank"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "Limite de requisições do site publicado (desligado ao rodar localmente).",
+            "headers": {
+              "Retry-After": {
+                "description": "Segundos até liberar.",
+                "schema": {
+                  "example": 42,
+                  "type": "integer"
+                }
+              }
+            }
           }
         },
         "summary": "Entrar",
@@ -3236,6 +3311,31 @@
         "responses": {
           "204": {
             "description": "Sessão encerrada (ou já não havia sessão)."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "Muitas requisições deste endereço. Tente de novo em 42 s.",
+                  "status": 429,
+                  "title": "Muitas requisições",
+                  "type": "about:blank"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "Limite de requisições do site publicado (desligado ao rodar localmente).",
+            "headers": {
+              "Retry-After": {
+                "description": "Segundos até liberar.",
+                "schema": {
+                  "example": 42,
+                  "type": "integer"
+                }
+              }
+            }
           }
         },
         "summary": "Sair",
@@ -3291,6 +3391,31 @@
               }
             },
             "description": "Sem sessão válida."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "Muitas requisições deste endereço. Tente de novo em 42 s.",
+                  "status": 429,
+                  "title": "Muitas requisições",
+                  "type": "about:blank"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "Limite de requisições do site publicado (desligado ao rodar localmente).",
+            "headers": {
+              "Retry-After": {
+                "description": "Segundos até liberar.",
+                "schema": {
+                  "example": 42,
+                  "type": "integer"
+                }
+              }
+            }
           }
         },
         "security": [
@@ -3349,6 +3474,31 @@
               }
             },
             "description": "E-mail inválido."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "Muitas requisições deste endereço. Tente de novo em 42 s.",
+                  "status": 429,
+                  "title": "Muitas requisições",
+                  "type": "about:blank"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "Limite de requisições do site publicado (desligado ao rodar localmente).",
+            "headers": {
+              "Retry-After": {
+                "description": "Segundos até liberar.",
+                "schema": {
+                  "example": 42,
+                  "type": "integer"
+                }
+              }
+            }
           }
         },
         "summary": "Pedir recuperação de senha",
@@ -3415,6 +3565,31 @@
               }
             },
             "description": "Código inválido, expirado ou já usado, ou nova senha fora da regra."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "Muitas requisições deste endereço. Tente de novo em 42 s.",
+                  "status": 429,
+                  "title": "Muitas requisições",
+                  "type": "about:blank"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "Limite de requisições do site publicado (desligado ao rodar localmente).",
+            "headers": {
+              "Retry-After": {
+                "description": "Segundos até liberar.",
+                "schema": {
+                  "example": 42,
+                  "type": "integer"
+                }
+              }
+            }
           }
         },
         "summary": "Definir nova senha",
@@ -3459,6 +3634,31 @@
               }
             },
             "description": "Sem cookie, cookie inválido, sessão encerrada, inativa ou na duração máxima."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "Muitas requisições deste endereço. Tente de novo em 42 s.",
+                  "status": 429,
+                  "title": "Muitas requisições",
+                  "type": "about:blank"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "Limite de requisições do site publicado (desligado ao rodar localmente).",
+            "headers": {
+              "Retry-After": {
+                "description": "Segundos até liberar.",
+                "schema": {
+                  "example": 42,
+                  "type": "integer"
+                }
+              }
+            }
           }
         },
         "summary": "Renovar o token de acesso",
@@ -3532,6 +3732,31 @@
               }
             },
             "description": "Campos inválidos."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "Muitas requisições deste endereço. Tente de novo em 42 s.",
+                  "status": 429,
+                  "title": "Muitas requisições",
+                  "type": "about:blank"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "Limite de requisições do site publicado (desligado ao rodar localmente).",
+            "headers": {
+              "Retry-After": {
+                "description": "Segundos até liberar.",
+                "schema": {
+                  "example": 42,
+                  "type": "integer"
+                }
+              }
+            }
           }
         },
         "summary": "Criar conta",
@@ -3646,6 +3871,31 @@
               }
             },
             "description": "Sem sessão válida."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "Muitas requisições deste endereço. Tente de novo em 42 s.",
+                  "status": 429,
+                  "title": "Muitas requisições",
+                  "type": "about:blank"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "Limite de requisições do site publicado (desligado ao rodar localmente).",
+            "headers": {
+              "Retry-After": {
+                "description": "Segundos até liberar.",
+                "schema": {
+                  "example": 42,
+                  "type": "integer"
+                }
+              }
+            }
           }
         },
         "security": [
@@ -3729,6 +3979,31 @@
               }
             },
             "description": "Sem sessão válida."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "Muitas requisições deste endereço. Tente de novo em 42 s.",
+                  "status": 429,
+                  "title": "Muitas requisições",
+                  "type": "about:blank"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "Limite de requisições do site publicado (desligado ao rodar localmente).",
+            "headers": {
+              "Retry-After": {
+                "description": "Segundos até liberar.",
+                "schema": {
+                  "example": 42,
+                  "type": "integer"
+                }
+              }
+            }
           }
         },
         "security": [
@@ -3917,6 +4192,31 @@
               }
             },
             "description": "Cupom inexistente, expirado ou que não vale para este carrinho; ou corpo inválido."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "Muitas requisições deste endereço. Tente de novo em 42 s.",
+                  "status": 429,
+                  "title": "Muitas requisições",
+                  "type": "about:blank"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "Limite de requisições do site publicado (desligado ao rodar localmente).",
+            "headers": {
+              "Retry-After": {
+                "description": "Segundos até liberar.",
+                "schema": {
+                  "example": 42,
+                  "type": "integer"
+                }
+              }
+            }
           }
         },
         "security": [
@@ -4227,6 +4527,31 @@
               }
             },
             "description": "`jogo_id` ausente ou não inteiro; no aluguel, `dias` ou `inicio` inválidos."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "Muitas requisições deste endereço. Tente de novo em 42 s.",
+                  "status": 429,
+                  "title": "Muitas requisições",
+                  "type": "about:blank"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "Limite de requisições do site publicado (desligado ao rodar localmente).",
+            "headers": {
+              "Retry-After": {
+                "description": "Segundos até liberar.",
+                "schema": {
+                  "example": 42,
+                  "type": "integer"
+                }
+              }
+            }
           }
         },
         "security": [
@@ -4364,6 +4689,31 @@
               }
             },
             "description": "`jogo_id` não é um número inteiro."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "Muitas requisições deste endereço. Tente de novo em 42 s.",
+                  "status": 429,
+                  "title": "Muitas requisições",
+                  "type": "about:blank"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "Limite de requisições do site publicado (desligado ao rodar localmente).",
+            "headers": {
+              "Retry-After": {
+                "description": "Segundos até liberar.",
+                "schema": {
+                  "example": 42,
+                  "type": "integer"
+                }
+              }
+            }
           }
         },
         "security": [
@@ -4607,6 +4957,31 @@
               }
             },
             "description": "`dias` ou `inicio` inválidos, ou corpo sem nenhum dos dois (campo `(corpo)`)."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "Muitas requisições deste endereço. Tente de novo em 42 s.",
+                  "status": 429,
+                  "title": "Muitas requisições",
+                  "type": "about:blank"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "Limite de requisições do site publicado (desligado ao rodar localmente).",
+            "headers": {
+              "Retry-After": {
+                "description": "Segundos até liberar.",
+                "schema": {
+                  "example": 42,
+                  "type": "integer"
+                }
+              }
+            }
           }
         },
         "security": [
@@ -4977,6 +5352,31 @@
             },
             "description": "Corpo inválido (campo a campo em `errors`), cartão vencido, parcelas abaixo do mínimo ou sem `Idempotency-Key`."
           },
+          "429": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "Muitas requisições deste endereço. Tente de novo em 42 s.",
+                  "status": 429,
+                  "title": "Muitas requisições",
+                  "type": "about:blank"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "Limite de requisições do site publicado (desligado ao rodar localmente).",
+            "headers": {
+              "Retry-After": {
+                "description": "Segundos até liberar.",
+                "schema": {
+                  "example": 42,
+                  "type": "integer"
+                }
+              }
+            }
+          },
           "503": {
             "content": {
               "application/json": {
@@ -5218,6 +5618,31 @@
             },
             "description": "Parâmetro inválido."
           },
+          "429": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "Muitas requisições deste endereço. Tente de novo em 42 s.",
+                  "status": 429,
+                  "title": "Muitas requisições",
+                  "type": "about:blank"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "Limite de requisições do site publicado (desligado ao rodar localmente).",
+            "headers": {
+              "Retry-After": {
+                "description": "Segundos até liberar.",
+                "schema": {
+                  "example": 42,
+                  "type": "integer"
+                }
+              }
+            }
+          },
           "503": {
             "content": {
               "application/json": {
@@ -5338,6 +5763,31 @@
               }
             },
             "description": "Jogo inexistente."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "Muitas requisições deste endereço. Tente de novo em 42 s.",
+                  "status": 429,
+                  "title": "Muitas requisições",
+                  "type": "about:blank"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "Limite de requisições do site publicado (desligado ao rodar localmente).",
+            "headers": {
+              "Retry-After": {
+                "description": "Segundos até liberar.",
+                "schema": {
+                  "example": 42,
+                  "type": "integer"
+                }
+              }
+            }
           }
         },
         "security": [
@@ -5448,6 +5898,31 @@
               }
             },
             "description": "Jogo inexistente."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "Muitas requisições deste endereço. Tente de novo em 42 s.",
+                  "status": 429,
+                  "title": "Muitas requisições",
+                  "type": "about:blank"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "Limite de requisições do site publicado (desligado ao rodar localmente).",
+            "headers": {
+              "Retry-After": {
+                "description": "Segundos até liberar.",
+                "schema": {
+                  "example": 42,
+                  "type": "integer"
+                }
+              }
+            }
           }
         },
         "security": [
@@ -5568,6 +6043,31 @@
               }
             },
             "description": "Nota ou comentário inválidos."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "Muitas requisições deste endereço. Tente de novo em 42 s.",
+                  "status": 429,
+                  "title": "Muitas requisições",
+                  "type": "about:blank"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "Limite de requisições do site publicado (desligado ao rodar localmente).",
+            "headers": {
+              "Retry-After": {
+                "description": "Segundos até liberar.",
+                "schema": {
+                  "example": 42,
+                  "type": "integer"
+                }
+              }
+            }
           }
         },
         "security": [
@@ -5602,6 +6102,31 @@
               }
             },
             "description": "Os 8 gêneros."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "Muitas requisições deste endereço. Tente de novo em 42 s.",
+                  "status": 429,
+                  "title": "Muitas requisições",
+                  "type": "about:blank"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "Limite de requisições do site publicado (desligado ao rodar localmente).",
+            "headers": {
+              "Retry-After": {
+                "description": "Segundos até liberar.",
+                "schema": {
+                  "example": 42,
+                  "type": "integer"
+                }
+              }
+            }
           }
         },
         "security": [
@@ -5740,6 +6265,31 @@
               }
             },
             "description": "Token ou cookie de sessão presente, mas vencido ou inválido (sem token, a rota é aberta)."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "Muitas requisições deste endereço. Tente de novo em 42 s.",
+                  "status": 429,
+                  "title": "Muitas requisições",
+                  "type": "about:blank"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "Limite de requisições do site publicado (desligado ao rodar localmente).",
+            "headers": {
+              "Retry-After": {
+                "description": "Segundos até liberar.",
+                "schema": {
+                  "example": 42,
+                  "type": "integer"
+                }
+              }
+            }
           }
         },
         "security": [
@@ -5782,6 +6332,31 @@
               }
             },
             "description": "`to` ausente ou com formato inválido."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "Muitas requisições deste endereço. Tente de novo em 42 s.",
+                  "status": 429,
+                  "title": "Muitas requisições",
+                  "type": "about:blank"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "Limite de requisições do site publicado (desligado ao rodar localmente).",
+            "headers": {
+              "Retry-After": {
+                "description": "Segundos até liberar.",
+                "schema": {
+                  "example": 42,
+                  "type": "integer"
+                }
+              }
+            }
           }
         },
         "summary": "Limpar a caixa de um destinatário",
@@ -5839,6 +6414,31 @@
               }
             },
             "description": "`to` ausente ou com formato inválido."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "Muitas requisições deste endereço. Tente de novo em 42 s.",
+                  "status": 429,
+                  "title": "Muitas requisições",
+                  "type": "about:blank"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "Limite de requisições do site publicado (desligado ao rodar localmente).",
+            "headers": {
+              "Retry-After": {
+                "description": "Segundos até liberar.",
+                "schema": {
+                  "example": 42,
+                  "type": "integer"
+                }
+              }
+            }
           }
         },
         "summary": "Listar e-mails de um destinatário",
@@ -5901,6 +6501,31 @@
               }
             },
             "description": "Mensagem inexistente."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "Muitas requisições deste endereço. Tente de novo em 42 s.",
+                  "status": 429,
+                  "title": "Muitas requisições",
+                  "type": "about:blank"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "Limite de requisições do site publicado (desligado ao rodar localmente).",
+            "headers": {
+              "Retry-After": {
+                "description": "Segundos até liberar.",
+                "schema": {
+                  "example": 42,
+                  "type": "integer"
+                }
+              }
+            }
           }
         },
         "summary": "Ler um e-mail",
@@ -5943,6 +6568,31 @@
               }
             },
             "description": "Mensagem inexistente."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "Muitas requisições deste endereço. Tente de novo em 42 s.",
+                  "status": 429,
+                  "title": "Muitas requisições",
+                  "type": "about:blank"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "Limite de requisições do site publicado (desligado ao rodar localmente).",
+            "headers": {
+              "Retry-After": {
+                "description": "Segundos até liberar.",
+                "schema": {
+                  "example": 42,
+                  "type": "integer"
+                }
+              }
+            }
           }
         },
         "summary": "Marcar como lido",
@@ -6031,6 +6681,31 @@
               }
             },
             "description": "Sem sessão válida."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "Muitas requisições deste endereço. Tente de novo em 42 s.",
+                  "status": 429,
+                  "title": "Muitas requisições",
+                  "type": "about:blank"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "Limite de requisições do site publicado (desligado ao rodar localmente).",
+            "headers": {
+              "Retry-After": {
+                "description": "Segundos até liberar.",
+                "schema": {
+                  "example": 42,
+                  "type": "integer"
+                }
+              }
+            }
           }
         },
         "security": [
@@ -6185,6 +6860,31 @@
               }
             },
             "description": "`jogo_id` não é um número inteiro."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "Muitas requisições deste endereço. Tente de novo em 42 s.",
+                  "status": 429,
+                  "title": "Muitas requisições",
+                  "type": "about:blank"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "Limite de requisições do site publicado (desligado ao rodar localmente).",
+            "headers": {
+              "Retry-After": {
+                "description": "Segundos até liberar.",
+                "schema": {
+                  "example": 42,
+                  "type": "integer"
+                }
+              }
+            }
           }
         },
         "security": [
@@ -6249,6 +6949,31 @@
               }
             },
             "description": "Sem sessão válida."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "Muitas requisições deste endereço. Tente de novo em 42 s.",
+                  "status": 429,
+                  "title": "Muitas requisições",
+                  "type": "about:blank"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "Limite de requisições do site publicado (desligado ao rodar localmente).",
+            "headers": {
+              "Retry-After": {
+                "description": "Segundos até liberar.",
+                "schema": {
+                  "example": 42,
+                  "type": "integer"
+                }
+              }
+            }
           }
         },
         "security": [
@@ -6286,6 +7011,31 @@
               }
             },
             "description": "Sem sessão válida."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "Muitas requisições deste endereço. Tente de novo em 42 s.",
+                  "status": 429,
+                  "title": "Muitas requisições",
+                  "type": "about:blank"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "Limite de requisições do site publicado (desligado ao rodar localmente).",
+            "headers": {
+              "Retry-After": {
+                "description": "Segundos até liberar.",
+                "schema": {
+                  "example": 42,
+                  "type": "integer"
+                }
+              }
+            }
           }
         },
         "security": [
@@ -6342,6 +7092,31 @@
               }
             },
             "description": "Sem sessão válida."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "Muitas requisições deste endereço. Tente de novo em 42 s.",
+                  "status": 429,
+                  "title": "Muitas requisições",
+                  "type": "about:blank"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "Limite de requisições do site publicado (desligado ao rodar localmente).",
+            "headers": {
+              "Retry-After": {
+                "description": "Segundos até liberar.",
+                "schema": {
+                  "example": 42,
+                  "type": "integer"
+                }
+              }
+            }
           },
           "503": {
             "content": {
@@ -6423,6 +7198,31 @@
               }
             },
             "description": "Notificação inexistente ou de outra sessão."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "Muitas requisições deste endereço. Tente de novo em 42 s.",
+                  "status": 429,
+                  "title": "Muitas requisições",
+                  "type": "about:blank"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "Limite de requisições do site publicado (desligado ao rodar localmente).",
+            "headers": {
+              "Retry-After": {
+                "description": "Segundos até liberar.",
+                "schema": {
+                  "example": 42,
+                  "type": "integer"
+                }
+              }
+            }
           }
         },
         "security": [
@@ -6488,6 +7288,31 @@
               }
             },
             "description": "Sem sessão válida."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "Muitas requisições deste endereço. Tente de novo em 42 s.",
+                  "status": 429,
+                  "title": "Muitas requisições",
+                  "type": "about:blank"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "Limite de requisições do site publicado (desligado ao rodar localmente).",
+            "headers": {
+              "Retry-After": {
+                "description": "Segundos até liberar.",
+                "schema": {
+                  "example": 42,
+                  "type": "integer"
+                }
+              }
+            }
           }
         },
         "security": [
@@ -6627,6 +7452,31 @@
               }
             },
             "description": "Pedido inexistente, de outra sessão ou com id que não é um uuid."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "Muitas requisições deste endereço. Tente de novo em 42 s.",
+                  "status": 429,
+                  "title": "Muitas requisições",
+                  "type": "about:blank"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "Limite de requisições do site publicado (desligado ao rodar localmente).",
+            "headers": {
+              "Retry-After": {
+                "description": "Segundos até liberar.",
+                "schema": {
+                  "example": 42,
+                  "type": "integer"
+                }
+              }
+            }
           }
         },
         "security": [
@@ -6758,6 +7608,31 @@
               }
             },
             "description": "O Pix expirou, ou o pedido não é Pix."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "Muitas requisições deste endereço. Tente de novo em 42 s.",
+                  "status": 429,
+                  "title": "Muitas requisições",
+                  "type": "about:blank"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "Limite de requisições do site publicado (desligado ao rodar localmente).",
+            "headers": {
+              "Retry-After": {
+                "description": "Segundos até liberar.",
+                "schema": {
+                  "example": 42,
+                  "type": "integer"
+                }
+              }
+            }
           },
           "503": {
             "content": {
@@ -6893,6 +7768,31 @@
               }
             },
             "description": "Token presente, mas vencido ou inválido."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "Muitas requisições deste endereço. Tente de novo em 42 s.",
+                  "status": 429,
+                  "title": "Muitas requisições",
+                  "type": "about:blank"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "Limite de requisições do site publicado (desligado ao rodar localmente).",
+            "headers": {
+              "Retry-After": {
+                "description": "Segundos até liberar.",
+                "schema": {
+                  "example": 42,
+                  "type": "integer"
+                }
+              }
+            }
           }
         },
         "security": [
@@ -6927,6 +7827,31 @@
               }
             },
             "description": "As 4 plataformas."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "Muitas requisições deste endereço. Tente de novo em 42 s.",
+                  "status": 429,
+                  "title": "Muitas requisições",
+                  "type": "about:blank"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "Limite de requisições do site publicado (desligado ao rodar localmente).",
+            "headers": {
+              "Retry-After": {
+                "description": "Segundos até liberar.",
+                "schema": {
+                  "example": 42,
+                  "type": "integer"
+                }
+              }
+            }
           }
         },
         "security": [
@@ -6990,6 +7915,31 @@
               }
             },
             "description": "Sem sessão válida."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "Muitas requisições deste endereço. Tente de novo em 42 s.",
+                  "status": 429,
+                  "title": "Muitas requisições",
+                  "type": "about:blank"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "Limite de requisições do site publicado (desligado ao rodar localmente).",
+            "headers": {
+              "Retry-After": {
+                "description": "Segundos até liberar.",
+                "schema": {
+                  "example": 42,
+                  "type": "integer"
+                }
+              }
+            }
           }
         },
         "security": [
@@ -7135,6 +8085,31 @@
               }
             },
             "description": "Nome fora de 2 a 40 caracteres, bio acima de 160 ou preferência que não é true/false."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "Muitas requisições deste endereço. Tente de novo em 42 s.",
+                  "status": 429,
+                  "title": "Muitas requisições",
+                  "type": "about:blank"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "Limite de requisições do site publicado (desligado ao rodar localmente).",
+            "headers": {
+              "Retry-After": {
+                "description": "Segundos até liberar.",
+                "schema": {
+                  "example": 42,
+                  "type": "integer"
+                }
+              }
+            }
           }
         },
         "security": [
@@ -7172,6 +8147,31 @@
               }
             },
             "description": "Sem sessão válida."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "Muitas requisições deste endereço. Tente de novo em 42 s.",
+                  "status": 429,
+                  "title": "Muitas requisições",
+                  "type": "about:blank"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "Limite de requisições do site publicado (desligado ao rodar localmente).",
+            "headers": {
+              "Retry-After": {
+                "description": "Segundos até liberar.",
+                "schema": {
+                  "example": 42,
+                  "type": "integer"
+                }
+              }
+            }
           }
         },
         "security": [
@@ -7287,6 +8287,31 @@
               }
             },
             "description": "A sessão não tem foto de perfil."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "Muitas requisições deste endereço. Tente de novo em 42 s.",
+                  "status": 429,
+                  "title": "Muitas requisições",
+                  "type": "about:blank"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "Limite de requisições do site publicado (desligado ao rodar localmente).",
+            "headers": {
+              "Retry-After": {
+                "description": "Segundos até liberar.",
+                "schema": {
+                  "example": 42,
+                  "type": "integer"
+                }
+              }
+            }
           }
         },
         "security": [
@@ -7441,6 +8466,31 @@
               }
             },
             "description": "Sem arquivo, arquivo acima de 1 MB ou que não é PNG, JPEG nem WebP."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "Muitas requisições deste endereço. Tente de novo em 42 s.",
+                  "status": 429,
+                  "title": "Muitas requisições",
+                  "type": "about:blank"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "Limite de requisições do site publicado (desligado ao rodar localmente).",
+            "headers": {
+              "Retry-After": {
+                "description": "Segundos até liberar.",
+                "schema": {
+                  "example": 42,
+                  "type": "integer"
+                }
+              }
+            }
           }
         },
         "security": [
@@ -7614,6 +8664,31 @@
               }
             },
             "description": "`pagina` inválida, `ordem` diferente de data/valor ou `direcao` diferente de desc/asc."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "Muitas requisições deste endereço. Tente de novo em 42 s.",
+                  "status": 429,
+                  "title": "Muitas requisições",
+                  "type": "about:blank"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "Limite de requisições do site publicado (desligado ao rodar localmente).",
+            "headers": {
+              "Retry-After": {
+                "description": "Segundos até liberar.",
+                "schema": {
+                  "example": 42,
+                  "type": "integer"
+                }
+              }
+            }
           }
         },
         "security": [
@@ -7684,6 +8759,31 @@
               }
             },
             "description": "Sem sessão válida."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "Muitas requisições deste endereço. Tente de novo em 42 s.",
+                  "status": 429,
+                  "title": "Muitas requisições",
+                  "type": "about:blank"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "Limite de requisições do site publicado (desligado ao rodar localmente).",
+            "headers": {
+              "Retry-After": {
+                "description": "Segundos até liberar.",
+                "schema": {
+                  "example": 42,
+                  "type": "integer"
+                }
+              }
+            }
           }
         },
         "security": [
@@ -7776,6 +8876,31 @@
               }
             },
             "description": "Aluguel inexistente, de outra sessão ou com id que não é um uuid."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "Muitas requisições deste endereço. Tente de novo em 42 s.",
+                  "status": 429,
+                  "title": "Muitas requisições",
+                  "type": "about:blank"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "Limite de requisições do site publicado (desligado ao rodar localmente).",
+            "headers": {
+              "Retry-After": {
+                "description": "Segundos até liberar.",
+                "schema": {
+                  "example": 42,
+                  "type": "integer"
+                }
+              }
+            }
           }
         },
         "security": [
@@ -7978,6 +9103,31 @@
             },
             "description": "`dias` fora de 3, 7 ou 14."
           },
+          "429": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "Muitas requisições deste endereço. Tente de novo em 42 s.",
+                  "status": 429,
+                  "title": "Muitas requisições",
+                  "type": "about:blank"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "Limite de requisições do site publicado (desligado ao rodar localmente).",
+            "headers": {
+              "Retry-After": {
+                "description": "Segundos até liberar.",
+                "schema": {
+                  "example": 42,
+                  "type": "integer"
+                }
+              }
+            }
+          },
           "503": {
             "content": {
               "application/json": {
@@ -8072,6 +9222,31 @@
               }
             },
             "description": "Sem sessão válida."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "Muitas requisições deste endereço. Tente de novo em 42 s.",
+                  "status": 429,
+                  "title": "Muitas requisições",
+                  "type": "about:blank"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "Limite de requisições do site publicado (desligado ao rodar localmente).",
+            "headers": {
+              "Retry-After": {
+                "description": "Segundos até liberar.",
+                "schema": {
+                  "example": 42,
+                  "type": "integer"
+                }
+              }
+            }
           }
         },
         "security": [
@@ -8198,6 +9373,31 @@
               }
             },
             "description": "Já cancelada ou encerrada."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "Muitas requisições deste endereço. Tente de novo em 42 s.",
+                  "status": 429,
+                  "title": "Muitas requisições",
+                  "type": "about:blank"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "Limite de requisições do site publicado (desligado ao rodar localmente).",
+            "headers": {
+              "Retry-After": {
+                "description": "Segundos até liberar.",
+                "schema": {
+                  "example": 42,
+                  "type": "integer"
+                }
+              }
+            }
           }
         },
         "security": [
@@ -8338,6 +9538,31 @@
               }
             },
             "description": "A caixa de areia nunca assinou."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "Muitas requisições deste endereço. Tente de novo em 42 s.",
+                  "status": 429,
+                  "title": "Muitas requisições",
+                  "type": "about:blank"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "Limite de requisições do site publicado (desligado ao rodar localmente).",
+            "headers": {
+              "Retry-After": {
+                "description": "Segundos até liberar.",
+                "schema": {
+                  "example": 42,
+                  "type": "integer"
+                }
+              }
+            }
           }
         },
         "security": [
@@ -8611,6 +9836,31 @@
               }
             },
             "description": "Plano fora de `basico`/`premium`."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "Muitas requisições deste endereço. Tente de novo em 42 s.",
+                  "status": 429,
+                  "title": "Muitas requisições",
+                  "type": "about:blank"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "Limite de requisições do site publicado (desligado ao rodar localmente).",
+            "headers": {
+              "Retry-After": {
+                "description": "Segundos até liberar.",
+                "schema": {
+                  "example": 42,
+                  "type": "integer"
+                }
+              }
+            }
           },
           "503": {
             "content": {
@@ -8927,6 +10177,31 @@
             },
             "description": "Corpo inválido (campo a campo em `errors`): plano fora de `basico`/`premium`, `teste_gratis` não booleano, cartão com formato inválido (as regras do checkout) ou vencido."
           },
+          "429": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "Muitas requisições deste endereço. Tente de novo em 42 s.",
+                  "status": 429,
+                  "title": "Muitas requisições",
+                  "type": "about:blank"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "Limite de requisições do site publicado (desligado ao rodar localmente).",
+            "headers": {
+              "Retry-After": {
+                "description": "Segundos até liberar.",
+                "schema": {
+                  "example": 42,
+                  "type": "integer"
+                }
+              }
+            }
+          },
           "503": {
             "content": {
               "application/json": {
@@ -9216,6 +10491,31 @@
             },
             "description": "Cartão com formato inválido (as regras do checkout) ou vencido, campo a campo em `errors`."
           },
+          "429": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "Muitas requisições deste endereço. Tente de novo em 42 s.",
+                  "status": 429,
+                  "title": "Muitas requisições",
+                  "type": "about:blank"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "Limite de requisições do site publicado (desligado ao rodar localmente).",
+            "headers": {
+              "Retry-After": {
+                "description": "Segundos até liberar.",
+                "schema": {
+                  "example": 42,
+                  "type": "integer"
+                }
+              }
+            }
+          },
           "503": {
             "content": {
               "application/json": {
@@ -9341,6 +10641,31 @@
               }
             },
             "description": "Sem sessão válida."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "Muitas requisições deste endereço. Tente de novo em 42 s.",
+                  "status": 429,
+                  "title": "Muitas requisições",
+                  "type": "about:blank"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "Limite de requisições do site publicado (desligado ao rodar localmente).",
+            "headers": {
+              "Retry-After": {
+                "description": "Segundos até liberar.",
+                "schema": {
+                  "example": 42,
+                  "type": "integer"
+                }
+              }
+            }
           }
         },
         "security": [
@@ -9442,6 +10767,31 @@
               }
             },
             "description": "A assinatura não está cancelada (inclusive se o fim do período já chegou e ela encerrou)."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "Muitas requisições deste endereço. Tente de novo em 42 s.",
+                  "status": 429,
+                  "title": "Muitas requisições",
+                  "type": "about:blank"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "Limite de requisições do site publicado (desligado ao rodar localmente).",
+            "headers": {
+              "Retry-After": {
+                "description": "Segundos até liberar.",
+                "schema": {
+                  "example": 42,
+                  "type": "integer"
+                }
+              }
+            }
           }
         },
         "security": [
@@ -9587,6 +10937,31 @@
             },
             "description": "A assinatura não está pendente."
           },
+          "429": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "Muitas requisições deste endereço. Tente de novo em 42 s.",
+                  "status": 429,
+                  "title": "Muitas requisições",
+                  "type": "about:blank"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "Limite de requisições do site publicado (desligado ao rodar localmente).",
+            "headers": {
+              "Retry-After": {
+                "description": "Segundos até liberar.",
+                "schema": {
+                  "example": 42,
+                  "type": "integer"
+                }
+              }
+            }
+          },
           "503": {
             "content": {
               "application/json": {
@@ -9698,6 +11073,31 @@
               }
             },
             "description": "`email` ausente."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "Muitas requisições deste endereço. Tente de novo em 42 s.",
+                  "status": 429,
+                  "title": "Muitas requisições",
+                  "type": "about:blank"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "Limite de requisições do site publicado (desligado ao rodar localmente).",
+            "headers": {
+              "Retry-After": {
+                "description": "Segundos até liberar.",
+                "schema": {
+                  "example": 42,
+                  "type": "integer"
+                }
+              }
+            }
           }
         },
         "summary": "Hora atual do relógio de uma conta",
@@ -9771,6 +11171,31 @@
               }
             },
             "description": "Avanço inválido (negativo, zero, não inteiro, campo desconhecido, sem e-mail ou acima de 3650 dias)."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "Muitas requisições deste endereço. Tente de novo em 42 s.",
+                  "status": 429,
+                  "title": "Muitas requisições",
+                  "type": "about:blank"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "Limite de requisições do site publicado (desligado ao rodar localmente).",
+            "headers": {
+              "Retry-After": {
+                "description": "Segundos até liberar.",
+                "schema": {
+                  "example": 42,
+                  "type": "integer"
+                }
+              }
+            }
           }
         },
         "summary": "Avança o relógio de uma conta",
@@ -9832,6 +11257,31 @@
               }
             },
             "description": "Nenhuma conta com esse e-mail."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "Muitas requisições deste endereço. Tente de novo em 42 s.",
+                  "status": 429,
+                  "title": "Muitas requisições",
+                  "type": "about:blank"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "Limite de requisições do site publicado (desligado ao rodar localmente).",
+            "headers": {
+              "Retry-After": {
+                "description": "Segundos até liberar.",
+                "schema": {
+                  "example": 42,
+                  "type": "integer"
+                }
+              }
+            }
           }
         },
         "summary": "Volta o relógio de uma conta à hora real",
@@ -9876,6 +11326,31 @@
               }
             },
             "description": "Sem sessão válida."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "Muitas requisições deste endereço. Tente de novo em 42 s.",
+                  "status": 429,
+                  "title": "Muitas requisições",
+                  "type": "about:blank"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "Limite de requisições do site publicado (desligado ao rodar localmente).",
+            "headers": {
+              "Retry-After": {
+                "description": "Segundos até liberar.",
+                "schema": {
+                  "example": 42,
+                  "type": "integer"
+                }
+              }
+            }
           }
         },
         "security": [
@@ -9980,6 +11455,31 @@
               }
             },
             "description": "Avanço inválido (negativo, zero, não inteiro, campo desconhecido ou acima de 3650 dias no total)."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "Muitas requisições deste endereço. Tente de novo em 42 s.",
+                  "status": 429,
+                  "title": "Muitas requisições",
+                  "type": "about:blank"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "Limite de requisições do site publicado (desligado ao rodar localmente).",
+            "headers": {
+              "Retry-After": {
+                "description": "Segundos até liberar.",
+                "schema": {
+                  "example": 42,
+                  "type": "integer"
+                }
+              }
+            }
           }
         },
         "security": [
@@ -10029,6 +11529,31 @@
               }
             },
             "description": "Sem sessão válida."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "Muitas requisições deste endereço. Tente de novo em 42 s.",
+                  "status": 429,
+                  "title": "Muitas requisições",
+                  "type": "about:blank"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "Limite de requisições do site publicado (desligado ao rodar localmente).",
+            "headers": {
+              "Retry-After": {
+                "description": "Segundos até liberar.",
+                "schema": {
+                  "example": 42,
+                  "type": "integer"
+                }
+              }
+            }
           }
         },
         "security": [
@@ -10066,6 +11591,31 @@
               }
             },
             "description": "Sem sessão válida."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "Muitas requisições deste endereço. Tente de novo em 42 s.",
+                  "status": 429,
+                  "title": "Muitas requisições",
+                  "type": "about:blank"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "Limite de requisições do site publicado (desligado ao rodar localmente).",
+            "headers": {
+              "Retry-After": {
+                "description": "Segundos até liberar.",
+                "schema": {
+                  "example": 42,
+                  "type": "integer"
+                }
+              }
+            }
           }
         },
         "security": [
@@ -10132,6 +11682,31 @@
               }
             },
             "description": "Sem sessão válida."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "Muitas requisições deste endereço. Tente de novo em 42 s.",
+                  "status": 429,
+                  "title": "Muitas requisições",
+                  "type": "about:blank"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "Limite de requisições do site publicado (desligado ao rodar localmente).",
+            "headers": {
+              "Retry-After": {
+                "description": "Segundos até liberar.",
+                "schema": {
+                  "example": 42,
+                  "type": "integer"
+                }
+              }
+            }
           }
         },
         "security": [
@@ -10256,6 +11831,31 @@
               }
             },
             "description": "Corpo inválido (tipo desconhecido, valor fora da faixa ou campo que não vale para o tipo)."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "Muitas requisições deste endereço. Tente de novo em 42 s.",
+                  "status": 429,
+                  "title": "Muitas requisições",
+                  "type": "about:blank"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "Limite de requisições do site publicado (desligado ao rodar localmente).",
+            "headers": {
+              "Retry-After": {
+                "description": "Segundos até liberar.",
+                "schema": {
+                  "example": 42,
+                  "type": "integer"
+                }
+              }
+            }
           }
         },
         "security": [
@@ -10293,6 +11893,31 @@
               }
             },
             "description": "Sem sessão válida."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "Muitas requisições deste endereço. Tente de novo em 42 s.",
+                  "status": 429,
+                  "title": "Muitas requisições",
+                  "type": "about:blank"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "Limite de requisições do site publicado (desligado ao rodar localmente).",
+            "headers": {
+              "Retry-After": {
+                "description": "Segundos até liberar.",
+                "schema": {
+                  "example": 42,
+                  "type": "integer"
+                }
+              }
+            }
           }
         },
         "security": [
@@ -10340,6 +11965,31 @@
               }
             },
             "description": "Sem sessão válida."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "Muitas requisições deste endereço. Tente de novo em 42 s.",
+                  "status": 429,
+                  "title": "Muitas requisições",
+                  "type": "about:blank"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "Limite de requisições do site publicado (desligado ao rodar localmente).",
+            "headers": {
+              "Retry-After": {
+                "description": "Segundos até liberar.",
+                "schema": {
+                  "example": 42,
+                  "type": "integer"
+                }
+              }
+            }
           }
         },
         "security": [
@@ -10403,6 +12053,31 @@
               }
             },
             "description": "Sem sessão válida."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "Muitas requisições deste endereço. Tente de novo em 42 s.",
+                  "status": 429,
+                  "title": "Muitas requisições",
+                  "type": "about:blank"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "Limite de requisições do site publicado (desligado ao rodar localmente).",
+            "headers": {
+              "Retry-After": {
+                "description": "Segundos até liberar.",
+                "schema": {
+                  "example": 42,
+                  "type": "integer"
+                }
+              }
+            }
           }
         },
         "security": [
@@ -10551,6 +12226,31 @@
               }
             },
             "description": "`jogo_id` ausente ou não inteiro."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "Muitas requisições deste endereço. Tente de novo em 42 s.",
+                  "status": 429,
+                  "title": "Muitas requisições",
+                  "type": "about:blank"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "Limite de requisições do site publicado (desligado ao rodar localmente).",
+            "headers": {
+              "Retry-After": {
+                "description": "Segundos até liberar.",
+                "schema": {
+                  "example": 42,
+                  "type": "integer"
+                }
+              }
+            }
           }
         },
         "security": [
@@ -10661,6 +12361,31 @@
               }
             },
             "description": "`jogo_ids` com um conjunto diferente da lista, ou fora do formato."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "Muitas requisições deste endereço. Tente de novo em 42 s.",
+                  "status": 429,
+                  "title": "Muitas requisições",
+                  "type": "about:blank"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "Limite de requisições do site publicado (desligado ao rodar localmente).",
+            "headers": {
+              "Retry-After": {
+                "description": "Segundos até liberar.",
+                "schema": {
+                  "example": 42,
+                  "type": "integer"
+                }
+              }
+            }
           }
         },
         "security": [
@@ -10752,6 +12477,31 @@
               }
             },
             "description": "`jogo_id` não é um número inteiro."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "Muitas requisições deste endereço. Tente de novo em 42 s.",
+                  "status": 429,
+                  "title": "Muitas requisições",
+                  "type": "about:blank"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "Limite de requisições do site publicado (desligado ao rodar localmente).",
+            "headers": {
+              "Retry-After": {
+                "description": "Segundos até liberar.",
+                "schema": {
+                  "example": 42,
+                  "type": "integer"
+                }
+              }
+            }
           }
         },
         "security": [

@@ -84,15 +84,21 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       // a página (ou abrir com um storage_state) com a sessão vencida: as flags só existem depois de um login.
       // O aviso aparece uma vez por sessão morta; depois disso, a pessoa navega como visitante nas páginas
       // abertas. As flags ficam guardadas, porque o aviso (e as variações dele) ainda dependem delas.
-      const estavaLogado =
-        statusRef.current === "logado" ||
-        (statusRef.current === "carregando" && loadFlags() !== null && !expiryNotified());
+      const rota = rotaRef.current;
+      const sessaoAnterior = statusRef.current === "carregando" && loadFlags() !== null && !expiryNotified();
+      // Quem abre /login com as flags de uma sessão que morreu antes desta visita (navegador fechado, os
+      // cookies são de sessão) está indo entrar: não houve sessão viva aqui, então não há aviso. A sessão
+      // morta conta como avisada, para o aviso não aparecer depois numa página aberta.
+      if (sessaoAnterior && rota.split("?")[0] === "/login") {
+        markExpiryNotified();
+        return;
+      }
+      const estavaLogado = statusRef.current === "logado" || sessaoAnterior;
       if (!estavaLogado) return;
       markExpiryNotified();
       setMotivo("expirou");
       setMe(null);
       setStatus("anonimo");
-      const rota = rotaRef.current;
       navigate(
         rota.startsWith("/login") ? "/login?expirou=1" : `/login?expirou=1&volta=${encodeURIComponent(rota)}`,
       );

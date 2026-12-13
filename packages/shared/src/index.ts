@@ -5,6 +5,7 @@ export * from "./commerce";
 export * from "./inbox";
 export * from "./locator-policy";
 export * from "./profile";
+export * from "./rate-limit";
 export * from "./realtime";
 export * from "./rental-dates";
 export * from "./seed";

@@ -49,6 +49,7 @@ import { CustomUsersService } from "../users/custom-users.service";
 import { PROFILES } from "../users/profiles";
 import { problem, SEM_LOGIN } from "./admin-docs";
 import { AdminGuard } from "./admin.guard";
+import { SemLimite } from "../rate-limit/login-limit.decorator";
 
 class AdminPackCreateDto extends createZodDto(adminPackCreateSchema) {}
 class AdminPackUpdateDto extends createZodDto(adminPackUpdateSchema) {}
@@ -100,6 +101,7 @@ const NOME_PARAM = { name: "nome", description: "Nome do pacote próprio.", exam
 @ApiTags("Admin")
 @ApiCookieAuth("admin")
 @UseGuards(AdminGuard)
+@SemLimite()
 @Controller("admin/packs")
 export class AdminPacksController {
   constructor(
@@ -130,7 +132,7 @@ export class AdminPacksController {
     return {
       fixos: Object.keys(this.fixedPacks).map((nome) => ({
         nome,
-        usuario: donos.find((p) => p.pack === nome)!.username,
+        usuario: donoDoPacote(donos, nome),
         bugs: [...this.fixedPacks[nome as keyof BugPacks]].sort(),
       })),
       proprios: proprios.map((p) => view(p, usuarios.get(p.name) ?? [])),
@@ -217,6 +219,13 @@ export class AdminPacksController {
     for (const u of await this.users.list()) map.set(u.pack, [...(map.get(u.pack) ?? []), u.username]);
     return map;
   }
+}
+
+/** O usuário de teste dono de um pacote fixo. Pacote fixo sem dono é erro de configuração (vira 500). */
+function donoDoPacote(donos: readonly { pack: string | null; username: string }[], nome: string): string {
+  const dono = donos.find((p) => p.pack === nome);
+  if (!dono) throw new Error(`Pacote fixo sem usuário de teste: ${nome}`);
+  return dono.username;
 }
 
 function view(pack: CustomPack, usuarios: string[]): AdminCustomPack {

@@ -17,11 +17,10 @@ function isProblem(value: unknown): value is ApiProblem {
 export async function adminFetch<T>(path: string, init?: RequestInit): Promise<T> {
   let response: Response;
   try {
-    response = await fetch(`${BASE}${path}`, {
-      ...init,
-      credentials: "include",
-      headers: { Accept: "application/json", ...init?.headers },
-    });
+    // `new Headers` aceita objeto, array ou `Headers` (o spread de um `Headers` perderia tudo).
+    const headers = new Headers(init?.headers);
+    if (!headers.has("Accept")) headers.set("Accept", "application/json");
+    response = await fetch(`${BASE}${path}`, { ...init, credentials: "include", headers });
   } catch (e) {
     if (e instanceof TypeError) throw new NetworkError();
     throw e;
@@ -43,11 +42,9 @@ export async function adminFetch<T>(path: string, init?: RequestInit): Promise<T
 }
 
 function comCorpo(method: string, body?: unknown): RequestInit {
-  return {
-    method,
-    headers: { "Content-Type": "application/json" },
-    ...(body === undefined ? {} : { body: JSON.stringify(body) }),
-  };
+  // Sem corpo, sem `Content-Type` (declarar JSON sem corpo é inconsistente).
+  if (body === undefined) return { method };
+  return { method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) };
 }
 
 /** POST com corpo JSON. */

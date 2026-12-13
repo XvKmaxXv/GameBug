@@ -48,16 +48,20 @@ Convenções: TypeScript `strict`; nada de `any` sem justificativa em comentári
 
 O pnpm roda via Corepack, sem ativação global: use `corepack pnpm <comando>`.
 
-| Para quê                      | Comando                                                                                                                                  |
-| ----------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
-| Instalar dependências         | `corepack pnpm install`                                                                                                                  |
-| Subir tudo do zero            | `cp .env.example .env && docker compose up --build -d`                                                                                   |
-| Smoke test da subida          | `./scripts/smoke.sh`                                                                                                                     |
-| Derrubar                      | `docker compose down` (`-v` apaga também o volume do banco)                                                                              |
-| Lint, formatação, tipos       | `corepack pnpm lint` · `corepack pnpm format:check` · `corepack pnpm typecheck`                                                          |
-| Banco dos testes da API       | `docker compose --profile test up -d db-test` (Postgres em 127.0.0.1:5433, em memória)                                                   |
-| Testes da API                 | `corepack pnpm --filter api test` (precisa do `db-test`)                                                                                 |
-| Testes do web                 | `corepack pnpm --filter web test`                                                                                                        |
-| Testes (todos)                | `corepack pnpm test`                                                                                                                     |
-| Exportar / conferir o OpenAPI | `corepack pnpm --filter api openapi:export` · `corepack pnpm --filter api openapi:check`                                                 |
-| Criar migração                | `DATABASE_URL=postgresql://gamebug:gamebug@127.0.0.1:5433/gamebug_test corepack pnpm --filter api exec prisma migrate dev --name <nome>` |
+| Para quê                      | Comando                                                                                                                                                   |
+| ----------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Instalar dependências         | `corepack pnpm install`                                                                                                                                   |
+| Subir tudo do zero            | `cp .env.example .env && docker compose up --build -d`                                                                                                    |
+| Smoke test da subida          | `./scripts/smoke.sh`                                                                                                                                      |
+| Derrubar                      | `docker compose down` (`-v` apaga também o volume do banco)                                                                                               |
+| Modo publicação (Caddy/HTTPS) | `docker compose -f docker-compose.yml -f docker-compose.prod.yml --env-file .env up -d --build` (`.env` a partir do `.env.production.example`)            |
+| Smoke do modo publicação      | `set -a; . ./.env; set +a; ./scripts/smoke-prod.sh [https://dominio]` (estoura o limite de login do IP por 1 min)                                         |
+| Backup do banco               | `./scripts/backup.sh` (gera `backups/gamebug-AAAA-MM-DD-HHMMSS.sql.gz`; no modo publicação, `COMPOSE_FILES="docker-compose.yml docker-compose.prod.yml"`) |
+| Restaurar um backup           | `./scripts/restore.sh backups/<arquivo>.sql.gz --sim` (apaga o banco atual; mesmo `COMPOSE_FILES` do backup)                                              |
+| Lint, formatação, tipos       | `corepack pnpm lint` · `corepack pnpm format:check` · `corepack pnpm typecheck`                                                                           |
+| Banco dos testes da API       | `docker compose --profile test up -d db-test` (Postgres em 127.0.0.1:5433, em memória)                                                                    |
+| Testes da API                 | `corepack pnpm --filter api test` (precisa do `db-test`)                                                                                                  |
+| Testes do web                 | `corepack pnpm --filter web test`                                                                                                                         |
+| Testes (todos)                | `corepack pnpm test`                                                                                                                                      |
+| Exportar / conferir o OpenAPI | `corepack pnpm --filter api openapi:export` · `corepack pnpm --filter api openapi:check`                                                                  |
+| Criar migração                | `DATABASE_URL=postgresql://gamebug:gamebug@127.0.0.1:5433/gamebug_test corepack pnpm --filter api exec prisma migrate dev --name <nome>`                  |

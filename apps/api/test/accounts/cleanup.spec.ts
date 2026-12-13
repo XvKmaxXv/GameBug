@@ -1,9 +1,11 @@
 import type { INestApplication } from "@nestjs/common";
+import request from "supertest";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { CleanupService } from "../../src/accounts/cleanup.service";
 import { PrismaService } from "../../src/prisma/prisma.service";
 import { createTestApp } from "../helpers/create-test-app";
 import { truncateAll } from "../helpers/db";
+import { login } from "../helpers/login";
 
 const DIA = 86400_000;
 
@@ -57,5 +59,49 @@ describe("limpeza de contas pendentes e e-mails antigos", () => {
       "velha-ativa@exemplo.test",
     ]);
     expect((await prisma.inboxMessage.findMany()).map((m) => m.to)).toEqual(["novo@exemplo.test"]);
+  });
+
+  it("sessão com 8 dias some com os dados; com 6 dias fica; conta fica", async () => {
+    const agora = new Date();
+    const conta = await prisma.account.create({
+      data: { email: "dona@exemplo.test", name: "Dona", passwordHash: "h", status: "ativa", activeBugs: [] },
+    });
+    const sessao = (dias: number) =>
+      prisma.testSession.create({
+        data: {
+          username: "qa_user",
+          activeBugs: [],
+          nonce: "0123456789abcdef",
+          accountId: conta.id,
+          lastSeenAt: new Date(agora.getTime() - dias * DIA),
+        },
+      });
+    const velha = await sessao(8);
+    const nova = await sessao(6);
+
+    // Sessão real do qa_user, com carrinho e pedidos (estado inicial), parada há 8 dias.
+    const server = app.getHttpServer();
+    const qa = await login(server, "qa_user");
+    const auth = { Authorization: `Bearer ${qa.accessToken}` };
+    await request(server).get("/api/orders").set(auth);
+    await request(server).post("/api/cart/items").set(auth).send({ jogo_id: 3 });
+    const doQa = { where: { sessionId: qa.sessionId } };
+    expect(await prisma.cartItem.count(doQa)).toBeGreaterThan(0);
+    expect(await prisma.order.count(doQa)).toBeGreaterThan(0);
+    await prisma.testSession.update({
+      where: { id: qa.sessionId },
+      data: { lastSeenAt: new Date(agora.getTime() - 8 * DIA) },
+    });
+    await prisma.cartItem.create({
+      data: { sessionId: velha.id, gameId: 3, addedAt: agora },
+    });
+
+    const r = await app.get(CleanupService).run(agora);
+
+    expect(r.sessoes).toBe(2);
+    expect((await prisma.testSession.findMany()).map((s) => s.id)).toEqual([nova.id]);
+    expect(await prisma.account.count({ where: { id: conta.id } })).toBe(1);
+    expect(await prisma.cartItem.count()).toBe(0);
+    expect(await prisma.order.count()).toBe(0);
   });
 });

@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
 import { afterEach, describe, expect, test, vi } from "vitest";
@@ -195,6 +195,102 @@ describe("AuthProvider", () => {
     const url = new URL((await screen.findByTestId("onde")).textContent ?? "", "http://x");
     expect(url.searchParams.get("expirou")).toBeNull();
     expect(url.searchParams.get("volta")).toBe("/minha-sessao");
+  });
+
+  function renderLogin() {
+    return render(
+      <MemoryRouter
+        initialEntries={["/login"]}
+        future={{ v7_startTransition: true, v7_relativeSplatPath: true }}
+      >
+        <AuthProvider>
+          <Routes>
+            <Route path="*" element={<Onde />} />
+          </Routes>
+        </AuthProvider>
+      </MemoryRouter>,
+    );
+  }
+
+  test("abrir /login com as flags de uma sessão que morreu sem estar aberta não mostra o aviso", async () => {
+    // Login, depois o navegador fechou (os cookies são de sessão) ou a sessão venceu sem página aberta:
+    // as flags ficam no localStorage. Quem abre /login está indo entrar; não há sessão viva nesta visita.
+    localStorage.clear();
+    saveFlags({ nonce: "n1", tokens: ["aaaaaaaaaaaaaaaa"] });
+    mockApi({
+      "GET /auth/me": { status: 401, body: PROBLEMA },
+      "POST /auth/refresh": { status: 401, body: PROBLEMA },
+    });
+    renderLogin();
+    await new Promise((r) => setTimeout(r, 50));
+    expect(screen.getByTestId("onde")).toHaveTextContent(/^\/login$/);
+    localStorage.clear();
+  });
+
+  test("abrir /login sem nunca ter entrado não mostra o aviso", async () => {
+    localStorage.clear();
+    mockApi({
+      "GET /auth/me": { status: 401, body: PROBLEMA },
+      "POST /auth/refresh": { status: 401, body: PROBLEMA },
+    });
+    renderLogin();
+    await new Promise((r) => setTimeout(r, 50));
+    expect(screen.getByTestId("onde")).toHaveTextContent(/^\/login$/);
+  });
+
+  test("abrir /login depois de Sair não mostra o aviso", async () => {
+    mockApi({ "GET /auth/me": { status: 200, body: ME }, "POST /auth/logout": { status: 204 } });
+    renderProtegida();
+    await userEvent.click(await screen.findByRole("button", { name: "Sair" }));
+    await screen.findByTestId("onde");
+    cleanup();
+    mockApi({
+      "GET /auth/me": { status: 401, body: PROBLEMA },
+      "POST /auth/refresh": { status: 401, body: PROBLEMA },
+    });
+    renderLogin();
+    await new Promise((r) => setTimeout(r, 50));
+    expect(screen.getByTestId("onde")).toHaveTextContent(/^\/login$/);
+  });
+
+  test("abrir /login com flags velhas não guarda o aviso para depois: a próxima página aberta é de visitante", async () => {
+    localStorage.clear();
+    saveFlags({ nonce: "n1", tokens: ["aaaaaaaaaaaaaaaa"] });
+    mockApi({
+      "GET /auth/me": { status: 401, body: PROBLEMA },
+      "POST /auth/refresh": { status: 401, body: PROBLEMA },
+    });
+    const login = renderLogin();
+    await new Promise((r) => setTimeout(r, 50));
+    login.unmount();
+    render(
+      <MemoryRouter
+        initialEntries={["/jogos"]}
+        future={{ v7_startTransition: true, v7_relativeSplatPath: true }}
+      >
+        <AuthProvider>
+          <Routes>
+            <Route path="*" element={<Onde />} />
+          </Routes>
+        </AuthProvider>
+      </MemoryRouter>,
+    );
+    await new Promise((r) => setTimeout(r, 50));
+    expect(screen.getByTestId("onde")).toHaveTextContent(/^\/jogos$/);
+    localStorage.clear();
+  });
+
+  test("sessão viva que expira com a pessoa em /login continua mostrando o aviso", async () => {
+    localStorage.clear();
+    mockApi({
+      "GET /auth/me": { status: 200, body: ME },
+      "GET /session/flags": { status: 200, body: { nonce: "n1", tokens: ["aaaaaaaaaaaaaaaa"] } },
+    });
+    renderLogin();
+    await vi.waitFor(() => expect(loadFlags()).not.toBeNull());
+    window.dispatchEvent(new Event(SESSION_EXPIRED_EVENT));
+    await vi.waitFor(() => expect(screen.getByTestId("onde")).toHaveTextContent(/^\/login\?expirou=1$/));
+    localStorage.clear();
   });
 
   test("sessão aberta pela API (só cookies, sem flags) busca as flags", async () => {

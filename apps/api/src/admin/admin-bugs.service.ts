@@ -66,7 +66,8 @@ export class AdminBugsService {
 function view(b: BugDefinition, pacotes: Map<string, string[]>): AdminBug {
   return {
     codigo: b.code,
-    area: b.area,
+    // O catálogo guarda a área como texto; o teste `bug-enums.spec.ts` garante que cabe no enum do admin.
+    area: b.area as AdminBug["area"],
     tipo: b.type,
     severidade: b.severity,
     descricao: b.description,

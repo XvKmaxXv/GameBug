@@ -33,6 +33,7 @@ import { CustomUsersService } from "../users/custom-users.service";
 import { PROFILES } from "../users/profiles";
 import { problem, SEM_LOGIN } from "./admin-docs";
 import { AdminGuard } from "./admin.guard";
+import { SemLimite } from "../rate-limit/login-limit.decorator";
 
 class AdminUserCreateDto extends createZodDto(adminUserCreateSchema) {}
 class AdminCustomUserDto extends createZodDto(adminCustomUserSchema) {}
@@ -48,6 +49,7 @@ const USER_EXAMPLE: AdminCustomUser = {
 @ApiTags("Admin")
 @ApiCookieAuth("admin")
 @UseGuards(AdminGuard)
+@SemLimite()
 @Controller("admin/users")
 export class AdminUsersController {
   constructor(
