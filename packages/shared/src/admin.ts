@@ -260,12 +260,37 @@ export const adminSessionDetailSchema = adminSessionRowSchema.extend({
 export type AdminSessionDetail = z.infer<typeof adminSessionDetailSchema>;
 export type AdminUserKind = AdminSessionDetail["tipo_usuario"];
 
+/** Áreas, tipos e severidades do catálogo de bugs (um teste da API confere com o catálogo). */
+export const ADMIN_BUG_AREAS = [
+  "autenticacao",
+  "catalogo",
+  "checkout",
+  "incidentes",
+  "notificacoes",
+  "profile",
+  "rental",
+  "subscription",
+] as const;
+export const ADMIN_BUG_TIPOS = [
+  "funcional",
+  "calculo",
+  "visual",
+  "desempenho",
+  "intermitente",
+  "api",
+  "validacao",
+  "acessibilidade",
+  "resiliencia",
+  "data",
+] as const;
+export const ADMIN_BUG_SEVERIDADES = ["baixa", "media", "alta", "critica"] as const;
+
 /** Um bug do catálogo, como o admin o vê. */
 export const adminBugSchema = z.object({
   codigo: z.string(),
-  area: z.string(),
-  tipo: z.string(),
-  severidade: z.string(),
+  area: z.enum(ADMIN_BUG_AREAS),
+  tipo: z.enum(ADMIN_BUG_TIPOS),
+  severidade: z.enum(ADMIN_BUG_SEVERIDADES),
   descricao: z.string(),
   sintoma: z.string(),
   frontend: z.boolean(),
