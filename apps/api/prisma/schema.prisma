@@ -338,6 +338,8 @@ model Order {
   compradorEmail   String         @map("comprador_email")
   /// Cabeçalho Idempotency-Key do checkout (null nos pedidos do estado inicial).
   idempotencyKey   String?        @map("idempotency_key")
+  /// Pedido do estado inicial (GB-0001 a GB-0003 dos usuários de teste): não gera "Pedido confirmado".
+  estadoInicial    Boolean        @default(false) @map("estado_inicial")
   items            OrderItem[]
   libraryEntries   LibraryEntry[]
   couponUses       CouponUse[]
@@ -398,17 +400,19 @@ model CouponUse {
 
 /// Aluguel da sessão. Os instantes seguem o relógio do produto da sessão; `inicio` é o dia de Brasília (AAAA-MM-DD).
 model Rental {
-  id           String        @id @default(uuid()) @db.Uuid
-  sessionId    String        @map("session_id") @db.Uuid
-  session      TestSession   @relation(fields: [sessionId], references: [id], onDelete: Cascade)
-  gameId       Int           @map("game_id")
-  game         Game          @relation(fields: [gameId], references: [id], onDelete: Cascade)
-  inicio       String
-  comecaEm     DateTime      @map("comeca_em") @db.Timestamptz(3)
-  venceEm      DateTime      @map("vence_em") @db.Timestamptz(3)
-  encerradoEm  DateTime?     @map("encerrado_em") @db.Timestamptz(3)
-  createdAt    DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
-  rentalOrders RentalOrder[]
+  id            String        @id @default(uuid()) @db.Uuid
+  sessionId     String        @map("session_id") @db.Uuid
+  session       TestSession   @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  gameId        Int           @map("game_id")
+  game          Game          @relation(fields: [gameId], references: [id], onDelete: Cascade)
+  inicio        String
+  comecaEm      DateTime      @map("comeca_em") @db.Timestamptz(3)
+  venceEm       DateTime      @map("vence_em") @db.Timestamptz(3)
+  encerradoEm   DateTime?     @map("encerrado_em") @db.Timestamptz(3)
+  /// Aluguel do estado inicial (pedido GB-0003). O que já tinha vencido na criação dele não gera aviso.
+  estadoInicial Boolean       @default(false) @map("estado_inicial")
+  createdAt     DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
+  rentalOrders  RentalOrder[]
 
   @@index([sessionId, gameId])
   @@map("rentals")

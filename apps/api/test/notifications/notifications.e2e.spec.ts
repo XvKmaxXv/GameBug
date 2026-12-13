@@ -113,6 +113,35 @@ describe("notificações", () => {
     expect(await c.lista()).toEqual({ itens: [], nao_lidas: 0 });
   });
 
+  describe("estado inicial criado com o relógio avançado, e o relógio voltado depois", () => {
+    const voltarRelogio = async () => {
+      const r = await request(server)
+        .post("/api/test/clock/reset")
+        .set("Authorization", `Bearer ${s.accessToken}`);
+      expect(r.status, r.text).toBeLessThan(300);
+    };
+    beforeEach(async () => {
+      await c.avancar({ dias: 10 });
+      expect(await c.lista()).toEqual({ itens: [], nao_lidas: 0 });
+      await voltarRelogio();
+    });
+
+    it("pedido pago depois gera pedido_confirmado", async () => {
+      const pedido = await c.comprar(VALE);
+      const l = await c.lista();
+      expect(l.itens.map((n) => n.tipo)).toEqual(["pedido_confirmado"]);
+      expect(l.itens[0]!.titulo).toBe(`Pedido ${pedido.numero} confirmado`);
+    });
+
+    it("aluguel feito depois gera aluguel_vencendo", async () => {
+      await c.comprar(VALE, 7);
+      const nome = (await c.rentals()).find((r) => Number(r.jogo_id) === VALE)!.nome!;
+      await c.avancar({ dias: 6 });
+      const dia6 = (await c.lista()).itens.filter((n) => n.mensagem.includes(nome));
+      expect(dia6.map((n) => n.tipo)).toEqual(["aluguel_vencendo"]);
+    });
+  });
+
   it("pagar com cartão aprovado gera pedido_confirmado com o link do pedido", async () => {
     const pedido = await c.comprar(VALE);
     const l = await c.lista();

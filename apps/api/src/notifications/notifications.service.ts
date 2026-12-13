@@ -196,8 +196,9 @@ export class NotificationsService implements OnModuleInit, OnModuleDestroy {
 
     const input: NoticeInput = {
       avisos: prefs.avisos,
-      // Ativo: nem encerrado nem agendado, e que vence depois da criação do estado inicial da compra
-      // (`commerceInitAt`, hora do relógio do produto). O aluguel inicial que já tinha vencido não vira aviso.
+      // Ativo: nem encerrado nem agendado. O aluguel do estado inicial que já tinha vencido na criação dele não
+      // vira aviso: os dois horários vêm do mesmo relógio, no mesmo instante. Os outros aluguéis não comparam com
+      // `commerceInitAt`: depois de voltar o relógio, ele pode estar no futuro.
       rentals: rentals.map((r) => ({
         id: r.id,
         jogo: r.game.nome,
@@ -205,8 +206,7 @@ export class NotificationsService implements OnModuleInit, OnModuleDestroy {
         ativo:
           r.encerradoEm === null &&
           r.comecaEm <= agora &&
-          fresh.commerceInitAt !== null &&
-          r.venceEm >= fresh.commerceInitAt,
+          !(r.estadoInicial && (fresh.commerceInitAt === null || r.venceEm < fresh.commerceInitAt)),
       })),
       trial:
         sub?.status === "teste"
@@ -225,10 +225,9 @@ export class NotificationsService implements OnModuleInit, OnModuleDestroy {
         valor: c.valorCentavos / 100,
         status: c.status,
       })),
-      // Os pedidos do estado inicial (GB-0001 a GB-0003) têm data retroativa, anterior à criação do estado (`commerceInitAt`, relógio do produto).
-      paidOrders: pedidos
-        .filter((o) => fresh.commerceInitAt !== null && o.createdAt >= fresh.commerceInitAt)
-        .map((o) => ({ id: o.id, numero: o.numero })),
+      // Os pedidos do estado inicial (GB-0001 a GB-0003) não geram aviso: reconhecidos pela marca, não pela data
+      // (depois de voltar o relógio, um pedido novo pode ter data anterior à criação do estado).
+      paidOrders: pedidos.filter((o) => !o.estadoInicial).map((o) => ({ id: o.id, numero: o.numero })),
       promos: lista
         .filter((i) => i.game.promoPrecoCentavos !== null && i.game.promoDias !== null)
         .map((i) => ({

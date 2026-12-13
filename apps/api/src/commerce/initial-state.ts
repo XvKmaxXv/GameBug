@@ -95,6 +95,7 @@ export class CommerceState implements OnModuleInit {
             data: {
               sessionId: session.id,
               numero: numeroPedido(i + 1),
+              estadoInicial: true,
               status: "pago",
               createdAt,
               subtotalCentavos: game.precoCentavos,
@@ -159,6 +160,7 @@ export class CommerceState implements OnModuleInit {
       data: {
         sessionId: session.id,
         numero: numeroPedido(INITIAL_LIBRARY_SLUGS.length + 1),
+        estadoInicial: true,
         status: "pago",
         createdAt,
         subtotalCentavos: total,
@@ -193,6 +195,7 @@ export class CommerceState implements OnModuleInit {
           inicio,
           comecaEm: createdAt,
           venceEm: l.venceEm,
+          estadoInicial: true,
         },
       });
       await tx.rentalOrder.create({
