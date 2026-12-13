@@ -1,4 +1,4 @@
-import { Injectable, type NestMiddleware } from "@nestjs/common";
+import { Injectable, Logger, type NestMiddleware } from "@nestjs/common";
 import type { NextFunction, Request, Response } from "express";
 import { requestPath } from "../common/request-path";
 import { IncidentsService } from "../incidents/incidents.service";
@@ -13,23 +13,30 @@ import { AreasService } from "./areas.service";
  */
 @Injectable()
 export class AreaMiddleware implements NestMiddleware {
+  private readonly logger = new Logger("Areas");
+
   constructor(
     private readonly areas: AreasService,
     private readonly identifier: SessionIdentifier,
     private readonly incidents: IncidentsService,
   ) {}
 
+  /** O registro é só para o admin: uma falha dele é registrada no log e nunca derruba a requisição. */
   async use(req: Request, _res: Response, next: NextFunction): Promise<void> {
     try {
-      const area = areaOf(req.method, requestPath(req));
-      if (area === null) return next();
-      const session = await this.identifier.identify(req);
-      if (!session) return next();
-      if (area !== NAO_MARCA) await this.areas.record(session, area);
-      if (await this.incidents.current(session.id)) await this.areas.record(session, "incidentes");
-      next();
+      await this.record(req);
     } catch (e) {
-      next(e);
+      this.logger.error(`Falha ao registrar a área de ${req.method} ${requestPath(req)}`, e);
     }
+    next();
+  }
+
+  private async record(req: Request): Promise<void> {
+    const area = areaOf(req.method, requestPath(req));
+    if (area === null) return;
+    const session = await this.identifier.identify(req);
+    if (!session) return;
+    if (area !== NAO_MARCA) await this.areas.record(session, area);
+    if (await this.incidents.current(session.id)) await this.areas.record(session, "incidentes");
   }
 }

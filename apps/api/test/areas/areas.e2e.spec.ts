@@ -1,6 +1,8 @@
 import type { INestApplication } from "@nestjs/common";
 import request from "supertest";
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { AreasService } from "../../src/areas/areas.service";
+import { IncidentsService } from "../../src/incidents/incidents.service";
 import { PrismaService } from "../../src/prisma/prisma.service";
 import { createTestApp } from "../helpers/create-test-app";
 import { truncateAll } from "../helpers/db";
@@ -20,6 +22,7 @@ describe("áreas exercitadas por sessão", () => {
   });
   afterAll(async () => app.close());
   beforeEach(async () => truncateAll(prisma));
+  afterEach(() => vi.restoreAllMocks());
 
   const auth = (l: LoggedIn) => ({ Authorization: `Bearer ${l.accessToken}` });
   const eventosArea = (sessionId: string) =>
@@ -102,6 +105,21 @@ describe("áreas exercitadas por sessão", () => {
     const qa = await login(server, "qa_user");
     await request(server).get("/api/games").set(auth(qa));
     expect((await request(server).post("/api/test/reset").set(auth(qa))).status).toBe(200);
+    expect(await areas(qa.sessionId)).toEqual(["autenticacao", "catalogo"]);
+  });
+
+  it("falha ao gravar a área não derruba a requisição", async () => {
+    const qa = await login(server, "qa_user");
+    vi.spyOn(app.get(AreasService), "record").mockRejectedValue(new Error("banco fora"));
+    expect((await request(server).get("/api/games").set(auth(qa))).status).toBe(200);
+    expect(await areas(qa.sessionId)).toEqual(["autenticacao"]);
+  });
+
+  it("falha ao consultar o incidente no registro só pula o registro", async () => {
+    const qa = await login(server, "qa_user");
+    // Só a primeira chamada falha (a do registro); o IncidentMiddleware segue com a consulta dele.
+    vi.spyOn(app.get(IncidentsService), "current").mockRejectedValueOnce(new Error("banco fora"));
+    expect((await request(server).get("/api/games").set(auth(qa))).status).toBe(200);
     expect(await areas(qa.sessionId)).toEqual(["autenticacao", "catalogo"]);
   });
 
