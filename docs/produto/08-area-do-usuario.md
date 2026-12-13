@@ -89,7 +89,7 @@ A quarta preferência, `perfil_publico` (padrão desligada), é a do cartão do 
 - **Reordenar:** arrastando pela alça "Arrastar <nome>" (mouse e toque) ou pelo teclado (foco na alça, espaço para pegar, setas para mover, espaço para soltar, Esc cancela). A ordem salva na hora e sobrevive ao recarregar. Se a gravação falhar, a lista volta à ordem anterior e mostra o erro.
 - **Comprar remove:** quando um pedido com o jogo como **compra** é pago (cartão ou Pix confirmado), o jogo sai da lista. Aluguel não remove. Cartão recusado e Pix aguardando ou expirado também não.
 - Lista vazia: "Sua lista de desejos está vazia." com link para `/jogos`.
-- **Menu do usuário** (cabeçalho e menu do celular): ganha "Perfil" e "Lista de desejos" e mostra o nome de exibição e a foto (ou as iniciais).
+- **Menu da conta** (botão de avatar no cabeçalho): mostra o nome de exibição e o usuário, e traz Perfil, Pedidos, Lista de desejos, Minha sessão e Sair. O avatar mostra a foto (ou as iniciais). No celular, o menu lateral lista esses itens diretamente, junto com Início, Jogos, Biblioteca, Assinatura e Documentação.
 
 ## Responsividade
 
