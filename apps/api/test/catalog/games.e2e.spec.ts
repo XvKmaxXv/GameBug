@@ -95,6 +95,12 @@ describe("API do catálogo", () => {
     expect((await get("/api/games", { preco_max: 100.5 })).status).toBe(200);
   });
 
+  it("preco_max vazio é o mesmo que sem filtro", async () => {
+    const r = await get("/api/games", { preco_max: "" });
+    expect(r.status).toBe(200);
+    expect(r.body.total).toBe(40);
+  });
+
   it("promoção entra no preço vigente, no filtro e na ordem por menor_preco", async () => {
     const itens = await todos({ ordem: "menor_preco" }, qa.accessToken);
     const vig = (i: Item) => (i.em_promocao ? i.preco_promocional! : i.preco);

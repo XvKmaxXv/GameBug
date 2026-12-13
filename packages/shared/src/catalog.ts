@@ -39,10 +39,17 @@ export const gamesQuerySchema = z.object({
     )
     .optional(),
   plataforma: z.enum(PLATFORM_IDS, { message: "Plataforma inexistente." }).optional(),
-  preco_max: z.coerce
-    .number({ invalid_type_error: "preco_max precisa ser um número" })
-    .min(0, "preco_max vai de 0 a 300")
-    .max(300, "preco_max vai de 0 a 300")
+  // Vazio (`preco_max=`) é "sem filtro": o z.coerce o transformaria em 0.
+  preco_max: z
+    .preprocess(
+      (v) => (typeof v === "string" && v.trim() === "" ? undefined : v),
+      z.coerce
+        .number({ invalid_type_error: "preco_max precisa ser um número" })
+        .min(0, "preco_max vai de 0 a 300")
+        .max(300, "preco_max vai de 0 a 300")
+        .optional(),
+    )
+    // Fora do preprocess também, para o OpenAPI mostrar o parâmetro como opcional.
     .optional(),
   plano: z.enum(PLANS, { message: "Plano inexistente." }).optional(),
   ordem: z.enum(GAME_ORDERS, { message: "Ordem desconhecida." }).default("relevancia"),

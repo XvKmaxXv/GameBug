@@ -40,7 +40,7 @@ São **40 jogos fictícios**, iguais em toda instalação. Cada jogo tem:
 | `genero`     | Pode repetir (`genero=acao&genero=rpg`). Traz jogos com **qualquer um** dos gêneros marcados                      |
 | `plataforma` | Uma plataforma; sem ela, todas                                                                                    |
 | `plano`      | `basico` ou `premium`. Traz só os jogos inclusos no plano (o Premium inclui os do Básico). Sem ele, todos         |
-| `preco_max`  | De 0 a 300. Traz jogos com preço vigente **menor ou igual** ao valor                                              |
+| `preco_max`  | De 0 a 300. Traz jogos com preço vigente **menor ou igual** ao valor. Vazio = sem filtro                          |
 | `ordem`      | `relevancia` (padrão), `menor_preco`, `maior_preco`, `nota`, `lancamento` ou `nome`                               |
 | `pagina`     | A partir de 1 (padrão 1)                                                                                          |
 | `tamanho`    | De 1 a 48 (padrão 12)                                                                                             |
