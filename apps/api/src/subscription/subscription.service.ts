@@ -186,7 +186,9 @@ export class SubscriptionService implements OnModuleInit {
     if (!travada) return null;
     let row = await db.subscription.findUniqueOrThrow({ where: { id: travada.id } });
     // Cobranças esperam o fim do incidente: a próxima leitura depois dele cobra com as mesmas datas.
-    if (await this.incidents.chargesHeld(session.id)) return row;
+    // Conferido aqui, com a linha já travada e pelo cliente da transação (sem pedir outra conexão do pool):
+    // um incidente que começou enquanto esta chamada esperava a trava já vale para ela.
+    if (await this.incidents.chargesHeld(session.id, db)) return row;
     const agora = now(session);
     const chegou = (dia: string) => brasiliaMidnight(dia).getTime() <= agora.getTime();
 

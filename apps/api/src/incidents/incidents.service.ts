@@ -50,10 +50,15 @@ export class IncidentsService {
 
   /**
    * O incidente não encerrado cujo `(avisoEm ?? inicio) <= agora < fim`. Uma consulta indexada;
-   * com dois ao mesmo tempo vale o comando, e a surpresa sobreposta é encerrada.
+   * com dois ao mesmo tempo vale o comando, e a surpresa sobreposta é encerrada. Dentro de uma transação,
+   * passe o cliente dela (`db`): assim não se pede uma segunda conexão do pool enquanto a transação segura a sua.
    */
-  async current(sessionId: string, agora: Date = this.realNow()): Promise<SessionIncident | null> {
-    const rows = await this.prisma.sessionIncident.findMany({
+  async current(
+    sessionId: string,
+    agora: Date = this.realNow(),
+    db: Prisma.TransactionClient = this.prisma,
+  ): Promise<SessionIncident | null> {
+    const rows = await db.sessionIncident.findMany({
       where: {
         sessionId,
         encerradoEm: null,
@@ -66,20 +71,20 @@ export class IncidentsService {
     if (!primeiro) return null;
     if (primeiro.origem === "comando") {
       const sobrepostas = rows.filter((o) => o.origem === "surpresa").map((o) => o.id);
-      if (sobrepostas.length > 0) await this.encerrar(sobrepostas, agora);
+      if (sobrepostas.length > 0) await this.encerrar(sobrepostas, agora, db);
       return primeiro;
     }
     // Só surpresas ativas: vale a primeira cuja hora não chegou com um comando em andamento.
     for (const surpresa of rows) {
-      if (!(await this.chegouComComando(surpresa))) return surpresa;
-      await this.encerrar([surpresa.id], agora);
+      if (!(await this.chegouComComando(surpresa, db))) return surpresa;
+      await this.encerrar([surpresa.id], agora, db);
     }
     return null;
   }
 
   /** Encerra surpresas que não chegaram a valer: não há queda depois delas (`posQuedaAplicado`). */
-  private encerrar(ids: string[], agora: Date): Promise<unknown> {
-    return this.prisma.sessionIncident.updateMany({
+  private encerrar(ids: string[], agora: Date, db: Prisma.TransactionClient): Promise<unknown> {
+    return db.sessionIncident.updateMany({
       where: { id: { in: ids } },
       data: { encerradoEm: agora, posQuedaAplicado: true },
     });
@@ -95,9 +100,12 @@ export class IncidentsService {
   }
 
   /** A hora da surpresa caiu dentro da janela de um comando (o `fim` já reflete um encerramento antecipado). */
-  private async chegouComComando(surpresa: SessionIncident): Promise<boolean> {
+  private async chegouComComando(
+    surpresa: SessionIncident,
+    db: Prisma.TransactionClient = this.prisma,
+  ): Promise<boolean> {
     const hora = surpresa.avisoEm ?? surpresa.inicio;
-    const comando = await this.prisma.sessionIncident.findFirst({
+    const comando = await db.sessionIncident.findFirst({
       where: {
         sessionId: surpresa.sessionId,
         origem: "comando",
@@ -163,10 +171,13 @@ export class IncidentsService {
     });
   }
 
-  /** Cobranças ficam seguras enquanto o pagamento, o site ou a manutenção estão fora. */
-  async chargesHeld(sessionId: string): Promise<boolean> {
+  /**
+   * Cobranças ficam seguras enquanto o pagamento, o site ou a manutenção estão fora. Dentro de uma transação,
+   * passe o cliente dela (`db`), como em `current`.
+   */
+  async chargesHeld(sessionId: string, db: Prisma.TransactionClient = this.prisma): Promise<boolean> {
     const agora = this.realNow();
-    const atual = await this.current(sessionId, agora);
+    const atual = await this.current(sessionId, agora, db);
     return !!atual && SEGURAM_COBRANCA.includes(atual.tipo) && this.status(atual, agora) === "em_andamento";
   }
 }
