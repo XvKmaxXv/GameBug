@@ -97,7 +97,7 @@ O Matheus delegou tudo ao construtor ("vc que me diga"). As regras abaixo são e
 
 ### 5.4 Áreas exercitadas
 
-- Áreas: as mesmas do catálogo de bugs (`autenticacao`, `catalogo`, `checkout`, `aluguel`, `assinatura`, `perfil`, `resiliencia`, ... — a lista exata é a do catálogo).
+- Áreas: as mesmas do catálogo de bugs: `autenticacao`, `catalogo`, `checkout`, `incidentes`, `notificacoes`, `profile`, `rental`, `subscription` (a lista exata é a do catálogo; ver seção 10).
 - A primeira requisição de uma sessão a uma rota do produto de uma área grava um evento `area` daquela área (uma vez por sessão e área). As rotas de ferramentas de teste, do admin, de saúde e de documentação não contam.
 - O mapa rota → área fica num lugar só da API, coberto por teste que falha se surgir uma rota do produto sem área.
 - O evento usa hora real (é para o admin). O reset da caixa de areia não apaga esses eventos.
@@ -171,3 +171,24 @@ Nenhum (anti-objetivo). O catálogo continua com 74 sorteáveis.
 - Como o login resolve um usuário próprio (sem mudar o comportamento dos fixos).
 - O mapa rota → área e onde a gravação acontece (interceptor, middleware ou guarda).
 - Estilo visual do admin, dentro do visual atual do site.
+
+## 10. Decisões do construtor depois da checagem
+
+1. **O que conta como exercitar uma área** (substitui o detalhe da seção 5.4):
+   - Conta toda requisição de uma sessão a uma rota do produto **marcadora**, com qualquer status (inclusive 401, 422 e 503).
+   - **Não marcam nada** as chamadas que o site faz em toda página, para uma suíte de catálogo não marcar carrinho e notificações sem querer: `GET /api/auth/me`, `GET /api/session/flags`, `GET /api/cart`, `GET /api/notifications` e `GET /api/notifications/stream`.
+   - `autenticacao`: o login conta (toda suíte loga; aproximação aceita e escrita no admin), assim como logout, renovação, cadastro, recuperação de senha e a caixa de e-mail.
+   - `checkout`: as mutações do carrinho, cupons, checkout, pedidos e a biblioteca de compras.
+   - `notificacoes`: marcar uma ou todas como lidas.
+   - `incidentes`: qualquer requisição feita **enquanto um incidente está ativo** na sessão (o incidente pode ter vindo por comando ou de surpresa).
+   - As demais áreas, pelas rotas delas (`/api/plans` e `/api/subscription*` → `subscription`; aluguel → `rental`; perfil, avatar, preferências e lista de desejos → `profile`; jogos e avaliações → `catalogo`).
+   - O mapa fica num lugar só; um teste falha se aparecer uma rota do produto sem área e fora da lista de não marcadoras.
+   - O §8 é conferido por um teste da API (sem o navegador).
+2. **Relógio dos eventos:** `session_events` ganha a coluna `real_at` (hora real, preenchida com `at` nas linhas antigas). A lista do admin ordena por `real_at` e mostra o relógio da sessão como segundo valor. A partir da Etapa 8 passam a ser gravados também `clock_advance` e `clock_reset`; sessões antigas ficam sem esse histórico.
+3. **Status da sessão:** `ativa`/`encerrada` pelas regras **corretas** da Etapa 1 (relógio do login e limites do ambiente), ignorando bugs. Sem motivo gravado, o admin mostra o motivo calculado (`inatividade` ou `duracao_maxima`), sem gravar no banco.
+4. **O admin ignora o produto por completo:** `/api/admin` fica fora dos incidentes (middleware e o corte do nginx), do registro de acesso, das áreas e de qualquer guarda de sessão. Cookies do produto enviados ao admin são ignorados.
+5. **Contas do cadastro:** aparecem na lista (filtro pelo e-mail exato no campo usuário). O detalhe mostra os bugs da sessão e os bugs da conta (`Account.activeBugs`), rotulados. O texto de "reproduzir" tem versões próprias para contas do cadastro, para o `qa_user` (sem bugs) e para o `unstable_user` (seed só de incidentes).
+6. **Prévia do chaos:** mostra também o `CHAOS_BUG_COUNT` e o `BUGS_ENABLED` atuais. As seeds conhecidas só aparecem quando o `CHAOS_BUG_COUNT` é 5; fora disso, com o aviso de que valem só para 5.
+7. **Fuso dos filtros `de`/`ate`:** horário de Brasília (`America/Sao_Paulo`).
+8. **Limite de tentativas do admin:** por IP como a API enxerga (atrás do nginx, na prática um limite global); bloqueado, até a senha certa recebe 429 até passar o minuto. Aceito para um admin só.
+9. **Usuário próprio recriado com o mesmo nome** herda o histórico de sessões do antigo (o histórico é por nome). Aceito.
