@@ -257,6 +257,70 @@ describe("notificações", () => {
     expect(await c.tipos()).toEqual(["pedido_confirmado"]);
   });
 
+  describe("Manutenção concluída", () => {
+    const seg = (s: number) => new Date(Date.now() + s * 1000);
+    const incidente = (data: {
+      tipo: string;
+      origem: "comando" | "surpresa";
+      avisoEm?: Date;
+      inicio: Date;
+      fim: Date;
+    }) => prisma.sessionIncident.create({ data: { sessionId: s.sessionId, ...data } });
+
+    it("a manutenção que já acabou gera uma vez só e não volta depois do reset", async () => {
+      await incidente({
+        tipo: "manutencao",
+        origem: "comando",
+        avisoEm: seg(-60),
+        inicio: seg(-30),
+        fim: seg(-10),
+      });
+      expect(await c.tipos()).toEqual(["manutencao_concluida"]);
+      expect((await c.reset()).status).toBeLessThan(300);
+      expect(await c.lista()).toEqual({ itens: [], nao_lidas: 0 });
+      expect(await c.lista()).toEqual({ itens: [], nao_lidas: 0 });
+    });
+
+    it("a manutenção encerrada ainda no aviso não gera", async () => {
+      const agora = seg(0);
+      await incidente({
+        tipo: "manutencao",
+        origem: "comando",
+        avisoEm: seg(-20),
+        inicio: seg(10),
+        fim: seg(40),
+      }).then((m) =>
+        prisma.sessionIncident.update({ where: { id: m.id }, data: { encerradoEm: agora, fim: agora } }),
+      );
+      expect(await c.tipos()).not.toContain("manutencao_concluida");
+    });
+
+    it("surpresa que chegou com um comando em andamento, lida depois do início: não gera", async () => {
+      await incidente({ tipo: "pagamento_fora", origem: "comando", inicio: seg(-60), fim: seg(60) });
+      await incidente({
+        tipo: "manutencao",
+        origem: "surpresa",
+        avisoEm: seg(-30),
+        inicio: seg(-15),
+        fim: seg(10),
+      });
+      expect(await c.tipos()).toEqual([]);
+      expect(await c.tipos()).toEqual([]);
+    });
+
+    it("surpresa que chegou com um comando em andamento, sem leitura até o fim dela: não gera", async () => {
+      await incidente({ tipo: "pagamento_fora", origem: "comando", inicio: seg(-90), fim: seg(60) });
+      await incidente({
+        tipo: "manutencao",
+        origem: "surpresa",
+        avisoEm: seg(-60),
+        inicio: seg(-45),
+        fim: seg(-20),
+      });
+      expect(await c.tipos()).toEqual([]);
+    });
+  });
+
   it("reset apaga as notificações, mantém a sequência e permite que os avisos voltem", async () => {
     await c.lista();
     await c.avancar({ dias: 1 });

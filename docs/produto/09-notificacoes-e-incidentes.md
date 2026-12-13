@@ -39,7 +39,7 @@ Datas em "DD/MM/AAAA" e horas em "HH:MM", horário de Brasília. Valores em reai
 - **E-mail de aviso:** contas do cadastro com "Avisos" ligada recebem também por e-mail o `aluguel_vencendo` e o `teste_terminando`. Usuários de teste não têm e-mail. Os e-mails estão em [Caixa de e-mail](03-caixa-de-email).
 - **Ordem:** da mais nova para a mais antiga (`criada_em` e, no empate, a ordem de criação).
 - **Ao vivo:** cada notificação nova vai pelo canal em tempo real para todas as abas abertas da sessão.
-- O reset da caixa de areia (`POST /api/test/reset`) apaga as notificações. Aluguéis e assinatura voltam ao estado inicial, e os avisos são calculados de novo a partir dele. A sequência das notificações (o `id:` dos eventos do canal) não recomeça: as novas continuam a partir da última. Voltar o relógio **não** apaga notificações: os avisos já dados não se repetem.
+- O reset da caixa de areia (`POST /api/test/reset`) apaga as notificações. Aluguéis e assinatura voltam ao estado inicial, e os avisos são calculados de novo a partir dele. A sequência das notificações (o `id:` dos eventos do canal) não recomeça: as novas continuam a partir da última. Voltar o relógio **não** apaga notificações: os avisos já dados não se repetem. A "Manutenção concluída" de uma manutenção que já tinha acabado também não volta depois do reset; ela só sai para a manutenção que chegou a valer (não sai para a encerrada ainda no aviso nem para a surpresa pulada por um comando em andamento).
 
 ## Sino e toasts (tela)
 

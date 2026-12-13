@@ -189,8 +189,9 @@ export class NotificationsService implements OnModuleInit, OnModuleDestroy {
       where: { sessionId: sid },
       include: { game: true },
     });
+    // Só as que ainda não tiveram a conclusão tratada (`concluidaTratada`): a marca fica de pé depois do reset.
     const manutencoes = await this.prisma.sessionIncident.findMany({
-      where: { sessionId: sid, tipo: "manutencao" },
+      where: { sessionId: sid, tipo: "manutencao", concluidaTratada: false },
     });
 
     const input: NoticeInput = {
@@ -244,6 +245,7 @@ export class NotificationsService implements OnModuleInit, OnModuleDestroy {
       atrasado: isActive(fresh, "NTF_AVISO_ATRASADO", this.env),
       ignoraPreferencia: isActive(fresh, "NTF_IGNORA_PREFERENCIA", this.env),
     });
+    const tratadas: string[] = [];
     for (const m of manutencoes) {
       const status = this.incidents.status(m, real);
       if (status === "avisado") {
@@ -255,7 +257,10 @@ export class NotificationsService implements OnModuleInit, OnModuleDestroy {
           mensagem: `O site entra em manutenção em ${n} segundos.`,
           link: null,
         });
-      } else if (status === "encerrado" && (m.encerradoEm === null || m.encerradoEm >= m.inicio)) {
+      } else if (status === "encerrado") {
+        tratadas.push(m.id);
+        // A manutenção encerrada no aviso, ou a surpresa pulada por um comando, não chegou a valer.
+        if (!(await this.incidents.chegouAValer(m))) continue;
         drafts.push({
           chave: `manutencao:${m.id}:fim`,
           tipo: "manutencao_concluida",
@@ -267,6 +272,13 @@ export class NotificationsService implements OnModuleInit, OnModuleDestroy {
     }
 
     const gravadas = await this.gravar(sid, drafts, agora);
+    // Marca depois de gravar: se a gravação falhar, a próxima sincronização tenta de novo.
+    if (tratadas.length > 0) {
+      await this.prisma.sessionIncident.updateMany({
+        where: { id: { in: tratadas } },
+        data: { concluidaTratada: true },
+      });
+    }
     const criadas = gravadas.map((g) => g.notificacao);
     if (criadas.length === 0) return criadas;
 

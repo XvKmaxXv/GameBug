@@ -595,6 +595,9 @@ model SessionIncident {
   inicioPublicado  Boolean     @default(false) @map("inicio_publicado")
   fimPublicado     Boolean     @default(false) @map("fim_publicado")
   posQuedaAplicado Boolean     @default(false) @map("pos_queda_aplicado")
+  /// A "Manutenção concluída" já foi tratada: gerada, ou dispensada porque a manutenção não chegou a valer.
+  /// Fica gravada aqui (e não só na chave da notificação) para não voltar depois do reset da caixa de areia.
+  concluidaTratada Boolean     @default(false) @map("concluida_tratada")
   chaveCortada     String?     @map("chave_cortada")
   createdAt        DateTime    @default(now()) @map("created_at") @db.Timestamptz(3)
 

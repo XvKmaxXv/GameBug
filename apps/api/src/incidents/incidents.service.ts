@@ -85,6 +85,15 @@ export class IncidentsService {
     });
   }
 
+  /**
+   * O incidente encerrado chegou a valer: não foi encerrado antes do início (manutenção encerrada no aviso)
+   * e, se for surpresa, não foi pulado por um comando em andamento na hora dela.
+   */
+  async chegouAValer(row: SessionIncident): Promise<boolean> {
+    if (row.encerradoEm !== null && row.encerradoEm < row.inicio) return false;
+    return row.origem !== "surpresa" || !(await this.chegouComComando(row));
+  }
+
   /** A hora da surpresa caiu dentro da janela de um comando (o `fim` já reflete um encerramento antecipado). */
   private async chegouComComando(surpresa: SessionIncident): Promise<boolean> {
     const hora = surpresa.avisoEm ?? surpresa.inicio;
