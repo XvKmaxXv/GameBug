@@ -55,7 +55,11 @@ export const envSchema = z
     TRUST_PROXY_HOPS: intFromString(0, 1),
     /** Limite de requisições por IP por minuto. 0 = desligado. */
     RATE_LIMIT_PER_MINUTE: intFromString(0, 0),
-    /** Limite por IP por minuto das rotas de login e cadastro. 0 = desligado. */
+    /**
+     * Limite por IP por minuto das rotas com `@LimiteLogin()`: `/api/auth/login`, `/api/auth/register`,
+     * `/api/auth/confirm`, `/api/auth/confirm/resend`, `/api/auth/password/forgot` e
+     * `/api/auth/password/reset`. 0 = desligado.
+     */
     RATE_LIMIT_LOGIN_PER_MINUTE: intFromString(0, 0),
   })
   .superRefine((env, ctx) => {
