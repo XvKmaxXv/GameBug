@@ -7,6 +7,7 @@ import { t } from "@/i18n/pt-BR";
 import { adminDelete, adminFetch } from "../api";
 import { ConfirmInline } from "../ConfirmInline";
 import { formatRealBr } from "../format";
+import { useFocoAposExcluir } from "../useFocoAposExcluir";
 import { PackForm } from "./PackForm";
 
 const th = "py-2 pr-4";
@@ -43,6 +44,7 @@ export function PacksPage() {
   const [ocupado, setOcupado] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
   const dados = query.data;
+  const titulo = useFocoAposExcluir(excluindo);
 
   // O catálogo também mostra os pacotes de cada bug.
   const reler = () => {
@@ -74,7 +76,9 @@ export function PacksPage() {
   return (
     <div className="flex flex-col gap-8">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-2xl font-bold text-white">{t.admin.pacotes.titulo}</h1>
+        <h1 ref={titulo} tabIndex={-1} className="text-2xl font-bold text-white">
+          {t.admin.pacotes.titulo}
+        </h1>
         {formulario === null && (
           <Button
             type="button"
@@ -109,7 +113,7 @@ export function PacksPage() {
         />
       )}
 
-      {erro && formulario === null && (
+      {erro && (
         <p role="alert" data-testid="admin-pacote-erro" className="text-sm text-red-300">
           {erro}
         </p>

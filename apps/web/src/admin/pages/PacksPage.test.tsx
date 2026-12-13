@@ -186,4 +186,38 @@ describe("admin: pacotes", () => {
     await userEvent.click(screen.getByTestId("admin-confirmar"));
     expect(await screen.findByTestId("admin-pacote-erro")).toHaveTextContent("Pacote em uso por cenario_1.");
   });
+
+  test("depois de excluir, o foco volta ao título da página (o botão sumiu)", async () => {
+    await abrir({ "DELETE /admin/packs/meu_pacote": { status: 204 } });
+    await userEvent.click(within(proprio()).getByTestId("admin-pacote-excluir"));
+    await userEvent.click(screen.getByTestId("admin-confirmar"));
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument());
+    expect(screen.getByRole("heading", { level: 1 })).toHaveFocus();
+  });
+
+  test("o erro da exclusão não some se o formulário abre no meio dela", async () => {
+    const fetchMock = await abrir();
+    const base = fetchMock.getMockImplementation()!;
+    let soltar: () => void = () => {};
+    fetchMock.mockImplementation(async (u: string, init: RequestInit = {}) => {
+      if (init.method === "DELETE") {
+        await new Promise<void>((resolve) => (soltar = resolve));
+        return new Response(
+          JSON.stringify({
+            type: "about:blank",
+            title: "Erro",
+            status: 409,
+            detail: "Pacote em uso por cenario_1.",
+          }),
+          { status: 409, headers: { "content-type": "application/problem+json" } },
+        );
+      }
+      return base(u, init);
+    });
+    await userEvent.click(within(proprio()).getByTestId("admin-pacote-excluir"));
+    await userEvent.click(screen.getByTestId("admin-confirmar"));
+    await userEvent.click(screen.getByTestId("admin-pacote-novo"));
+    soltar();
+    expect(await screen.findByTestId("admin-pacote-erro")).toHaveTextContent("Pacote em uso por cenario_1.");
+  });
 });

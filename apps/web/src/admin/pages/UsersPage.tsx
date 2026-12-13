@@ -8,6 +8,7 @@ import { t } from "@/i18n/pt-BR";
 import { adminDelete, adminFetch, adminPost } from "../api";
 import { ConfirmInline } from "../ConfirmInline";
 import { formatRealBr } from "../format";
+import { useFocoAposExcluir } from "../useFocoAposExcluir";
 
 const th = "py-2 pr-4";
 const td = "py-2 pr-4 align-top";
@@ -61,6 +62,7 @@ export function UsersPage() {
   const [ocupado, setOcupado] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
   const dados = usuarios.data;
+  const titulo = useFocoAposExcluir(excluindo);
 
   // Os pacotes mostram quais usuários próprios os usam.
   const reler = () => {
@@ -108,7 +110,9 @@ export function UsersPage() {
 
   return (
     <div className="flex flex-col gap-8">
-      <h1 className="text-2xl font-bold text-white">{t.admin.usuarios.titulo}</h1>
+      <h1 ref={titulo} tabIndex={-1} className="text-2xl font-bold text-white">
+        {t.admin.usuarios.titulo}
+      </h1>
 
       {usuarios.isPending && (
         <p role="status" className="text-slate-400">
