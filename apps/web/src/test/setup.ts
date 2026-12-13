@@ -17,3 +17,12 @@ if (!("ResizeObserver" in globalThis)) {
 // O jsdom não tem EventSource; o canal de notificações usa. Os testes controlam a instância falsa.
 globalThis.EventSource = FakeEventSource as unknown as typeof EventSource;
 afterEach(() => FakeEventSource.reset());
+
+// O jsdom não tem estas APIs de ponteiro/rolagem; o Radix Dropdown usa ao abrir e navegar.
+if (typeof Element !== "undefined") {
+  const proto = Element.prototype as unknown as Record<string, unknown>;
+  proto.hasPointerCapture ??= () => false;
+  proto.setPointerCapture ??= () => {};
+  proto.releasePointerCapture ??= () => {};
+  proto.scrollIntoView ??= () => {};
+}

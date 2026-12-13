@@ -19,6 +19,7 @@ export const t = {
     assinatura: "Assinatura",
     perfil: "Perfil",
     listaDesejos: "Lista de desejos",
+    menuConta: "Menu da conta",
   },
   home: {
     verDocumentacao: "Ver a documentação",
