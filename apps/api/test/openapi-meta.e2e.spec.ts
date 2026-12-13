@@ -163,6 +163,17 @@ describe("Swagger, ReDoc e OpenAPI", () => {
       expect(json, `${metodo} ${rota} sem exemplos`).toMatch(/"example(s)?"/);
     }
   });
+  it("dias do aluguel documentados como 3, 7 ou 14 nos corpos de pedido", () => {
+    const { schemas } = (
+      schema as unknown as {
+        components: { schemas: Record<string, { properties?: Record<string, unknown> }> };
+      }
+    ).components;
+    for (const dto of ["AddCartItemDto", "PatchCartItemDto", "RenewDto"]) {
+      expect(schemas[dto]?.properties?.dias, dto).toMatchObject({ type: "integer", enum: [3, 7, 14] });
+    }
+  });
+
   it("rotas do aluguel (Etapa 4) documentadas, com status, exemplos e security", () => {
     type Op = {
       tags?: string[];

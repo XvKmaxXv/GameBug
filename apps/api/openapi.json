@@ -87,7 +87,13 @@
       "AddCartItemDto": {
         "properties": {
           "dias": {
-            "type": "number"
+            "description": "Dias do aluguel: 3, 7 ou 14.",
+            "enum": [
+              3,
+              7,
+              14
+            ],
+            "type": "integer"
           },
           "inicio": {
             "type": "string"
@@ -2131,7 +2137,13 @@
       "PatchCartItemDto": {
         "properties": {
           "dias": {
-            "type": "number"
+            "description": "Dias do aluguel: 3, 7 ou 14.",
+            "enum": [
+              3,
+              7,
+              14
+            ],
+            "type": "integer"
           },
           "inicio": {
             "type": "string"
@@ -2341,7 +2353,13 @@
       "RenewDto": {
         "properties": {
           "dias": {
-            "type": "number"
+            "description": "Dias do aluguel: 3, 7 ou 14.",
+            "enum": [
+              3,
+              7,
+              14
+            ],
+            "type": "integer"
           }
         },
         "required": [
