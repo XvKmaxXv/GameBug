@@ -100,6 +100,17 @@ const JOGOS_DO_PLANO: Record<Plan, number> = {
   premium: GAMES.filter((g) => g.planos.includes("premium")).length,
 };
 
+/** Os 2 planos sem os campos da sessão: o que `GET /api/plans` devolve sem login. */
+export function planosBase(): PlanInfo[] {
+  return PLANS.map((id) => ({
+    id,
+    nome: PLAN_NAME[id],
+    preco: reais(PLAN_PRICE[id]),
+    jogos_inclusos: JOGOS_DO_PLANO[id],
+    teste_gratis_dias: TRIAL_DAYS,
+  }));
+}
+
 /** Assinatura na resposta da API. `agora` é `now(session)`. */
 export function toSubscription(row: SubscriptionRow, agora: Date): Subscription {
   const cobra = row.status === "teste" || row.status === "ativa";
@@ -340,14 +351,7 @@ export class SubscriptionService implements OnModuleInit {
       const assinaturas = await this.prisma.subscription.count({ where: { sessionId: session.id } });
       extra = { teste_gratis_disponivel: assinaturas === 0, hoje: brasiliaDay(now(session)) };
     }
-    return PLANS.map((id) => ({
-      id,
-      nome: PLAN_NAME[id],
-      preco: reais(PLAN_PRICE[id]),
-      jogos_inclusos: JOGOS_DO_PLANO[id],
-      teste_gratis_dias: TRIAL_DAYS,
-      ...extra,
-    }));
+    return planosBase().map((p) => ({ ...p, ...extra }));
   }
 
   /** A assinatura atual: a não encerrada, ou a última encerrada. 404 se a sessão nunca assinou. */

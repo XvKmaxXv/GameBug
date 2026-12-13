@@ -163,6 +163,17 @@ describe("Swagger, ReDoc e OpenAPI", () => {
       expect(json, `${metodo} ${rota} sem exemplos`).toMatch(/"example(s)?"/);
     }
   });
+  it("o exemplo de /api/plans é o que a rota devolve sem login", async () => {
+    const op = schema.paths["/api/plans"]?.get as unknown as {
+      responses: Record<
+        string,
+        { content: Record<string, { examples: Record<string, { value: unknown }> }> }
+      >;
+    };
+    const exemplo = op.responses["200"]!.content["application/json"]!.examples.visitante!.value;
+    expect(exemplo).toEqual((await request(app.getHttpServer()).get("/api/plans")).body);
+  });
+
   it("dias do aluguel documentados como 3, 7 ou 14 nos corpos de pedido", () => {
     const { schemas } = (
       schema as unknown as {
