@@ -10,6 +10,7 @@ import { PROFILE_BUGS } from "../src/bugs/definitions/profile";
 import { RESILIENCE_BUGS } from "../src/bugs/definitions/resilience";
 import { RENTAL_BUGS } from "../src/bugs/definitions/rental";
 import { SUBSCRIPTION_BUGS } from "../src/bugs/definitions/subscription";
+import { DEFINITIONS } from "../src/bugs/definitions";
 import { SLEEP } from "../src/common/sleep";
 import { GAMES } from "../src/catalog/data/games";
 import { REALTIME_TIMINGS } from "../src/notifications/realtime-hub";
@@ -90,6 +91,20 @@ describe("nenhuma rota pública vaza código de bug", () => {
     for (const [path, body] of rotasDeTeste) {
       semVazamento(`POST ${path}`, await request(server).post(path).send(body));
     }
+  });
+
+  it("o openapi.json público não cita o admin nem nenhum código de bug do catálogo", async () => {
+    const texto = (await request(app.getHttpServer()).get("/api/openapi.json")).text;
+    expect(texto.length).toBeGreaterThan(0);
+    expect(texto).not.toContain("/api/admin");
+    expect(texto).not.toContain("gb_admin");
+    for (const bug of DEFINITIONS) expect(texto, `openapi.json cita ${bug.code}`).not.toContain(bug.code);
+  });
+
+  it("GET /api/admin/bugs sem o cookie do admin devolve só o 401, sem código de bug", async () => {
+    const r = await request(app.getHttpServer()).get("/api/admin/bugs");
+    expect(r.status).toBe(401);
+    for (const bug of DEFINITIONS) expect(r.text, `401 cita ${bug.code}`).not.toContain(bug.code);
   });
 });
 

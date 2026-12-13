@@ -4,5 +4,6 @@ coverage
 pnpm-lock.yaml
 .superpowers
 apps/api/openapi.json
+apps/api/openapi-admin.json
 apps/api/prisma/migrations
 docs/superpowers

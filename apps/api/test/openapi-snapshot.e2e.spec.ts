@@ -19,6 +19,14 @@ describe("snapshot do OpenAPI", () => {
     );
   });
 
+  it("snapshot do admin atualizado", () => {
+    const versionado = readFileSync(join(process.cwd(), "openapi-admin.json"), "utf8");
+    expect(
+      renderOpenApi(app, "admin"),
+      "openapi-admin.json desatualizado: rode pnpm --filter api openapi:export",
+    ).toBe(versionado);
+  });
+
   it("chaves ordenadas e indentação de 2 espaços", () => {
     const texto = renderOpenApi(app);
     expect(texto.endsWith("\n")).toBe(true);

@@ -1,13 +1,17 @@
 import type { INestApplication, Type } from "@nestjs/common";
 import { DocumentBuilder, type OpenAPIObject, SwaggerModule } from "@nestjs/swagger";
-import type { Request, Response } from "express";
+import { MSG_ADMIN_LOGIN } from "@gamebug/shared";
+import type { NextFunction, Request, Response } from "express";
 import cookieParser from "cookie-parser";
 import helmet from "helmet";
 import { Logger } from "nestjs-pino";
 import { cleanupOpenApiDoc, ZodValidationPipe } from "nestjs-zod";
+import { AdminAuthService } from "./admin/admin-auth.service";
+import { ADMIN_COOKIE, adminTokenFrom } from "./admin/admin-cookie";
 import { AdminModule } from "./admin/admin.module";
 import { AppModule } from "./app.module";
 import { ProblemDetailsFilter } from "./common/problem-details.filter";
+import { sendProblem } from "./common/problem-response";
 import { ENV } from "./config/env.module";
 import type { Env } from "./config/env";
 
@@ -37,6 +41,9 @@ export const OPENAPI_TAGS = [
 const SWAGGER_PATH = "api/docs";
 const OPENAPI_PATH = "/api/openapi.json";
 const REDOC_VERSION = "2.5.0";
+const ADMIN_SWAGGER_PATH = "api/admin/docs";
+const ADMIN_OPENAPI_PATH = "api/admin/openapi.json";
+const ADMIN_OPENAPI_YAML_PATH = "api/admin/openapi.yaml";
 
 /** Módulos do produto: os imports do AppModule que são classe (os dinâmicos não têm rotas), menos o admin. */
 export function publicModules(): Type[] {
@@ -61,6 +68,25 @@ export function buildOpenApiDocument(app: INestApplication): OpenAPIObject {
   return cleanupOpenApiDoc(
     SwaggerModule.createDocument(app, builder.build(), { include: publicModules(), deepScanRoutes: true }),
   );
+}
+
+/** Documento OpenAPI do admin: só as rotas do AdminModule. Revela o gabarito, por isso fica atrás do login. */
+export function buildAdminOpenApiDocument(app: INestApplication): OpenAPIObject {
+  const config = new DocumentBuilder()
+    .setTitle("GameBug Admin API")
+    .setDescription(
+      "API do **painel do dono** do GameBug. Não faz parte do treino de QA: revela o **gabarito** " +
+        "(os bugs ativos de cada sessão, o catálogo de bugs, os pacotes e a prévia do sorteio do `chaos_user`).\n\n" +
+        "Todas as rotas, menos o login, exigem o cookie `gb_admin`, gravado pelo `POST /api/admin/login`. " +
+        "Tokens e cookies dos usuários de teste não valem aqui. " +
+        "Erros seguem o padrão Problem Details (RFC 9457), em `application/problem+json`. " +
+        "Dados inválidos respondem **422**.",
+    )
+    .setVersion("0.1.0")
+    .addTag("Admin", "Login do admin, sessões, bugs, pacotes, usuários de teste, telas e esquema do banco.")
+    .addCookieAuth(ADMIN_COOKIE, { type: "apiKey", in: "cookie" }, "admin")
+    .build();
+  return cleanupOpenApiDoc(SwaggerModule.createDocument(app, config, { include: [AdminModule] }));
 }
 
 function redocHtml(): string {
@@ -117,10 +143,30 @@ export function configureApp(app: INestApplication): void {
 
   app.enableCors({ origin: env.CORS_ORIGINS.length > 0 ? env.CORS_ORIGINS : false, credentials: true });
 
+  // Portão das docs do admin: sem um gb_admin válido, 401 (as docs revelam o gabarito).
+  // Registrado antes do SwaggerModule.setup do admin, e depois do cookieParser.
+  const adminAuth = app.get(AdminAuthService);
+  app.use(
+    [`/${ADMIN_SWAGGER_PATH}`, `/${ADMIN_OPENAPI_PATH}`, `/${ADMIN_OPENAPI_YAML_PATH}`],
+    (req: Request, res: Response, next: NextFunction) => {
+      const token = adminTokenFrom(req);
+      void (token ? adminAuth.verify(token) : Promise.resolve(null)).then(
+        (claims) => (claims ? next() : sendProblem(res, 401, MSG_ADMIN_LOGIN)),
+        next,
+      );
+    },
+  );
+
   SwaggerModule.setup(SWAGGER_PATH, app, () => buildOpenApiDocument(app), {
     jsonDocumentUrl: OPENAPI_PATH.slice(1),
     yamlDocumentUrl: "api/openapi.yaml",
     customSiteTitle: "GameBug API — Swagger",
     swaggerOptions: { persistAuthorization: true },
+  });
+
+  SwaggerModule.setup(ADMIN_SWAGGER_PATH, app, () => buildAdminOpenApiDocument(app), {
+    jsonDocumentUrl: ADMIN_OPENAPI_PATH,
+    yamlDocumentUrl: ADMIN_OPENAPI_YAML_PATH,
+    customSiteTitle: "GameBug Admin — Swagger",
   });
 }

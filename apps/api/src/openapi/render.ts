@@ -1,5 +1,5 @@
 import type { INestApplication } from "@nestjs/common";
-import { buildOpenApiDocument } from "../configure-app";
+import { buildAdminOpenApiDocument, buildOpenApiDocument } from "../configure-app";
 
 function sortKeys(value: unknown): unknown {
   if (Array.isArray(value)) return value.map(sortKeys);
@@ -13,7 +13,11 @@ function sortKeys(value: unknown): unknown {
   return value;
 }
 
-/** O openapi.json versionado: chaves ordenadas, 2 espaços e quebra de linha no fim. */
-export function renderOpenApi(app: INestApplication): string {
-  return `${JSON.stringify(sortKeys(buildOpenApiDocument(app)), null, 2)}\n`;
+/**
+ * Os documentos versionados (`openapi.json` e `openapi-admin.json`): chaves ordenadas, 2 espaços e
+ * quebra de linha no fim.
+ */
+export function renderOpenApi(app: INestApplication, doc: "publico" | "admin" = "publico"): string {
+  const documento = doc === "admin" ? buildAdminOpenApiDocument(app) : buildOpenApiDocument(app);
+  return `${JSON.stringify(sortKeys(documento), null, 2)}\n`;
 }

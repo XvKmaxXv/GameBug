@@ -80,7 +80,7 @@ export class AdminMetaController {
             {
               nome: "active_bugs",
               tipo: "text[]",
-              nulo: false,
+              nulo: true,
               padrao: null,
               descricao: "Gabarito da sessão. Nunca é exposto fora do admin.",
             },

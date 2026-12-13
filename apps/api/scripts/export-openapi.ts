@@ -1,7 +1,7 @@
 /**
- * Gera (ou confere) o snapshot versionado apps/api/openapi.json.
- *   pnpm --filter api openapi:export   grava o arquivo
- *   pnpm --filter api openapi:check    sai com código 1 se o arquivo estiver desatualizado
+ * Gera (ou confere) os snapshots versionados apps/api/openapi.json e apps/api/openapi-admin.json.
+ *   pnpm --filter api openapi:export   grava os dois arquivos
+ *   pnpm --filter api openapi:check    sai com código 1 se qualquer um estiver desatualizado
  * Não conecta no banco: só monta o app para ler as rotas.
  */
 import "reflect-metadata";
@@ -18,28 +18,37 @@ process.env.SECRET_KEY ??= "somente-para-gerar-o-openapi-0000000000";
 process.env.ADMIN_PASSWORD ??= "somente-openapi";
 process.env.APP_ENV ??= "test";
 
+/** Os documentos versionados: o público e o do admin. */
+const DOCUMENTOS = [
+  { doc: "publico", nome: "openapi.json" },
+  { doc: "admin", nome: "openapi-admin.json" },
+] as const;
+
 async function main(): Promise<void> {
   const app = await NestFactory.create(AppModule, { logger: false, abortOnError: false });
   configureApp(app);
-  const texto = renderOpenApi(app);
-  const arquivo = join(__dirname, "..", "openapi.json");
+  const conferir = process.argv.includes("--check");
 
-  if (process.argv.includes("--check")) {
-    let atual = "";
-    try {
-      atual = readFileSync(arquivo, "utf8");
-    } catch {
-      // arquivo ausente conta como desatualizado
-    }
-    if (atual !== texto) {
-      console.error("openapi.json desatualizado: rode pnpm --filter api openapi:export");
-      process.exitCode = 1;
+  for (const { doc, nome } of DOCUMENTOS) {
+    const texto = renderOpenApi(app, doc);
+    const arquivo = join(__dirname, "..", nome);
+    if (conferir) {
+      let atual = "";
+      try {
+        atual = readFileSync(arquivo, "utf8");
+      } catch {
+        // arquivo ausente conta como desatualizado
+      }
+      if (atual !== texto) {
+        console.error(`${nome} desatualizado: rode pnpm --filter api openapi:export`);
+        process.exitCode = 1;
+      } else {
+        console.log(`${nome} atualizado.`);
+      }
     } else {
-      console.log("openapi.json atualizado.");
+      writeFileSync(arquivo, texto);
+      console.log(`${nome} gravado em ${arquivo}`);
     }
-  } else {
-    writeFileSync(arquivo, texto);
-    console.log(`openapi.json gravado em ${arquivo}`);
   }
 }
 
