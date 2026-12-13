@@ -129,6 +129,8 @@ describe("Swagger, ReDoc e OpenAPI", () => {
       expect(op!.description, `${metodo} ${rota} sem descrição`).toBeTruthy();
       expect(Object.keys(op!.responses ?? {}).length, `${metodo} ${rota} sem respostas`).toBeGreaterThan(0);
       if (protegida) expect(op!.security, `${metodo} ${rota} sem security`).toBeTruthy();
+      // Rotas abertas também: token presente mas inválido → 401.
+      expect(op!.responses, `${metodo} ${rota} sem 401`).toHaveProperty("401");
     }
   });
   it("rotas da Etapa 3 (carrinho, checkout, pedidos, biblioteca) documentadas, com status, exemplos e security", () => {

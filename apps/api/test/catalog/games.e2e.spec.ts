@@ -220,4 +220,12 @@ describe("API do catálogo", () => {
       { id: "celular", nome: "Celular" },
     ]);
   });
+
+  it("genres e platforms: abertas, mas token inválido → 401 como o resto do catálogo", async () => {
+    for (const rota of ["/api/genres", "/api/platforms"]) {
+      expect((await get(rota)).status).toBe(200);
+      expect((await get(rota, {}, qa.accessToken)).status).toBe(200);
+      expect((await get(rota, {}, "token-invalido")).status).toBe(401);
+    }
+  });
 });

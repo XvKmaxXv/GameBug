@@ -6083,7 +6083,7 @@
     },
     "/api/genres": {
       "get": {
-        "description": "Opções do filtro de gênero.",
+        "description": "Opções do filtro de gênero. Rota aberta: não depende da sessão.",
         "operationId": "CatalogController_genres",
         "parameters": [],
         "responses": {
@@ -6102,6 +6102,22 @@
               }
             },
             "description": "Os 8 gêneros."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "Sessão expirada ou inválida.",
+                  "status": 401,
+                  "title": "Não autenticado",
+                  "type": "about:blank"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "Token ou cookie de sessão presente, mas vencido ou inválido (sem token, a rota é aberta)."
           },
           "429": {
             "content": {
@@ -7808,7 +7824,7 @@
     },
     "/api/platforms": {
       "get": {
-        "description": "Opções do filtro de plataforma.",
+        "description": "Opções do filtro de plataforma. Rota aberta: não depende da sessão.",
         "operationId": "CatalogController_platforms",
         "parameters": [],
         "responses": {
@@ -7827,6 +7843,22 @@
               }
             },
             "description": "As 4 plataformas."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "Sessão expirada ou inválida.",
+                  "status": 401,
+                  "title": "Não autenticado",
+                  "type": "about:blank"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "Token ou cookie de sessão presente, mas vencido ou inválido (sem token, a rota é aberta)."
           },
           "429": {
             "content": {

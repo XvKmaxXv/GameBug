@@ -59,6 +59,8 @@ const SESSAO_OPCIONAL =
   " Rota aberta: sem login, como visitante (promoções sempre ativas). Com login, valem o relógio da sessão e " +
   "as avaliações da sessão.";
 
+const ROTA_ABERTA = " Rota aberta: não depende da sessão.";
+
 @ApiTags("Catálogo")
 @ApiBearerAuth("bearer")
 @UseGuards(OptionalSessionGuard)
@@ -143,23 +145,25 @@ export class CatalogController {
   }
 
   @Get("genres")
-  @ApiOperation({ summary: "Gêneros", description: "Opções do filtro de gênero." })
+  @ApiOperation({ summary: "Gêneros", description: "Opções do filtro de gênero." + ROTA_ABERTA })
   @ApiOkResponse({
     description: "Os 8 gêneros.",
     type: OptionListDto,
     example: [{ id: "acao", nome: "Ação" }],
   })
+  @tokenInvalido
   genres(): Option[] {
     return GENRES.map((g) => ({ ...g }));
   }
 
   @Get("platforms")
-  @ApiOperation({ summary: "Plataformas", description: "Opções do filtro de plataforma." })
+  @ApiOperation({ summary: "Plataformas", description: "Opções do filtro de plataforma." + ROTA_ABERTA })
   @ApiOkResponse({
     description: "As 4 plataformas.",
     type: OptionListDto,
     example: [{ id: "pc", nome: "PC" }],
   })
+  @tokenInvalido
   platforms(): Option[] {
     return PLATFORMS.map((p) => ({ ...p }));
   }
