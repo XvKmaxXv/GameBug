@@ -1,4 +1,4 @@
-// ⚠️ Os ramos CHK_VALIDADE_PASSADA, CHK_PAGAMENTO_DUPLICADO e RNT_INICIO_PASSADO são bugs PROPOSITAIS (gabarito do treino de QA): não remova.
+// ⚠️ Os ramos CHK_VALIDADE_PASSADA, CHK_PAGAMENTO_DUPLICADO, RNT_INICIO_PASSADO, INC_PEDIDO_FANTASMA e INC_RETRY_DUPLICA_PEDIDO são bugs PROPOSITAIS (gabarito do treino de QA): não remova.
 import { randomUUID } from "node:crypto";
 import { HttpStatus, Inject, Injectable, Logger } from "@nestjs/common";
 import {
@@ -7,10 +7,11 @@ import {
   brasiliaDay,
   installmentOptions,
   isExpiryValid,
+  MSG_PAGAMENTO_FORA,
   type Order,
   parseExpiry,
 } from "@gamebug/shared";
-import type { Prisma, TestSession } from "@prisma/client";
+import type { OrderItem, Prisma, TestSession } from "@prisma/client";
 import { isActive } from "../bugs/active";
 import { CatalogService, type Vigente } from "../catalog/catalog.service";
 import { now } from "../clock/clock";
@@ -117,6 +118,20 @@ export function pixCodigo(orderId: string, totalCentavos: number): string {
   return semCrc + crc16(semCrc);
 }
 
+/** Os itens do pedido a partir do carrinho (preço vigente e original, e as datas do aluguel). */
+const itensDoPedido = (snap: CartSnapshot) =>
+  snap.itens.map((i) => ({
+    gameId: i.jogoId,
+    precoPagoCentavos: i.vigenteCentavos,
+    precoOriginalCentavos: i.precoCentavos,
+    tipo: i.tipo,
+    dias: i.dias,
+    inicio: i.inicio,
+    ultimoDia: i.ultimoDia,
+    // Renovação: o aluguel renovado. O aluguel novo ganha o id ao ser pago. Duplicata: o aluguel do original.
+    rentalId: i.renovacaoDe,
+  }));
+
 const invalido = (campo: string, mensagem: string) =>
   new ProblemException(HttpStatus.UNPROCESSABLE_ENTITY, DADOS_INVALIDOS, [{ campo, mensagem }]);
 
@@ -209,6 +224,54 @@ export class CheckoutService {
     return { order, criado: r.criado };
   }
 
+  /**
+   * ⚠️ Bug proposital (INC_PEDIDO_FANTASMA): no `pagamento_fora`, grava um pedido `recusado` com os itens do
+   * carrinho (o carrinho fica igual, nada entra na biblioteca e o cupom não é consumido) e responde o mesmo 503
+   * do incidente. O pedido não guarda a chave: repetir depois do incidente cria o pedido de verdade.
+   */
+  async pedidoFantasma(session: TestSession, body: CheckoutRequest): Promise<never> {
+    await this.state.ensureInitialized(session);
+    const vigentes = await this.catalog.vigentes(session);
+    await this.prisma.$transaction(async (tx) => {
+      const [row] = await tx.$queryRaw<{ order_seq: number }[]>`
+        SELECT order_seq FROM test_sessions WHERE id = ${session.id}::uuid FOR UPDATE`;
+      if (!row) return;
+      const snap = await this.cart.snapshot(session, tx, vigentes);
+      if (snap.itens.length === 0) return;
+      const id = randomUUID();
+      const { pagamento, comprador } = body;
+      const agora = now(session);
+      await tx.order.create({
+        data: {
+          id,
+          sessionId: session.id,
+          numero: numeroPedido(row.order_seq + 1),
+          status: "recusado",
+          createdAt: agora,
+          subtotalCentavos: snap.totais.subtotal,
+          cupom: snap.cupom,
+          descontoCentavos: snap.totais.desconto,
+          totalCentavos: snap.totais.total,
+          compradorNome: comprador.nome,
+          compradorEmail: comprador.email,
+          idempotencyKey: null,
+          ...(pagamento.tipo === "cartao"
+            ? {
+                pagamentoTipo: "cartao",
+                cartaoFinal: pagamento.numero.replace(/ /g, "").slice(-4),
+                parcelas: pagamento.parcelas,
+              }
+            : { pagamentoTipo: "pix", pixCodigo: pixCodigo(id, snap.totais.total) }),
+          items: { create: itensDoPedido(snap) },
+        },
+      });
+      await tx.testSession.update({ where: { id: session.id }, data: { orderSeq: row.order_seq + 1 } });
+    });
+    throw new ProblemException(HttpStatus.SERVICE_UNAVAILABLE, MSG_PAGAMENTO_FORA, undefined, {
+      motivo: "pagamento_fora",
+    });
+  }
+
   /** O pedido já está gravado: uma falha da caixa de e-mail vai para o log, sem derrubar a resposta. */
   async sendEmail(order: Order, ctx: { origin: string; sentAt: Date }): Promise<void> {
     try {
@@ -241,17 +304,30 @@ export class CheckoutService {
       where: { sessionId_idempotencyKey: { sessionId, idempotencyKey: key } },
       include: INCLUDE,
     });
-    if (existente) {
-      return existente.status === "recusado"
-        ? { tipo: "recusado", motivo: refusalByLast4(existente.cartaoFinal ?? "") }
-        : { tipo: "pedido", order: existente, criado: false };
-    }
-
     const agora = now(session);
     const { pagamento, comprador } = body;
     const cartao = pagamento.tipo === "cartao" ? pagamento : null;
     const numeroCartao = cartao ? cartao.numero.replace(/ /g, "") : null;
     const recusa = numeroCartao ? cardOutcome(numeroCartao).recusaImediata : null;
+
+    // ⚠️ Bug proposital (INC_RETRY_DUPLICA_PEDIDO): a chave de um checkout cortado pela queda de conexão
+    // não devolve o pedido: um cartão aprovado paga de novo os itens dele, num pedido novo (sem a chave,
+    // por causa do único por sessão e chave).
+    const reenvio =
+      existente !== null &&
+      existente.status === "pago" &&
+      cartao !== null &&
+      recusa === null &&
+      isActive(session, "INC_RETRY_DUPLICA_PEDIDO", this.env) &&
+      (await tx.sessionIncident.findFirst({
+        where: { sessionId, tipo: "queda_conexao", chaveCortada: key },
+        select: { id: true },
+      })) !== null;
+    if (existente && !reenvio) {
+      return existente.status === "recusado"
+        ? { tipo: "recusado", motivo: refusalByLast4(existente.cartaoFinal ?? "") }
+        : { tipo: "pedido", order: existente, criado: false };
+    }
 
     // 2. Validade (o formato e o mês 01-12 o schema já garantiu).
     // ⚠️ Bug proposital (CHK_VALIDADE_PASSADA): aceita cartão com validade no passado.
@@ -270,17 +346,21 @@ export class CheckoutService {
     // do último pedido pago (mesmos itens e cupom).
     const duplicata = retido && duplicaBug && cartao !== null && recusa === null;
     const retida = duplicata ? await this.retainedSnapshot(tx, session, vigentes) : null;
-    const snap: CartSnapshot | null = duplicata
-      ? (retida?.snap ?? null)
-      : retido
-        ? null
-        : await this.cart.snapshot(session, tx, vigentes);
+    const snap: CartSnapshot | null = reenvio
+      ? this.orderSnapshot(existente, session, vigentes)
+      : duplicata
+        ? (retida?.snap ?? null)
+        : retido
+          ? null
+          : await this.cart.snapshot(session, tx, vigentes);
     if (!snap || snap.itens.length === 0) throw new ProblemException(HttpStatus.CONFLICT, CARRINHO_VAZIO);
+    // A duplicata e o reenvio pagam de novo um pedido já pago: as conferências do carrinho não se aplicam.
+    const repete = duplicata || reenvio;
 
     // 3b. Os aluguéis do carrinho: início que já passou (o relógio andou), renovação de aluguel expirado e
     // jogo incluso na assinatura.
     // A duplicata não aplica aluguel de novo: nada a conferir.
-    if (!duplicata) {
+    if (!repete) {
       const hoje = brasiliaDay(agora);
       // ⚠️ Bug proposital (RNT_INICIO_PASSADO): não confere se o início já passou.
       if (
@@ -307,7 +387,7 @@ export class CheckoutService {
     // Um jogo que a sessão já tem (o Pix vencido volta com o reset do relógio) não se paga de novo.
     // ⚠️ Bug proposital (CHK_ACEITA_JOGO_COMPRADO): não confere a biblioteca; o carrinho retido do
     // CHK_PAGAMENTO_DUPLICADO também paga jogos que já estão nela.
-    if (!duplicata && !isActive(session, "CHK_ACEITA_JOGO_COMPRADO", this.env)) {
+    if (!repete && !isActive(session, "CHK_ACEITA_JOGO_COMPRADO", this.env)) {
       const ja = await tx.libraryEntry.count({
         where: { sessionId, gameId: { in: snap.itens.map((i) => i.jogoId) } },
       });
@@ -340,7 +420,7 @@ export class CheckoutService {
         totalCentavos: snap.totais.total,
         compradorNome: comprador.nome,
         compradorEmail: comprador.email,
-        idempotencyKey: key,
+        idempotencyKey: reenvio ? null : key,
         ...(cartao
           ? { pagamentoTipo: "cartao", cartaoFinal: numeroCartao!.slice(-4), parcelas: cartao.parcelas }
           : {
@@ -348,19 +428,7 @@ export class CheckoutService {
               pixCodigo: pixCodigo(id, snap.totais.total),
               pixExpiraEm: new Date(agora.getTime() + PIX_MINUTOS * 60_000),
             }),
-        items: {
-          create: snap.itens.map((i) => ({
-            gameId: i.jogoId,
-            precoPagoCentavos: i.vigenteCentavos,
-            precoOriginalCentavos: i.precoCentavos,
-            tipo: i.tipo,
-            dias: i.dias,
-            inicio: i.inicio,
-            ultimoDia: i.ultimoDia,
-            // Renovação: o aluguel renovado. O aluguel novo ganha o id ao ser pago. Duplicata: o aluguel do original.
-            rentalId: i.renovacaoDe,
-          })),
-        },
+        items: { create: itensDoPedido(snap) },
       },
       include: INCLUDE,
     });
@@ -393,7 +461,20 @@ export class CheckoutService {
       cupom: snap.cupom,
       pagoEm: agora,
     });
-    await this.rentals.applyPaid(tx, session, order, order.items, agora, retida?.orderId);
+    await this.rentals.applyPaid(
+      tx,
+      session,
+      order,
+      order.items,
+      agora,
+      reenvio ? existente.id : retida?.orderId,
+    );
+
+    if (reenvio) {
+      // O pedido do reenvio não mexe no carrinho nem conta para o contador de compras por cartão.
+      await tx.testSession.update({ where: { id: sessionId }, data: { orderSeq: row.order_seq + 1 } });
+      return { tipo: "pedido", order, criado: true };
+    }
 
     if (duplicata) {
       // O pedido duplicado não conta para o contador (não encadeia um terceiro) e encerra a janela.
@@ -433,7 +514,19 @@ export class CheckoutService {
       include: { items: { orderBy: { id: "asc" } } },
     });
     if (!ultimo) return null;
-    const itens = ultimo.items.flatMap((i) => {
+    return { snap: this.orderSnapshot(ultimo, session, vigentes), orderId: ultimo.id };
+  }
+
+  /**
+   * Os itens e o cupom de um pedido já pago, com o preço vigente, como um carrinho. O cupom não é conferido
+   * de novo (o `UMAVEZ` dá desconto nos dois pedidos).
+   */
+  private orderSnapshot(
+    pedido: { readonly cupom: string | null; readonly items: readonly OrderItem[] },
+    session: TestSession,
+    vigentes: ReadonlyMap<number, Vigente>,
+  ): CartSnapshot {
+    const itens = pedido.items.flatMap((i) => {
       const v = vigentes.get(i.gameId);
       if (!v) return [];
       if (i.tipo !== "aluguel" || i.dias === null) return [compraLine(i.gameId, v)];
@@ -456,12 +549,10 @@ export class CheckoutService {
       ];
     });
     const opts = this.cart.opts(session);
-    const regra = ultimo.cupom && Object.hasOwn(COUPONS, ultimo.cupom) ? COUPONS[ultimo.cupom] : undefined;
+    const regra = pedido.cupom && Object.hasOwn(COUPONS, pedido.cupom) ? COUPONS[pedido.cupom] : undefined;
     const comCupom = regra ? priceCart(itens.map(toPriced), regra, opts) : null;
-    const snap: CartSnapshot =
-      comCupom && !comCupom.recusa
-        ? { itens, cupom: ultimo.cupom, totais: comCupom, aviso: null }
-        : { itens, cupom: null, totais: priceCart(itens.map(toPriced), null, opts), aviso: null };
-    return { snap, orderId: ultimo.id };
+    return comCupom && !comCupom.recusa
+      ? { itens, cupom: pedido.cupom, totais: comCupom, aviso: null }
+      : { itens, cupom: null, totais: priceCart(itens.map(toPriced), null, opts), aviso: null };
   }
 }

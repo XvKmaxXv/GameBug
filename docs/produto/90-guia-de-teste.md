@@ -14,10 +14,11 @@ Todos usam a mesma senha: **`gamebug123`**.
 | `rental_bug_user`       | Bugs de aluguel: datas, vencimento, calendário, renovação e "Jogar" (Etapa 4)                 |
 | `subscription_bug_user` | Bugs de assinatura: planos, cobrança, upgrade, downgrade, cancelamento (Etapa 5)              |
 | `profile_bug_user`      | Bugs da área do usuário: perfil, avatar, histórico, lista de desejos e tela do jogo (Etapa 6) |
+| `resilience_bug_user`   | Bugs de resiliência: notificações e incidentes (Etapa 7)                                      |
 | `visual_bug_user`       | Bugs visuais (no catálogo, a partir da Etapa 2)                                               |
 | `slow_user`             | Lentidão e carregamentos demorados (no catálogo, a partir da Etapa 2)                         |
 | `flaky_user`            | Falhas intermitentes (no catálogo, a partir da Etapa 2)                                       |
-| `unstable_user`         | Incidentes de surpresa (a partir da Etapa 7)                                                  |
+| `unstable_user`         | Incidentes de surpresa, com seed (a partir da Etapa 7)                                        |
 | `chaos_user`            | Bugs sorteados a cada login, a partir de uma seed                                             |
 
 - Usuários de teste entram pelo nome de usuário e não têm e-mail.
@@ -30,12 +31,12 @@ Todos usam a mesma senha: **`gamebug123`**.
 - **Exceção:** contas com e-mail terminado em **`@auth-bug.test`** (ex.: `ana@auth-bug.test`) têm os bugs de login, sessão, cadastro e recuperação de senha. Use-as para treinar esses fluxos com bugs.
 - Use um **e-mail único** por teste, como `qa+<algo-único>@exemplo.test`: a caixa de e-mail é por destinatário, e os e-mails do pedido vão para o e-mail digitado no checkout.
 
-## Seed do `chaos_user`
+## Seed do `chaos_user` e do `unstable_user`
 
-- A cada login, o `chaos_user` recebe um conjunto de bugs sorteado a partir de uma **seed**.
-- Informe a seed no login (campo **"Seed (só chaos_user)"** em "Opções de teste", ou `seed` na API) para repetir exatamente o mesmo conjunto. Sem seed, o site gera uma, que aparece em `GET /api/auth/me`.
+- A cada login, o `chaos_user` recebe um conjunto de bugs sorteado a partir de uma **seed**. O `unstable_user` também aceita seed: ela sorteia a agenda dos incidentes de surpresa (veja "Incidentes").
+- Informe a seed no login (campo **"Seed (só chaos_user e unstable_user)"** em "Opções de teste", ou `seed` na API) para repetir exatamente o mesmo conjunto. Sem seed, o site gera uma, que aparece em `GET /api/auth/me`.
 
-> A seed vale para uma **versão do catálogo de bugs**. Quando uma etapa nova acrescenta bugs (como os de carrinho e compra da Etapa 3, os de aluguel da Etapa 4, os de assinatura da Etapa 5 e os da área do usuário da Etapa 6), a mesma seed passa a sortear outro conjunto. Com a Etapa 6, o sorteio do `chaos_user` passa a ter **62 bugs** (eram 50), e as seeds já anotadas sorteiam outro conjunto. Para repetir um cenário antigo, anote também a versão (etapa) em que ele foi gravado.
+> A seed vale para uma **versão do catálogo de bugs**. Quando uma etapa nova acrescenta bugs (como os de carrinho e compra da Etapa 3, os de aluguel da Etapa 4, os de assinatura da Etapa 5, os da área do usuário da Etapa 6 e os de notificações e incidentes da Etapa 7), a mesma seed passa a sortear outro conjunto. Com a Etapa 7, o sorteio do `chaos_user` passa a ter **74 bugs** (eram 62), e as seeds já anotadas, inclusive as deste guia, sorteiam outro conjunto. Para repetir um cenário antigo, anote também a versão (etapa) em que ele foi gravado.
 
 ## Área do usuário
 
@@ -48,6 +49,68 @@ Regras em [Área do usuário](08-area-do-usuario). Atalhos para testar:
   - um arquivo **acima de 10 MB**, para o 413 "O arquivo passa do limite de envio (10 MB).";
   - um **texto renomeado para `.png`**, para o erro "Envie uma imagem PNG, JPEG ou WebP." (a API olha o conteúdo, não a extensão).
 - O reset apaga perfil editado, foto e lista de desejos.
+
+## Notificações e incidentes
+
+Regras em [Notificações e incidentes](09-notificacoes-e-incidentes). Atalhos para testar:
+
+### Disparar, consultar, encerrar e cancelar incidentes
+
+Todas as rotas abaixo exigem login e **nunca** são afetadas por incidente: dá sempre para encerrar uma queda. Sob comando, qualquer sessão pode ter incidente (inclusive o `qa_user`).
+
+Nos exemplos, `$TOKEN` é o `access_token` devolvido por `POST /api/auth/login`, enviado como `Authorization: Bearer $TOKEN`.
+
+```bash
+# Disparar (201). Tipos: fora_do_ar, pagamento_fora, manutencao, lentidao, queda_conexao
+curl -X POST http://localhost:8180/api/test/incident   -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json"   -d '{ "tipo": "fora_do_ar", "segundos": 20 }'
+
+# Manutenção com 10 s de aviso e 40 s de duração
+curl -X POST http://localhost:8180/api/test/incident   -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json"   -d '{ "tipo": "manutencao", "aviso_segundos": 10, "segundos": 40 }'
+
+# Lentidão de 5 s por resposta, durante 60 s
+curl -X POST http://localhost:8180/api/test/incident   -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json"   -d '{ "tipo": "lentidao", "atraso_ms": 5000, "segundos": 60 }'
+
+# Ver o incidente atual e as surpresas agendadas
+curl http://localhost:8180/api/test/incident -H "Authorization: Bearer $TOKEN"
+
+# Encerrar o incidente em andamento (204)
+curl -X DELETE http://localhost:8180/api/test/incident -H "Authorization: Bearer $TOKEN"
+
+# Cancelar as surpresas futuras (204)
+curl -X DELETE http://localhost:8180/api/test/incident/surpresas -H "Authorization: Bearer $TOKEN"
+```
+
+- Limites: `segundos` de 1 a 600 (padrão 30), `aviso_segundos` de 0 a 300 (padrão 30, só manutenção), `atraso_ms` de 500 a 10000 (padrão 3000, só lentidão). Fora disso, ou com um campo que não vale para o tipo: **422**.
+- Já há um incidente em andamento: **409**.
+- Os incidentes duram **hora real**: avançar o relógio de teste não os encerra.
+- `POST /api/test/reset` e `POST /api/test/clock/reset` **não** encerram incidentes nem cancelam surpresas.
+- **Queda de conexão:** dispare `queda_conexao` e faça uma ação que altera dados (por exemplo, o checkout). O servidor processa, mas a resposta nunca chega (erro de rede). Repetir o checkout com a mesma `Idempotency-Key` devolve o mesmo pedido, com 200.
+- **Pagamento fora:** só as rotas de pagamento respondem 503; o resto do site funciona.
+
+### Ritmo das surpresas
+
+O `unstable_user` e o `chaos_user` recebem, no login, uma agenda de incidentes de surpresa para as 2 horas da sessão. Mesma seed, mesma agenda (contada a partir da hora do login).
+
+| Usuário         | Primeira surpresa                 | Intervalo entre o fim de uma e o começo da próxima | Duração         |
+| --------------- | --------------------------------- | -------------------------------------------------- | --------------- |
+| `unstable_user` | entre 60 e 120 s depois do login  | entre 120 e 240 s                                  | entre 10 e 30 s |
+| `chaos_user`    | entre 180 e 300 s depois do login | entre 300 e 480 s                                  | entre 10 e 30 s |
+
+- O tipo é sorteado entre os cinco. Manutenção avisa 15 s antes; lentidão tem atraso de 2000 a 5000 ms.
+- Um teste de até 1 minuto, logo depois do login, nunca pega surpresa. Uma suíte de 10 minutos costuma pegar duas a quatro.
+- Uma surpresa que chega durante um incidente sob comando é pulada.
+- `GET /api/test/incident` mostra as próximas em `proximos`. Para a suíte ficar estável, cancele-as com `DELETE /api/test/incident/surpresas`.
+- Para repetir uma agenda, informe a mesma seed no login.
+
+### Fazer os avisos chegarem com o relógio
+
+Os avisos por data seguem o relógio da sessão, e o site os calcula em segundos (com o canal aberto, a cada 5 s):
+
+- **Aluguel vencendo:** o aluguel inicial ativo (7 dias) vence em 2 dias. Avance 1 dia e algumas horas (`{ "dias": 1, "horas": 3 }`) para ficar a 24 horas ou menos do vencimento: chega "Seu aluguel vence amanhã".
+- **Aluguel vencido:** avance mais 2 dias: chega "Seu aluguel terminou". Se avançar tudo de uma vez (por exemplo, 30 dias), chega só o "terminou".
+- **Teste grátis:** comece o teste (7 dias) e avance 6 dias e algumas horas: chega "Seu teste grátis termina amanhã".
+- **Promoção:** coloque na lista de desejos um jogo em promoção e avance até 24 horas antes do fim dela.
+- Os avisos já dados não se repetem. O reset (`POST /api/test/reset`) apaga as notificações, e os avisos podem sair de novo.
 
 ## Caixa de areia e reset
 

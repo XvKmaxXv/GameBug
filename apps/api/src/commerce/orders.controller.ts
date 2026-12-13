@@ -13,7 +13,11 @@ import { type Order, orderSchema, type OrderSummary, orderSummarySchema } from "
 import type { TestSession } from "@prisma/client";
 import type { Request } from "express";
 import { createZodDto } from "nestjs-zod";
-import { ProblemDetailsDto, UNAUTHORIZED_EXAMPLE } from "../common/problem-details.dto";
+import {
+  ApiPagamentoForaResponse,
+  ProblemDetailsDto,
+  UNAUTHORIZED_EXAMPLE,
+} from "../common/problem-details.dto";
 import { publicOrigin } from "../common/public-origin";
 import { CurrentSession } from "../sessions/current-session.decorator";
 import { CurrentSessionGuard } from "../sessions/current-session.guard";
@@ -136,6 +140,7 @@ export class OrdersController {
   }
 
   @Post(":id/pix/confirm")
+  @ApiPagamentoForaResponse()
   @HttpCode(200)
   @ApiOperation({
     summary: "Confirmar o Pix (simular pagamento)",

@@ -4,7 +4,7 @@ import userEvent from "@testing-library/user-event";
 import { Route, Routes, useLocation } from "react-router-dom";
 import { afterEach, describe, expect, test, vi } from "vitest";
 import { jogo, logado, renderComAuth } from "@/catalog/test-utils";
-import { mockApi, problem, sentBody } from "@/test/api";
+import { mockApi, problem, semRespostaUmaVez, sentBody } from "@/test/api";
 import { WishlistButton } from "./WishlistButton";
 
 const detalhe = (over: Partial<GameDetail> = {}): GameDetail => ({
@@ -99,5 +99,43 @@ describe("WishlistButton", () => {
     mockApi({});
     const { container } = abrir(detalhe());
     expect(container.querySelector("[data-testid]")).toBeNull();
+  });
+  test("sem resposta: texto de conexão; Tentar de novo relê a lista antes e repete", async () => {
+    const fetchMock = mockApi({
+      "POST /wishlist": { status: 201, body: {} },
+      "GET /wishlist": { status: 200, body: [] },
+    });
+    const ordem = semRespostaUmaVez(fetchMock, "/api/wishlist", "POST");
+    abrir(detalhe());
+    await userEvent.click(screen.getByRole("button", { name: "Adicionar à lista de desejos" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Não foi possível falar com o servidor. Verifique sua conexão e tente de novo.",
+    );
+    const antes = ordem().length;
+    await userEvent.click(screen.getByRole("button", { name: "Tentar de novo" }));
+    expect(await screen.findByRole("button", { name: "Na sua lista de desejos" })).toBeInTheDocument();
+    const depois = ordem().slice(antes);
+    expect(depois.indexOf("GET /api/wishlist")).toBeGreaterThanOrEqual(0);
+    expect(depois.indexOf("GET /api/wishlist")).toBeLessThan(depois.indexOf("POST /api/wishlist"));
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  test("sem resposta, mas o servidor gravou: relida a lista, não envia de novo", async () => {
+    const fetchMock = mockApi({
+      "POST /wishlist": { status: 201, body: {} },
+      "GET /wishlist": {
+        status: 200,
+        body: [{ jogo_id: 7, nome: "Farol de Cobre", slug: "farol-de-cobre", posicao: 1 }],
+      },
+    });
+    semRespostaUmaVez(fetchMock, "/api/wishlist", "POST");
+    abrir(detalhe());
+    await userEvent.click(screen.getByRole("button", { name: "Adicionar à lista de desejos" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Tentar de novo" }));
+    expect(await screen.findByRole("button", { name: "Na sua lista de desejos" })).toBeInTheDocument();
+    expect(
+      fetchMock.mock.calls.filter(([u, i]) => u === "/api/wishlist" && i?.method === "POST"),
+    ).toHaveLength(1);
+    expect(screen.queryByRole("alert")).toBeNull();
   });
 });

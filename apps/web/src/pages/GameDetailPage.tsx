@@ -1,10 +1,11 @@
-import type { GameDetail, MeResponse, Review } from "@gamebug/shared";
+import type { Cart, GameDetail, MeResponse, Review } from "@gamebug/shared";
+import { useQueryClient } from "@tanstack/react-query";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { useForm } from "react-hook-form";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { z } from "zod";
-import { apiFetch, ApiError } from "@/api/client";
+import { apiFetch, ApiError, NetworkError } from "@/api/client";
 import { errorMessage } from "@/api/errors";
 import { useAuth } from "@/auth/AuthProvider";
 import { fetchGame, fetchReviews, postReview } from "@/catalog/api";
@@ -12,11 +13,15 @@ import { useCoverSlug } from "@/catalog/GameCard";
 import { formatBRL, Price } from "@/catalog/Price";
 import { Stars } from "@/catalog/Stars";
 import { PlayButton } from "@/commerce/PlayButton";
+import { CART_KEY } from "@/commerce/api";
 import { RentPanel } from "@/commerce/RentPanel";
 import { useCart } from "@/commerce/useCart";
 import { Gallery } from "@/components/Gallery";
 import { inputClass } from "@/components/Field";
 import { Button } from "@/components/ui/button";
+import { RetryButton } from "@/incidents/RetryButton";
+import { SlowHint } from "@/incidents/SlowHint";
+import { useRetry } from "@/incidents/useRetry";
 import { t } from "@/i18n/pt-BR";
 import { WishlistButton } from "@/wishlist/WishlistButton";
 import { cn } from "@/lib/utils";
@@ -167,6 +172,7 @@ type FormEntrada = z.input<typeof formSchema>;
 type FormSaida = z.infer<typeof formSchema>;
 
 function FormularioAvaliacao({ slug, onEnviada }: { slug: string; onEnviada: () => void }) {
+  const retry = useRetry();
   const [erro, setErro] = useState<string | null>(null);
   const [enviada, setEnviada] = useState(false);
   const {
@@ -181,16 +187,33 @@ function FormularioAvaliacao({ slug, onEnviada }: { slug: string; onEnviada: () 
   });
   const comentario = watch("comentario");
 
-  const enviar = async (dados: FormSaida) => {
+  const enviar = async (dados: FormSaida): Promise<void> => {
     setErro(null);
     setEnviada(false);
+    retry.limpar();
     try {
       await postReview(slug, dados);
       reset();
       setEnviada(true);
       onEnviada();
     } catch (e) {
-      setErro(e instanceof ApiError ? e.problem.detail || e.message : t.avaliacoes.erroEnvio);
+      setErro(
+        e instanceof ApiError
+          ? e.problem.detail || e.message
+          : e instanceof NetworkError
+            ? t.conexao.semResposta
+            : t.avaliacoes.erroEnvio,
+      );
+      retry.falhou(e, async () => {
+        // Relidas as avaliações: se a desta sessão já está lá, o envio valeu e não é repetido.
+        const pagina = await fetchReviews(slug, 1).catch(() => null);
+        if (pagina?.itens.some((r) => r.da_sessao)) {
+          reset();
+          setErro(null);
+          setEnviada(true);
+          onEnviada();
+        } else await enviar(dados);
+      });
     }
   };
 
@@ -255,6 +278,7 @@ function FormularioAvaliacao({ slug, onEnviada }: { slug: string; onEnviada: () 
           {erro}
         </p>
       )}
+      {erro && <RetryButton retry={retry} disabled={isSubmitting} />}
       {enviada && (
         <p role="status" className="text-sm text-emerald-300">
           {t.avaliacoes.enviada}
@@ -342,6 +366,8 @@ function SecaoAvaliacoes({
 function BotaoComprar({ jogo, logado }: { jogo: GameDetail; logado: boolean }) {
   const navigate = useNavigate();
   const carrinho = useCart();
+  const client = useQueryClient();
+  const retry = useRetry();
   const [enviando, setEnviando] = useState(false);
   const [aviso, setAviso] = useState<{ ok: boolean; texto: string } | null>(null);
 
@@ -359,14 +385,22 @@ function BotaoComprar({ jogo, logado }: { jogo: GameDetail; logado: boolean }) {
   }
 
   const noCarrinho = carrinho.data?.itens.some((i) => i.jogo_id === jogo.id) ?? false;
-  const comprar = async () => {
+  const comprar = async (): Promise<void> => {
     setEnviando(true);
     setAviso(null);
+    retry.limpar();
     try {
       await carrinho.adicionar(jogo.id);
       setAviso({ ok: true, texto: t.detalhe.adicionado });
     } catch (e) {
       setAviso({ ok: false, texto: errorMessage(e) });
+      // Relido o carrinho, o jogo que já entrou não é adicionado de novo.
+      retry.falhou(e, async () => {
+        const atual = client.getQueryData<Cart>(CART_KEY);
+        if (atual?.itens.some((i) => i.jogo_id === jogo.id))
+          setAviso({ ok: true, texto: t.detalhe.adicionado });
+        else await comprar();
+      });
     } finally {
       setEnviando(false);
     }
@@ -410,6 +444,8 @@ function BotaoComprar({ jogo, logado }: { jogo: GameDetail; logado: boolean }) {
           {aviso.texto}
         </p>
       )}
+      {aviso && !aviso.ok && !inativo && <RetryButton retry={retry} />}
+      <SlowHint ativo={enviando} />
     </>
   );
 }

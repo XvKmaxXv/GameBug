@@ -1,6 +1,7 @@
 import "@testing-library/jest-dom/vitest";
 import { cleanup } from "@testing-library/react";
 import { afterEach } from "vitest";
+import { FakeEventSource } from "./event-source";
 
 afterEach(() => cleanup());
 
@@ -12,3 +13,7 @@ if (!("ResizeObserver" in globalThis)) {
     disconnect() {}
   };
 }
+
+// O jsdom não tem EventSource; o canal de notificações usa. Os testes controlam a instância falsa.
+globalThis.EventSource = FakeEventSource as unknown as typeof EventSource;
+afterEach(() => FakeEventSource.reset());

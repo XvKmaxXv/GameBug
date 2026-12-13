@@ -1,8 +1,10 @@
 import type { Profile } from "@gamebug/shared";
 import { type FormEvent, useEffect, useState } from "react";
-import { ApiError } from "@/api/client";
+import { ApiError, NetworkError } from "@/api/client";
 import { Field } from "@/components/Field";
 import { Button } from "@/components/ui/button";
+import { RetryButton } from "@/incidents/RetryButton";
+import { useRetry } from "@/incidents/useRetry";
 import { t } from "@/i18n/pt-BR";
 import { cn } from "@/lib/utils";
 import { updateProfile, useAfterProfileChange } from "./api";
@@ -25,26 +27,38 @@ export function ProfileForm({
   const [erros, setErros] = useState<Record<string, string>>({});
   const [mensagem, setMensagem] = useState<{ ok: boolean; texto: string } | null>(null);
   const [salvando, setSalvando] = useState(false);
+  const retry = useRetry();
 
   // "Perfil atualizado." é um aviso passageiro: sai quando outra ação começa ou quando um campo é editado.
   useEffect(() => {
     setMensagem((m) => (m?.ok ? null : m));
   }, [limparAviso]);
 
-  const salvar = async (e: FormEvent) => {
+  const salvar = (e: FormEvent) => {
     e.preventDefault();
+    void gravar({ nome_exibicao: nome, bio });
+  };
+
+  // Gravar o mesmo nome e a mesma bio de novo não muda nada: "Tentar de novo" pode repetir mesmo
+  // depois de reler.
+  const gravar = async (dados: { nome_exibicao: string; bio: string }): Promise<void> => {
     setSalvando(true);
     setErros({});
     setMensagem(null);
+    retry.limpar();
     try {
-      await updateProfile({ nome_exibicao: nome, bio });
+      await updateProfile(dados);
       await afterChange();
       setMensagem({ ok: true, texto: t.perfil.atualizado });
     } catch (erro) {
       if (erro instanceof ApiError && erro.status === 422 && erro.problem.errors?.length) {
         setErros(Object.fromEntries(erro.problem.errors.map((x) => [x.campo, x.mensagem])));
       } else {
-        setMensagem({ ok: false, texto: t.perfil.erroSalvar });
+        setMensagem({
+          ok: false,
+          texto: erro instanceof NetworkError ? t.conexao.semResposta : t.perfil.erroSalvar,
+        });
+        retry.falhou(erro, () => gravar(dados));
       }
     } finally {
       setSalvando(false);
@@ -52,7 +66,7 @@ export function ProfileForm({
   };
 
   return (
-    <form onSubmit={(e) => void salvar(e)} noValidate className="flex flex-col gap-4">
+    <form onSubmit={salvar} noValidate className="flex flex-col gap-4">
       {perfil.usuario !== null ? (
         <Field id="perfil-usuario" label={t.perfil.usuario} value={perfil.usuario} readOnly />
       ) : (
@@ -107,6 +121,7 @@ export function ProfileForm({
             {mensagem.texto}
           </p>
         )}
+        {mensagem && !mensagem.ok && <RetryButton retry={retry} disabled={salvando} />}
       </div>
     </form>
   );

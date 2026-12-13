@@ -7,6 +7,8 @@ import { BugCatalog } from "../bugs/catalog";
 import { isActive } from "../bugs/active";
 import { draw, newSeed } from "../bugs/engine";
 import { authNow, MAX_OFFSET_SECONDS, now } from "../clock/clock";
+import { realNow } from "../common/real-now";
+import { surpriseSchedule } from "../incidents/schedule";
 import { ENV } from "../config/env.module";
 import type { Env } from "../config/env";
 import { PrismaService } from "../prisma/prisma.service";
@@ -31,8 +33,9 @@ export class SessionsService {
 
   /**
    * Cria a sessão de um login. Os bugs ativos dependem do perfil:
-   * qa e incident → nenhum; fixed → o pacote; chaos → sorteio pela seed (informada ou gerada).
-   * A seed só vale para o chaos; nos outros perfis é ignorada.
+   * qa → nenhum; fixed → o pacote; chaos → sorteio pela seed (informada ou gerada); incident → nenhum.
+   * A seed só vale para o chaos e o incident (nos outros perfis é ignorada); nesses dois ela também
+   * sorteia a agenda de incidentes de surpresa, gravada junto com a sessão.
    */
   async create(username: string, seed?: string): Promise<TestSession> {
     // Object.hasOwn: "constructor", "__proto__" etc. não podem passar por perfil.
@@ -42,18 +45,25 @@ export class SessionsService {
     let sessionSeed: string | null = null;
     let activeBugs: string[] = [];
 
-    if (profile.kind === "chaos") {
+    if (profile.kind === "chaos" || profile.kind === "incident") {
       if (seed !== undefined) {
         const parsed = seedSchema.safeParse(seed);
         if (!parsed.success) throw new InvalidSeedError(parsed.error.issues[0]?.message ?? "Seed inválida.");
       }
       sessionSeed = seed ?? newSeed();
-      activeBugs = draw(sessionSeed, this.catalog.drawableCodes(), this.env.CHAOS_BUG_COUNT);
+      if (profile.kind === "chaos") {
+        activeBugs = draw(sessionSeed, this.catalog.drawableCodes(), this.env.CHAOS_BUG_COUNT);
+      }
     } else if (profile.kind === "fixed" && profile.pack) {
       activeBugs = [...this.packs[profile.pack]].sort();
     }
 
     if (!this.env.BUGS_ENABLED) activeBugs = [];
+
+    const agenda =
+      sessionSeed !== null && (profile.kind === "chaos" || profile.kind === "incident")
+        ? surpriseSchedule(sessionSeed, profile.kind === "chaos" ? "chaos" : "unstable", realNow())
+        : [];
 
     return this.prisma.testSession.create({
       data: {
@@ -62,6 +72,9 @@ export class SessionsService {
         activeBugs,
         nonce: randomBytes(8).toString("hex"),
         lastSeenAt: new Date(),
+        ...(agenda.length > 0
+          ? { incidents: { createMany: { data: agenda.map((a) => ({ ...a, origem: "surpresa" })) } } }
+          : {}),
       },
     });
   }

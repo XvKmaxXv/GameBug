@@ -26,6 +26,7 @@ export const PROFILES: Readonly<Record<string, TestUserProfile>> = {
   rental_bug_user: profile("rental_bug_user", "fixed", "rental"),
   subscription_bug_user: profile("subscription_bug_user", "fixed", "subscription"),
   profile_bug_user: profile("profile_bug_user", "fixed", "profile"),
+  resilience_bug_user: profile("resilience_bug_user", "fixed", "resilience"),
   visual_bug_user: profile("visual_bug_user", "fixed", "visual"),
   slow_user: profile("slow_user", "fixed", "slow"),
   flaky_user: profile("flaky_user", "fixed", "flaky"),

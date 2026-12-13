@@ -62,7 +62,7 @@ export const t = {
     usuario: "Usuário ou e-mail",
     senha: "Senha",
     opcoesTeste: "Opções de teste",
-    seed: "Seed (só chaos_user)",
+    seed: "Seed (só chaos_user e unstable_user)",
     entrar: "Entrar",
     entrando: "Entrando...",
     esqueci: "Esqueci minha senha",
@@ -305,6 +305,27 @@ export const t = {
     dicaCompra: "Este jogo está no carrinho para compra.",
   },
   erroGenerico: "Algo deu errado. Tente novamente.",
+  conexao: {
+    semResposta: "Não foi possível falar com o servidor. Verifique sua conexão e tente de novo.",
+  },
+  incidentes: {
+    titulo: { fora_do_ar: "O GameBug está fora do ar", manutencao: "Estamos em manutenção" },
+    tentaremos: (segundos: number) => `Tentaremos de novo em ${segundos} s`,
+    tentarDeNovo: "Tentar de novo",
+    voltou: "Conexão restabelecida.",
+    manutencaoEm: (segundos: number) => `Manutenção em ${segundos} s`,
+    demorando: "Isso está demorando mais que o normal.",
+  },
+  notificacoes: {
+    titulo: "Notificações",
+    naoLidas: (n: number) => (n === 1 ? "1 não lida" : `${n} não lidas`),
+    marcarTodas: "Marcar todas como lidas",
+    vazio: "Nenhuma notificação por enquanto.",
+    ha: (minutos: number) => (minutos === 1 ? "há 1 minuto" : `há ${minutos} minutos`),
+  },
+  toasts: {
+    fechar: "Fechar",
+  },
   catalogo: {
     semAvaliacoes: "Sem avaliações",
     emPromocao: "Em promoção",

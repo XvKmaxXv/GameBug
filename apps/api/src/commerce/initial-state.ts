@@ -48,14 +48,18 @@ export class CommerceState implements OnModuleInit {
   onModuleInit(): void {
     this.sandbox.register("compras", async (session) => {
       const where = { sessionId: session.id };
-      await this.prisma.$transaction([
-        this.prisma.cartItem.deleteMany({ where }),
-        this.prisma.couponUse.deleteMany({ where }),
-        this.prisma.libraryEntry.deleteMany({ where }),
-        this.prisma.rentalOrder.deleteMany({ where: { rental: where } }),
-        this.prisma.rental.deleteMany({ where }),
-        this.prisma.order.deleteMany({ where }),
-        this.prisma.testSession.update({
+      await this.prisma.$transaction(async (tx) => {
+        // Mesma trava do `ensureInitialized`: um estado inicial sendo criado agora termina antes de ser
+        // apagado. Sem ela, os registros dele escapavam do apagamento e o `commerceInitAt` voltava a null
+        // com a biblioteca inicial já gravada (toda leitura seguinte da compra dava 500).
+        await tx.$queryRaw`SELECT id FROM test_sessions WHERE id = ${session.id}::uuid FOR UPDATE`;
+        await tx.cartItem.deleteMany({ where });
+        await tx.couponUse.deleteMany({ where });
+        await tx.libraryEntry.deleteMany({ where });
+        await tx.rentalOrder.deleteMany({ where: { rental: where } });
+        await tx.rental.deleteMany({ where });
+        await tx.order.deleteMany({ where });
+        await tx.testSession.update({
           where: { id: session.id },
           data: {
             cartCoupon: null,
@@ -64,8 +68,8 @@ export class CommerceState implements OnModuleInit {
             cardOrdersPaid: 0,
             cartHoldUntil: null,
           },
-        }),
-      ]);
+        });
+      });
     });
   }
 
@@ -91,6 +95,7 @@ export class CommerceState implements OnModuleInit {
             data: {
               sessionId: session.id,
               numero: numeroPedido(i + 1),
+              estadoInicial: true,
               status: "pago",
               createdAt,
               subtotalCentavos: game.precoCentavos,
@@ -123,7 +128,7 @@ export class CommerceState implements OnModuleInit {
       await tx.testSession.update({
         where: { id: session.id },
         data: {
-          commerceInitAt: new Date(),
+          commerceInitAt: now(session),
           ...(session.accountId === null ? { orderSeq: INITIAL_LIBRARY_SLUGS.length + 1 } : {}),
         },
       });
@@ -155,6 +160,7 @@ export class CommerceState implements OnModuleInit {
       data: {
         sessionId: session.id,
         numero: numeroPedido(INITIAL_LIBRARY_SLUGS.length + 1),
+        estadoInicial: true,
         status: "pago",
         createdAt,
         subtotalCentavos: total,
@@ -189,6 +195,7 @@ export class CommerceState implements OnModuleInit {
           inicio,
           comecaEm: createdAt,
           venceEm: l.venceEm,
+          estadoInicial: true,
         },
       });
       await tx.rentalOrder.create({

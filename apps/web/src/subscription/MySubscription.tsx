@@ -14,9 +14,13 @@ import {
 } from "@gamebug/shared";
 import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
-import { ApiError } from "@/api/client";
+import { ApiError, NetworkError } from "@/api/client";
+import { problemOf } from "@/api/errors";
 import { formatBRL } from "@/catalog/Price";
 import { Button } from "@/components/ui/button";
+import { RetryButton } from "@/incidents/RetryButton";
+import { SlowHint } from "@/incidents/SlowHint";
+import { useRetry } from "@/incidents/useRetry";
 import { t } from "@/i18n/pt-BR";
 import {
   cancelSubscription,
@@ -30,13 +34,6 @@ import {
 import { CancelDialog } from "@/subscription/CancelDialog";
 import { CardForm } from "@/subscription/CardForm";
 
-const erroGenerico = (): ProblemDetails => ({
-  type: "about:blank",
-  title: "Erro",
-  status: 0,
-  detail: t.erroGenerico,
-});
-
 const outroPlano = (p: Plan): Plan => (p === "premium" ? "basico" : "premium");
 
 /** "Minha assinatura": plano, status, datas, cartão, aviso de pendência e as ações de cada status. */
@@ -47,39 +44,75 @@ export function MySubscription({ assinatura }: { assinatura: Subscription }) {
   const [confirmandoUpgrade, setConfirmandoUpgrade] = useState(false);
   const [cancelando, setCancelando] = useState(false);
   const [trocandoCartao, setTrocandoCartao] = useState(false);
+  /** A última ação que falhou sem resposta ou com 503: "Tentar de novo" relê a assinatura e a repete. */
+  const retry = useRetry(() => invalidateSubscriptionData(client));
 
   const { status, plano, proxima_cobranca: proxima } = assinatura;
 
-  /** Roda uma ação; sucesso atualiza a assinatura e recarrega planos, cobranças e biblioteca. */
-  const executar = async (acao: () => Promise<Subscription | SubscriptionResult>): Promise<boolean> => {
+  /**
+   * Roda uma ação; sucesso atualiza a assinatura e recarrega planos, cobranças e biblioteca. `refazer` é o
+   * que "Tentar de novo" chama se a ação ficar sem resposta ou com 503.
+   */
+  const executar = async (
+    acao: () => Promise<Subscription | SubscriptionResult>,
+    refazer: () => Promise<unknown>,
+  ): Promise<boolean> => {
     setErro(undefined);
+    retry.limpar();
     setOcupado(true);
+    const antes = JSON.stringify(client.getQueryData(SUBSCRIPTION_KEY));
     try {
       const r = await acao();
       client.setQueryData(SUBSCRIPTION_KEY, "assinatura" in r ? r.assinatura : r);
       void invalidateSubscriptionData(client);
       return true;
     } catch (e) {
-      setErro(e instanceof ApiError ? e.problem : erroGenerico());
-      // Recusa (402): a cobrança recusada fica no histórico, então os dados são lidos de novo.
-      if (e instanceof ApiError && e.status === 402) void invalidateSubscriptionData(client);
+      setErro(problemOf(e));
+      // Relida a assinatura, uma ação que já valeu (a assinatura mudou) não é repetida.
+      retry.falhou(e, async () => {
+        if (e instanceof NetworkError && JSON.stringify(client.getQueryData(SUBSCRIPTION_KEY)) !== antes) {
+          setErro(undefined);
+          return;
+        }
+        await refazer();
+      });
+      // Recusa (402): a cobrança recusada fica no histórico, então os dados são lidos de novo. Sem resposta,
+      // a ação pode ter sido gravada: relê antes que a pessoa tente de novo.
+      if ((e instanceof ApiError && e.status === 402) || e instanceof NetworkError) {
+        void invalidateSubscriptionData(client);
+      }
       return false;
     } finally {
       setOcupado(false);
     }
   };
 
-  const mudarPlano = async (alvo: Plan) => {
-    if (await executar(() => changePlan({ plano: alvo }))) setConfirmandoUpgrade(false);
+  const mudarPlano = async (alvo: Plan): Promise<void> => {
+    if (
+      await executar(
+        () => changePlan({ plano: alvo }),
+        () => mudarPlano(alvo),
+      )
+    )
+      setConfirmandoUpgrade(false);
   };
 
-  const cancelar = async () => {
-    if (await executar(cancelSubscription)) setCancelando(false);
+  const cancelar = async (): Promise<void> => {
+    if (await executar(cancelSubscription, cancelar)) setCancelando(false);
   };
 
-  const salvarCartao = async (cartao: SubscriptionCard) => {
-    if (await executar(() => updateCard(cartao))) setTrocandoCartao(false);
+  const salvarCartao = async (cartao: SubscriptionCard): Promise<void> => {
+    if (
+      await executar(
+        () => updateCard(cartao),
+        () => salvarCartao(cartao),
+      )
+    )
+      setTrocandoCartao(false);
   };
+
+  const pagarAgora = (): Promise<unknown> => executar(retryCharge, pagarAgora);
+  const reativar = (): Promise<unknown> => executar(reactivate, reativar);
 
   const valorProporcional = proxima
     ? prorate(
@@ -163,6 +196,7 @@ export function MySubscription({ assinatura }: { assinatura: Subscription }) {
           {erro.detail || erro.title}
         </p>
       )}
+      {erro && !trocandoCartao && !cancelando && <RetryButton retry={retry} disabled={ocupado} />}
 
       <div className="flex flex-wrap gap-2">
         {podeMudar && assinatura.downgrade_para && (
@@ -203,7 +237,7 @@ export function MySubscription({ assinatura }: { assinatura: Subscription }) {
             type="button"
             data-testid="assinatura-pagar-agora"
             disabled={ocupado}
-            onClick={() => void executar(retryCharge)}
+            onClick={() => void pagarAgora()}
           >
             {t.assinatura.pagarAgora}
           </Button>
@@ -213,7 +247,7 @@ export function MySubscription({ assinatura }: { assinatura: Subscription }) {
             type="button"
             data-testid="assinatura-reativar"
             disabled={ocupado}
-            onClick={() => void executar(reactivate)}
+            onClick={() => void reativar()}
           >
             {t.assinatura.reativar}
           </Button>
@@ -247,6 +281,7 @@ export function MySubscription({ assinatura }: { assinatura: Subscription }) {
           </Button>
         )}
       </div>
+      <SlowHint ativo={ocupado && !confirmandoUpgrade && !cancelando && !trocandoCartao} />
 
       {confirmandoUpgrade && (
         <div className="flex flex-col gap-2 rounded-md border border-slate-700 p-3">
@@ -275,6 +310,7 @@ export function MySubscription({ assinatura }: { assinatura: Subscription }) {
               {t.assinatura.voltar}
             </Button>
           </div>
+          <SlowHint ativo={ocupado} />
         </div>
       )}
 
@@ -285,6 +321,7 @@ export function MySubscription({ assinatura }: { assinatura: Subscription }) {
             botao={t.assinatura.salvarCartao}
             onSubmit={salvarCartao}
             erroServidor={erro}
+            podeRepetir={retry.disponivel}
           />
           <Button
             type="button"

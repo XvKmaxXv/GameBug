@@ -15,12 +15,12 @@ Esta é a **documentação oficial do produto** GameBug: as regras de negócio e
 
 O produto é construído por áreas. Cada área ganha a sua página nesta documentação **antes** de ser implementada.
 
-| Etapa | Área                    | O que será documentado                                                                                                                                    |
-| ----- | ----------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 1     | Autenticação            | Login, logout, sessão (tokens, renovação, inatividade, duração máxima), cadastro, confirmação por e-mail, recuperação de senha e caixa de e-mail simulada |
-| 2     | Catálogo                | Listagem, busca, filtros, ordenação, paginação, detalhe do jogo e avaliações                                                                              |
-| 3     | Carrinho e compra       | Carrinho, cupons e promoções, checkout, pagamento simulado e pedidos                                                                                      |
-| 4     | Aluguel                 | Períodos, expiração, renovação e bloqueio                                                                                                                 |
-| 5     | Assinatura              | Planos, teste grátis, upgrade, downgrade, cancelamento e cruzamentos com compra e aluguel                                                                 |
-| 6     | Área do usuário         | Biblioteca, "Jogar", perfil, preferências, avatar e lista de desejos                                                                                      |
-| 7     | Tempo real e incidentes | Notificações e o comportamento esperado do site durante quedas, manutenção e lentidão                                                                     |
+| Etapa | Área                    | O que será documentado                                                                                                                                           |
+| ----- | ----------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1     | Autenticação            | Login, logout, sessão (tokens, renovação, inatividade, duração máxima), cadastro, confirmação por e-mail, recuperação de senha e caixa de e-mail simulada        |
+| 2     | Catálogo                | Listagem, busca, filtros, ordenação, paginação, detalhe do jogo e avaliações                                                                                     |
+| 3     | Carrinho e compra       | Carrinho, cupons e promoções, checkout, pagamento simulado e pedidos                                                                                             |
+| 4     | Aluguel                 | Períodos, expiração, renovação e bloqueio                                                                                                                        |
+| 5     | Assinatura              | Planos, teste grátis, upgrade, downgrade, cancelamento e cruzamentos com compra e aluguel                                                                        |
+| 6     | Área do usuário         | Biblioteca, "Jogar", perfil, preferências, avatar e lista de desejos                                                                                             |
+| 7     | Tempo real e incidentes | Notificações (sino e toasts) e o comportamento esperado do site durante quedas, manutenção e lentidão: [Notificações e incidentes](09-notificacoes-e-incidentes) |

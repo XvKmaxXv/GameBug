@@ -1,4 +1,5 @@
-import { Module } from "@nestjs/common";
+import { type MiddlewareConsumer, Module, type NestModule } from "@nestjs/common";
+import { APP_INTERCEPTOR } from "@nestjs/core";
 import { LoggerModule } from "nestjs-pino";
 import { EnvModule, ENV } from "./config/env.module";
 import type { Env } from "./config/env";
@@ -8,6 +9,10 @@ import { AuthModule } from "./auth/auth.module";
 import { CatalogModule } from "./catalog/catalog.module";
 import { CommerceModule } from "./commerce/commerce.module";
 import { BugsModule } from "./bugs/bugs.module";
+import { IncidentMiddleware } from "./incidents/incident.middleware";
+import { IncidentsModule } from "./incidents/incidents.module";
+import { NotificationsModule } from "./notifications/notifications.module";
+import { SyncAfterMutationInterceptor } from "./notifications/sync-after-mutation.interceptor";
 import { ProfileModule } from "./profile/profile.module";
 import { PrismaModule } from "./prisma/prisma.module";
 import { SandboxModule } from "./sandbox/sandbox.module";
@@ -55,8 +60,18 @@ function canResolve(id: string): boolean {
     WishlistModule,
     SandboxModule,
     TestToolsModule,
+    IncidentsModule,
+    NotificationsModule,
     SessionFlagsModule,
   ],
   controllers: [HealthController],
+  // Depois de cada ação que altera dados, as notificações são calculadas e vão para o canal em tempo real.
+  providers: [{ provide: APP_INTERCEPTOR, useClass: SyncAfterMutationInterceptor }],
 })
-export class AppModule {}
+export class AppModule implements NestModule {
+  /** Os efeitos dos incidentes valem antes de todas as rotas (o middleware decide o que é isento). */
+  configure(consumer: MiddlewareConsumer): void {
+    // "{*splat}" é o "todas as rotas" do path-to-regexp 8 (Nest 11), sem o aviso de rota legada do "*".
+    consumer.apply(IncidentMiddleware).forRoutes("{*splat}");
+  }
+}

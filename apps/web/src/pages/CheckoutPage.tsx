@@ -14,7 +14,7 @@ import { forwardRef, useEffect, useMemo, useRef, useState, type ComponentProps }
 import { get, useForm, type FieldErrors, type Resolver, type UseFormRegisterReturn } from "react-hook-form";
 import { Link, Navigate, useNavigate } from "react-router-dom";
 import { ApiError } from "@/api/client";
-import { errorMessage, fieldErrors } from "@/api/errors";
+import { errorMessage, fieldErrors, isRetryable } from "@/api/errors";
 import { formatBRL } from "@/catalog/Price";
 import { WISHLIST_KEY } from "@/wishlist/api";
 import { CART_KEY, checkout, LIBRARY_GAME_KEY, LIBRARY_KEY, ORDERS_KEY, RENTALS_KEY } from "@/commerce/api";
@@ -22,6 +22,7 @@ import { maskCard, maskCpf, maskCvv, maskExpiry } from "@/commerce/masks";
 import { useCart } from "@/commerce/useCart";
 import { Field, inputClass } from "@/components/Field";
 import { Button } from "@/components/ui/button";
+import { SlowHint } from "@/incidents/SlowHint";
 import { t } from "@/i18n/pt-BR";
 import { uuidV4 } from "@/lib/uuid";
 import { ERRORS_PLAIN, EXPIRY_LOOSE, PAY_OPEN } from "@/presentation/ids";
@@ -152,6 +153,7 @@ function Formulario({ cart, aoConcluir }: { cart: Cart; aoConcluir: () => void }
   const navigate = useNavigate();
   const [aviso, setAviso] = useState<string | null>(null);
   const [linkCarrinho, setLinkCarrinho] = useState(false);
+  const [repetivel, setRepetivel] = useState(false);
   const [pendentes, setPendentes] = useState(0);
   const ocupado = useRef(false);
   const chave = useRef<string | null>(null);
@@ -223,6 +225,7 @@ function Formulario({ cart, aoConcluir }: { cart: Cart; aoConcluir: () => void }
     else {
       const msg = errorMessage(e);
       setAviso(msg);
+      setRepetivel(isRetryable(e));
       setLinkCarrinho(e instanceof ApiError && e.status === 409 && msg === t.checkout.inicioPassou);
     }
   };
@@ -232,6 +235,7 @@ function Formulario({ cart, aoConcluir }: { cart: Cart; aoConcluir: () => void }
     ocupado.current = true;
     setPendentes((n) => n + 1);
     setAviso(null);
+    setRepetivel(false);
     setLinkCarrinho(false);
     // Uma chave por tentativa: a mesma até chegar uma resposta de erro do servidor.
     const key = variacaoPagar ? uuidV4() : (chave.current ??= uuidV4());
@@ -260,15 +264,10 @@ function Formulario({ cart, aoConcluir }: { cart: Cart; aoConcluir: () => void }
     return e?.message;
   };
   const campo = { variacao: variacaoErros };
+  const enviar = handleSubmit(pagar, (errs) => focarPrimeiro((c) => get(errs, c) !== undefined));
 
   return (
-    <form
-      noValidate
-      onSubmit={(e) =>
-        void handleSubmit(pagar, (errs) => focarPrimeiro((c) => get(errs, c) !== undefined))(e)
-      }
-      className="flex flex-col gap-6"
-    >
+    <form noValidate onSubmit={(e) => void enviar(e)} className="flex flex-col gap-6">
       <fieldset className="flex flex-col gap-4">
         <legend className="mb-2 text-lg font-semibold text-white">{t.checkout.comprador}</legend>
         <CampoCheckout
@@ -403,10 +402,17 @@ function Formulario({ cart, aoConcluir }: { cart: Cart; aoConcluir: () => void }
           )}
         </p>
       )}
+      {aviso && repetivel && (
+        // Sem resposta ou serviço indisponível: repete o envio com os mesmos dados e a mesma chave.
+        <Button type="button" variant="outline" className="self-start" onClick={() => void enviar()}>
+          {t.incidentes.tentarDeNovo}
+        </Button>
+      )}
 
       <Button type="submit" className="self-start" disabled={enviando && !variacaoPagar}>
         {enviando ? t.checkout.processando : t.checkout.pagar}
       </Button>
+      <SlowHint ativo={enviando} />
     </form>
   );
 }

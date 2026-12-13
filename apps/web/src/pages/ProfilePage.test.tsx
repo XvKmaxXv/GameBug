@@ -4,7 +4,7 @@ import userEvent from "@testing-library/user-event";
 import { Route, Routes } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { logado, renderComAuth } from "@/catalog/test-utils";
-import { mockApi, problem, sentBody } from "@/test/api";
+import { mockApi, problem, semRespostaUmaVez, sentBody } from "@/test/api";
 import { ProfilePage } from "./ProfilePage";
 
 const perfil = (over: Partial<Profile> = {}): Profile => ({
@@ -231,5 +231,26 @@ describe("ProfilePage", () => {
     abrir();
     await screen.findByLabelText("Bio");
     expect(document.body.querySelector("[data-testid]")).toBeNull();
+  });
+  test("salvar sem resposta: texto de conexão; Tentar de novo relê e envia os mesmos dados", async () => {
+    const m = abrir(perfil(), {
+      "PATCH /profile": { status: 200, body: perfil({ nome_exibicao: "Nova" }) } as never,
+    });
+    const ordem = semRespostaUmaVez(m, "/api/profile", "PATCH");
+    const nome = await screen.findByLabelText("Nome de exibição");
+    await userEvent.clear(nome);
+    await userEvent.type(nome, "Nova");
+    await userEvent.click(screen.getByRole("button", { name: "Salvar" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Não foi possível falar com o servidor. Verifique sua conexão e tente de novo.",
+    );
+    const antes = ordem().length;
+    await userEvent.click(screen.getByRole("button", { name: "Tentar de novo" }));
+    expect(await screen.findByText("Perfil atualizado.")).toBeInTheDocument();
+    const depois = ordem().slice(antes);
+    expect(depois.indexOf("GET /api/profile")).toBeGreaterThanOrEqual(0);
+    expect(depois.indexOf("GET /api/profile")).toBeLessThan(depois.indexOf("PATCH /api/profile"));
+    const [um, dois] = patches(m);
+    expect(sentBody(m, dois!.n)).toEqual(sentBody(m, um!.n));
   });
 });

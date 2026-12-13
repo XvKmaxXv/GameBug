@@ -1,4 +1,4 @@
-import type { GameDetail } from "@gamebug/shared";
+import { MSG_PAGAMENTO_FORA, type GameDetail } from "@gamebug/shared";
 import { cleanup, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, test } from "vitest";
@@ -157,6 +157,35 @@ describe("RentPanel", () => {
     expect(await screen.findByRole("status")).toHaveTextContent("Adicionado ao carrinho");
     const n = fetchMock.mock.calls.findIndex(([u]) => u === "/api/rentals/r1/renew");
     expect(sentBody(fetchMock, n)).toEqual({ dias: 7 });
+  });
+
+  test("renovação com o pagamento fora: alerta com a mensagem e Tentar de novo repete", async () => {
+    let n = 0;
+    const fetchMock = mockApi({
+      ...rotas,
+      "POST /rentals/r1/renew": () =>
+        n++ === 0
+          ? {
+              status: 503,
+              body: {
+                type: "about:blank",
+                title: "Serviço indisponível",
+                status: 503,
+                detail: MSG_PAGAMENTO_FORA,
+                motivo: "pagamento_fora",
+              },
+            }
+          : { status: 201, body: cart([{ id: 7, slug: "farol-de-cobre", preco: 89.9 }]) },
+    });
+    await abrir({ aluguel_atual: { id: "r1", status: "ativo", vence_em: "2026-12-08T03:00:00.000Z" } });
+    await userEvent.click(periodo(7));
+    await userEvent.click(screen.getByRole("button", { name: "Renovar" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent(MSG_PAGAMENTO_FORA);
+    expect(periodo(7)).toBeChecked();
+    await userEvent.click(screen.getByRole("button", { name: "Tentar de novo" }));
+    expect(await screen.findByRole("status")).toHaveTextContent("Adicionado ao carrinho");
+    const chamadas = fetchMock.mock.calls.filter(([u]) => u === "/api/rentals/r1/renew");
+    expect(chamadas).toHaveLength(2);
   });
 
   test("sem data-testid", async () => {

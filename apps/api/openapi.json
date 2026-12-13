@@ -1385,6 +1385,249 @@
         ],
         "type": "object"
       },
+      "IncidentCreateDto": {
+        "properties": {
+          "atraso_ms": {
+            "description": "Só para lentidao: atraso por resposta, em ms (padrão 3000).",
+            "exclusiveMaximum": false,
+            "exclusiveMinimum": false,
+            "maximum": 10000,
+            "minimum": 500,
+            "type": "integer"
+          },
+          "aviso_segundos": {
+            "description": "Só para manutencao: antecedência do aviso, em segundos (padrão 30).",
+            "exclusiveMaximum": false,
+            "exclusiveMinimum": false,
+            "maximum": 300,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "segundos": {
+            "default": 30,
+            "description": "Duração do incidente, em segundos.",
+            "exclusiveMaximum": false,
+            "exclusiveMinimum": false,
+            "maximum": 600,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "tipo": {
+            "description": "Tipo do incidente.",
+            "enum": [
+              "fora_do_ar",
+              "pagamento_fora",
+              "manutencao",
+              "lentidao",
+              "queda_conexao"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "tipo"
+        ],
+        "type": "object"
+      },
+      "IncidentDto": {
+        "properties": {
+          "atraso_ms": {
+            "nullable": true,
+            "type": "integer"
+          },
+          "aviso_em": {
+            "format": "date-time",
+            "nullable": true,
+            "type": "string"
+          },
+          "fim": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "inicio": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "origem": {
+            "enum": [
+              "comando",
+              "surpresa"
+            ],
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "agendado",
+              "avisado",
+              "em_andamento",
+              "encerrado"
+            ],
+            "type": "string"
+          },
+          "tipo": {
+            "enum": [
+              "fora_do_ar",
+              "pagamento_fora",
+              "manutencao",
+              "lentidao",
+              "queda_conexao"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "tipo",
+          "origem",
+          "aviso_em",
+          "inicio",
+          "fim",
+          "atraso_ms",
+          "status"
+        ],
+        "type": "object"
+      },
+      "IncidentStateDto": {
+        "properties": {
+          "atual": {
+            "nullable": true,
+            "properties": {
+              "atraso_ms": {
+                "nullable": true,
+                "type": "integer"
+              },
+              "aviso_em": {
+                "format": "date-time",
+                "nullable": true,
+                "type": "string"
+              },
+              "fim": {
+                "format": "date-time",
+                "type": "string"
+              },
+              "id": {
+                "format": "uuid",
+                "type": "string"
+              },
+              "inicio": {
+                "format": "date-time",
+                "type": "string"
+              },
+              "origem": {
+                "enum": [
+                  "comando",
+                  "surpresa"
+                ],
+                "type": "string"
+              },
+              "status": {
+                "enum": [
+                  "agendado",
+                  "avisado",
+                  "em_andamento",
+                  "encerrado"
+                ],
+                "type": "string"
+              },
+              "tipo": {
+                "enum": [
+                  "fora_do_ar",
+                  "pagamento_fora",
+                  "manutencao",
+                  "lentidao",
+                  "queda_conexao"
+                ],
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "tipo",
+              "origem",
+              "aviso_em",
+              "inicio",
+              "fim",
+              "atraso_ms",
+              "status"
+            ],
+            "type": "object"
+          },
+          "proximos": {
+            "items": {
+              "properties": {
+                "atraso_ms": {
+                  "nullable": true,
+                  "type": "integer"
+                },
+                "aviso_em": {
+                  "format": "date-time",
+                  "nullable": true,
+                  "type": "string"
+                },
+                "fim": {
+                  "format": "date-time",
+                  "type": "string"
+                },
+                "id": {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                "inicio": {
+                  "format": "date-time",
+                  "type": "string"
+                },
+                "origem": {
+                  "enum": [
+                    "comando",
+                    "surpresa"
+                  ],
+                  "type": "string"
+                },
+                "status": {
+                  "enum": [
+                    "agendado",
+                    "avisado",
+                    "em_andamento",
+                    "encerrado"
+                  ],
+                  "type": "string"
+                },
+                "tipo": {
+                  "enum": [
+                    "fora_do_ar",
+                    "pagamento_fora",
+                    "manutencao",
+                    "lentidao",
+                    "queda_conexao"
+                  ],
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "tipo",
+                "origem",
+                "aviso_em",
+                "inicio",
+                "fim",
+                "atraso_ms",
+                "status"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "atual",
+          "proximos"
+        ],
+        "type": "object"
+      },
       "LibraryDto": {
         "properties": {
           "alugados": {
@@ -2871,7 +3114,7 @@
     },
     "/api/auth/login": {
       "post": {
-        "description": "Usuários de teste entram pelo nome de usuário (exato) e a senha comum; contas do cadastro entram pelo e-mail. Cria uma sessão nova e devolve o token de acesso (15 min) no corpo e em dois cookies HttpOnly: `gb_access` (token de acesso) e `gb_refresh` (token de renovação, só enviado para /api/auth). Use o `access_token` no botão **Authorize** ou no cabeçalho `Authorization: Bearer`. `seed` (opcional) só vale para o `chaos_user`.",
+        "description": "Usuários de teste entram pelo nome de usuário (exato) e a senha comum; contas do cadastro entram pelo e-mail. Cria uma sessão nova e devolve o token de acesso (15 min) no corpo e em dois cookies HttpOnly: `gb_access` (token de acesso) e `gb_refresh` (token de renovação, só enviado para /api/auth). Use o `access_token` no botão **Authorize** ou no cabeçalho `Authorization: Bearer`. `seed` (opcional) só vale para o `chaos_user` e o `unstable_user`.",
         "operationId": "AuthController_login",
         "parameters": [],
         "requestBody": {
@@ -3003,7 +3246,7 @@
     },
     "/api/auth/me": {
       "get": {
-        "description": "Dados do usuário logado e da sessão: início, fim da duração máxima (`expira_em`), hora do relógio de teste do produto (`agora`) e a seed (só do chaos_user).",
+        "description": "Dados do usuário logado e da sessão: início, fim da duração máxima (`expira_em`), hora do relógio de teste do produto (`agora`) e a seed (só do chaos_user e do unstable_user).",
         "operationId": "AuthController_me",
         "parameters": [],
         "responses": {
@@ -4733,6 +4976,50 @@
               }
             },
             "description": "Corpo inválido (campo a campo em `errors`), cartão vencido, parcelas abaixo do mínimo ou sem `Idempotency-Key`."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ProblemDetailsDto"
+                    },
+                    {
+                      "properties": {
+                        "motivo": {
+                          "enum": [
+                            "pagamento_fora"
+                          ],
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "motivo"
+                      ],
+                      "type": "object"
+                    }
+                  ],
+                  "example": {
+                    "detail": "O pagamento está indisponível no momento. Tente de novo em instantes.",
+                    "motivo": "pagamento_fora",
+                    "status": 503,
+                    "title": "Serviço indisponível",
+                    "type": "about:blank"
+                  }
+                }
+              }
+            },
+            "description": "Pagamento fora do ar (incidente `pagamento_fora` em andamento): nada é cobrado. O `Retry-After` diz em quantos segundos tentar de novo.",
+            "headers": {
+              "Retry-After": {
+                "description": "Segundos até o fim do incidente.",
+                "schema": {
+                  "example": 30,
+                  "type": "integer"
+                }
+              }
+            }
           }
         },
         "security": [
@@ -5911,6 +6198,244 @@
         ]
       }
     },
+    "/api/notifications": {
+      "get": {
+        "description": "Exige login. Calcula antes os avisos por data pelo relógio da sessão (aluguel perto de vencer ou vencido, teste grátis, promoção da lista de desejos) e os de estado (pedido pago, cobrança da assinatura), e devolve as 50 mais novas, da mais nova para a mais antiga. `nao_lidas` conta todas as não lidas da sessão, não só as 50 devolvidas. Cada aviso por data sai uma vez só.",
+        "operationId": "NotificationsController_list",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "itens": [
+                    {
+                      "criada_em": "2026-12-12T15:00:00.000Z",
+                      "id": "5b0c2a52-3d0e-4a39-9a54-6c1f1d6a7e21",
+                      "lida": false,
+                      "link": "/biblioteca?aba=alugados",
+                      "mensagem": "O aluguel de Noite sem Lua vence em 13/12/2026 às 00:00.",
+                      "tipo": "aluguel_vencendo",
+                      "titulo": "Seu aluguel vence amanhã"
+                    },
+                    {
+                      "criada_em": "2026-12-12T14:30:00.000Z",
+                      "id": "0d9f3b1e-8a47-4c55-b2f6-3e7a9c4d1b08",
+                      "lida": true,
+                      "link": "/pedidos/7a1e5c90-2b34-4d6f-8e01-9c3b5d7f1a24",
+                      "mensagem": "Seu pagamento foi aprovado.",
+                      "tipo": "pedido_confirmado",
+                      "titulo": "Pedido GB-0004 confirmado"
+                    }
+                  ],
+                  "nao_lidas": 1
+                }
+              }
+            },
+            "description": "As notificações e o total de não lidas."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "Sessão expirada ou inválida.",
+                  "status": 401,
+                  "title": "Não autenticado",
+                  "type": "about:blank"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "Sem sessão válida."
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Listar as notificações",
+        "tags": [
+          "Notificações"
+        ]
+      }
+    },
+    "/api/notifications/read-all": {
+      "post": {
+        "description": "Exige login. Marca todas as notificações da sessão como lidas.",
+        "operationId": "NotificationsController_readAll",
+        "parameters": [],
+        "responses": {
+          "204": {
+            "description": "Todas marcadas como lidas."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "Sessão expirada ou inválida.",
+                  "status": 401,
+                  "title": "Não autenticado",
+                  "type": "about:blank"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "Sem sessão válida."
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Marcar todas como lidas",
+        "tags": [
+          "Notificações"
+        ]
+      }
+    },
+    "/api/notifications/stream": {
+      "get": {
+        "description": "Exige login. Resposta `text/event-stream` que fica aberta. Eventos: `notificacao` (os dados de uma notificação; o campo `id:` do evento é a sequência dela na sessão) e `incidente` (`{ tipo, aviso_em, inicio, fim, status }`, no aviso da manutenção, no começo e no fim de cada incidente). Um comentário `: ping` sai a cada 15 s. Com o cabeçalho `Last-Event-ID` (ou `?ultimo=`), reenvia primeiro as notificações criadas depois dessa sequência. A cada 5 s o canal calcula os avisos e confere a sessão (sem contar como atividade): fecha quando ela acaba, e quando o site sai do ar ou entra em manutenção (depois de mandar o evento `incidente`). Durante a queda, abrir o canal responde 503.",
+        "operationId": "NotificationsController_stream",
+        "parameters": [
+          {
+            "description": "Alternativa ao cabeçalho `Last-Event-ID`: a última sequência recebida.",
+            "in": "query",
+            "name": "ultimo",
+            "required": false,
+            "schema": {
+              "example": 7,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "text/event-stream": {
+                "example": "id: 7\nevent: notificacao\ndata: {\"id\":\"0d9f3b1e-8a47-4c55-b2f6-3e7a9c4d1b08\",\"tipo\":\"pedido_confirmado\",\"titulo\":\"Pedido GB-0004 confirmado\",\"mensagem\":\"Seu pagamento foi aprovado.\",\"link\":\"/pedidos/7a1e5c90-2b34-4d6f-8e01-9c3b5d7f1a24\",\"criada_em\":\"2026-12-12T14:30:00.000Z\",\"lida\":true}\n\nevent: incidente\ndata: {\"tipo\":\"manutencao\",\"aviso_em\":\"2026-12-12T15:00:00.000Z\",\"inicio\":\"2026-12-12T15:00:30.000Z\",\"fim\":\"2026-12-12T15:01:00.000Z\",\"status\":\"avisado\"}\n\n: ping\n\n",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Canal aberto: eventos `notificacao` e `incidente` e o comentário `: ping`."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "Sessão expirada ou inválida.",
+                  "status": 401,
+                  "title": "Não autenticado",
+                  "type": "about:blank"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "Sem sessão válida."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "O GameBug está fora do ar no momento. Tente de novo em instantes.",
+                  "motivo": "fora_do_ar",
+                  "status": 503,
+                  "title": "Serviço indisponível",
+                  "type": "about:blank"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "Site fora do ar ou em manutenção (com `Retry-After`)."
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Canal de notificações em tempo real",
+        "tags": [
+          "Notificações"
+        ]
+      }
+    },
+    "/api/notifications/{id}/read": {
+      "post": {
+        "description": "Exige login. Marcar uma notificação que já está lida não muda nada. Notificação inexistente, de outra sessão ou com `id` que não é um UUID responde 404.",
+        "operationId": "NotificationsController_read",
+        "parameters": [
+          {
+            "description": "Id da notificação.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "example": "5b0c2a52-3d0e-4a39-9a54-6c1f1d6a7e21",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Notificação marcada como lida."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "Sessão expirada ou inválida.",
+                  "status": 401,
+                  "title": "Não autenticado",
+                  "type": "about:blank"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "Sem sessão válida."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "Notificação não encontrada.",
+                  "status": 404,
+                  "title": "Não encontrado",
+                  "type": "about:blank"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "Notificação inexistente ou de outra sessão."
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Marcar uma notificação como lida",
+        "tags": [
+          "Notificações"
+        ]
+      }
+    },
     "/api/orders": {
       "get": {
         "description": "Exige login. Lista os pedidos da sessão, do mais novo para o mais antigo. Os usuários de teste começam com 2 pedidos pagos (GB-0001 e GB-0002); as contas do cadastro começam sem pedidos. `status`: `pago`, `aguardando_pagamento`, `recusado` ou `expirado` (Pix vencido, calculado na leitura pelo relógio da sessão).",
@@ -6233,6 +6758,50 @@
               }
             },
             "description": "O Pix expirou, ou o pedido não é Pix."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ProblemDetailsDto"
+                    },
+                    {
+                      "properties": {
+                        "motivo": {
+                          "enum": [
+                            "pagamento_fora"
+                          ],
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "motivo"
+                      ],
+                      "type": "object"
+                    }
+                  ],
+                  "example": {
+                    "detail": "O pagamento está indisponível no momento. Tente de novo em instantes.",
+                    "motivo": "pagamento_fora",
+                    "status": 503,
+                    "title": "Serviço indisponível",
+                    "type": "about:blank"
+                  }
+                }
+              }
+            },
+            "description": "Pagamento fora do ar (incidente `pagamento_fora` em andamento): nada é cobrado. O `Retry-After` diz em quantos segundos tentar de novo.",
+            "headers": {
+              "Retry-After": {
+                "description": "Segundos até o fim do incidente.",
+                "schema": {
+                  "example": 30,
+                  "type": "integer"
+                }
+              }
+            }
           }
         },
         "security": [
@@ -7408,6 +7977,50 @@
               }
             },
             "description": "`dias` fora de 3, 7 ou 14."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ProblemDetailsDto"
+                    },
+                    {
+                      "properties": {
+                        "motivo": {
+                          "enum": [
+                            "pagamento_fora"
+                          ],
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "motivo"
+                      ],
+                      "type": "object"
+                    }
+                  ],
+                  "example": {
+                    "detail": "O pagamento está indisponível no momento. Tente de novo em instantes.",
+                    "motivo": "pagamento_fora",
+                    "status": 503,
+                    "title": "Serviço indisponível",
+                    "type": "about:blank"
+                  }
+                }
+              }
+            },
+            "description": "Pagamento fora do ar (incidente `pagamento_fora` em andamento): nada é cobrado. O `Retry-After` diz em quantos segundos tentar de novo.",
+            "headers": {
+              "Retry-After": {
+                "description": "Segundos até o fim do incidente.",
+                "schema": {
+                  "example": 30,
+                  "type": "integer"
+                }
+              }
+            }
           }
         },
         "security": [
@@ -7998,6 +8611,50 @@
               }
             },
             "description": "Plano fora de `basico`/`premium`."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ProblemDetailsDto"
+                    },
+                    {
+                      "properties": {
+                        "motivo": {
+                          "enum": [
+                            "pagamento_fora"
+                          ],
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "motivo"
+                      ],
+                      "type": "object"
+                    }
+                  ],
+                  "example": {
+                    "detail": "O pagamento está indisponível no momento. Tente de novo em instantes.",
+                    "motivo": "pagamento_fora",
+                    "status": 503,
+                    "title": "Serviço indisponível",
+                    "type": "about:blank"
+                  }
+                }
+              }
+            },
+            "description": "Pagamento fora do ar (incidente `pagamento_fora` em andamento): nada é cobrado. O `Retry-After` diz em quantos segundos tentar de novo.",
+            "headers": {
+              "Retry-After": {
+                "description": "Segundos até o fim do incidente.",
+                "schema": {
+                  "example": 30,
+                  "type": "integer"
+                }
+              }
+            }
           }
         },
         "security": [
@@ -8269,6 +8926,50 @@
               }
             },
             "description": "Corpo inválido (campo a campo em `errors`): plano fora de `basico`/`premium`, `teste_gratis` não booleano, cartão com formato inválido (as regras do checkout) ou vencido."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ProblemDetailsDto"
+                    },
+                    {
+                      "properties": {
+                        "motivo": {
+                          "enum": [
+                            "pagamento_fora"
+                          ],
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "motivo"
+                      ],
+                      "type": "object"
+                    }
+                  ],
+                  "example": {
+                    "detail": "O pagamento está indisponível no momento. Tente de novo em instantes.",
+                    "motivo": "pagamento_fora",
+                    "status": 503,
+                    "title": "Serviço indisponível",
+                    "type": "about:blank"
+                  }
+                }
+              }
+            },
+            "description": "Pagamento fora do ar (incidente `pagamento_fora` em andamento): nada é cobrado. O `Retry-After` diz em quantos segundos tentar de novo.",
+            "headers": {
+              "Retry-After": {
+                "description": "Segundos até o fim do incidente.",
+                "schema": {
+                  "example": 30,
+                  "type": "integer"
+                }
+              }
+            }
           }
         },
         "security": [
@@ -8514,6 +9215,50 @@
               }
             },
             "description": "Cartão com formato inválido (as regras do checkout) ou vencido, campo a campo em `errors`."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ProblemDetailsDto"
+                    },
+                    {
+                      "properties": {
+                        "motivo": {
+                          "enum": [
+                            "pagamento_fora"
+                          ],
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "motivo"
+                      ],
+                      "type": "object"
+                    }
+                  ],
+                  "example": {
+                    "detail": "O pagamento está indisponível no momento. Tente de novo em instantes.",
+                    "motivo": "pagamento_fora",
+                    "status": 503,
+                    "title": "Serviço indisponível",
+                    "type": "about:blank"
+                  }
+                }
+              }
+            },
+            "description": "Pagamento fora do ar (incidente `pagamento_fora` em andamento): nada é cobrado. O `Retry-After` diz em quantos segundos tentar de novo.",
+            "headers": {
+              "Retry-After": {
+                "description": "Segundos até o fim do incidente.",
+                "schema": {
+                  "example": 30,
+                  "type": "integer"
+                }
+              }
+            }
           }
         },
         "security": [
@@ -8841,6 +9586,50 @@
               }
             },
             "description": "A assinatura não está pendente."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ProblemDetailsDto"
+                    },
+                    {
+                      "properties": {
+                        "motivo": {
+                          "enum": [
+                            "pagamento_fora"
+                          ],
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "motivo"
+                      ],
+                      "type": "object"
+                    }
+                  ],
+                  "example": {
+                    "detail": "O pagamento está indisponível no momento. Tente de novo em instantes.",
+                    "motivo": "pagamento_fora",
+                    "status": 503,
+                    "title": "Serviço indisponível",
+                    "type": "about:blank"
+                  }
+                }
+              }
+            },
+            "description": "Pagamento fora do ar (incidente `pagamento_fora` em andamento): nada é cobrado. O `Retry-After` diz em quantos segundos tentar de novo.",
+            "headers": {
+              "Retry-After": {
+                "description": "Segundos até o fim do incidente.",
+                "schema": {
+                  "example": 30,
+                  "type": "integer"
+                }
+              }
+            }
           }
         },
         "security": [
@@ -9248,6 +10037,270 @@
           }
         ],
         "summary": "Volta o relógio da sessão ao normal",
+        "tags": [
+          "Ferramentas de teste"
+        ]
+      }
+    },
+    "/api/test/incident": {
+      "delete": {
+        "description": "Encerra já o incidente atual. Sem incidente atual, também responde 204.",
+        "operationId": "IncidentsController_end",
+        "parameters": [],
+        "responses": {
+          "204": {
+            "description": "Incidente encerrado (ou nenhum em andamento)."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "Sessão expirada ou inválida.",
+                  "status": 401,
+                  "title": "Não autenticado",
+                  "type": "about:blank"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "Sem sessão válida."
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Encerra o incidente atual",
+        "tags": [
+          "Ferramentas de teste"
+        ]
+      },
+      "get": {
+        "description": "Devolve o incidente atual (em aviso ou em andamento, ou `null`) e os próximos agendados, as surpresas sorteadas no login do `unstable_user` e do `chaos_user`. Horários em hora real.",
+        "operationId": "IncidentsController_state",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "atual": {
+                    "atraso_ms": null,
+                    "aviso_em": null,
+                    "fim": "2026-01-10T12:00:05.000Z",
+                    "id": "0b6f2a9e-3c4d-4e5f-8a1b-2c3d4e5f6a7b",
+                    "inicio": "2026-01-10T12:00:00.000Z",
+                    "origem": "comando",
+                    "status": "em_andamento",
+                    "tipo": "fora_do_ar"
+                  },
+                  "proximos": [
+                    {
+                      "atraso_ms": null,
+                      "aviso_em": "2026-01-10T12:03:00.000Z",
+                      "fim": "2026-01-10T12:03:35.000Z",
+                      "id": "7c1d9e0f-1a2b-4c3d-9e4f-5a6b7c8d9e0f",
+                      "inicio": "2026-01-10T12:03:15.000Z",
+                      "origem": "surpresa",
+                      "status": "agendado",
+                      "tipo": "manutencao"
+                    }
+                  ]
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/IncidentStateDto"
+                }
+              }
+            },
+            "description": "Estado dos incidentes."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "Sessão expirada ou inválida.",
+                  "status": 401,
+                  "title": "Não autenticado",
+                  "type": "about:blank"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "Sem sessão válida."
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Incidente atual e próximos",
+        "tags": [
+          "Ferramentas de teste"
+        ]
+      },
+      "post": {
+        "description": "Começa já um incidente na sessão: `fora_do_ar`, `pagamento_fora`, `manutencao`, `lentidao` ou `queda_conexao`. `segundos` (1 a 600, padrão 30) é a duração. `aviso_segundos` (0 a 300, padrão 30) só vale para manutenção: o aviso sai agora e o incidente começa depois dele. `atraso_ms` (500 a 10000, padrão 3000) só vale para lentidão. Campos fora desta lista dão 422. Só um incidente por vez: se já houver um em andamento, responde 409.",
+        "operationId": "IncidentsController_create",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "examples": {
+                "foraDoAr": {
+                  "summary": "Fora do ar por 5 segundos",
+                  "value": {
+                    "segundos": 5,
+                    "tipo": "fora_do_ar"
+                  }
+                },
+                "lentidao": {
+                  "summary": "Lentidão de 4 s por resposta",
+                  "value": {
+                    "atraso_ms": 4000,
+                    "tipo": "lentidao"
+                  }
+                },
+                "manutencao": {
+                  "summary": "Manutenção com aviso de 10 segundos",
+                  "value": {
+                    "aviso_segundos": 10,
+                    "segundos": 30,
+                    "tipo": "manutencao"
+                  }
+                }
+              },
+              "schema": {
+                "$ref": "#/components/schemas/IncidentCreateDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "atraso_ms": null,
+                  "aviso_em": null,
+                  "fim": "2026-01-10T12:00:05.000Z",
+                  "id": "0b6f2a9e-3c4d-4e5f-8a1b-2c3d4e5f6a7b",
+                  "inicio": "2026-01-10T12:00:00.000Z",
+                  "origem": "comando",
+                  "status": "em_andamento",
+                  "tipo": "fora_do_ar"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/IncidentDto"
+                }
+              }
+            },
+            "description": "Incidente iniciado."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "Sessão expirada ou inválida.",
+                  "status": 401,
+                  "title": "Não autenticado",
+                  "type": "about:blank"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "Sem sessão válida."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "Já existe um incidente em andamento nesta sessão.",
+                  "status": 409,
+                  "title": "Conflito",
+                  "type": "about:blank"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "Já existe um incidente em andamento."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "Incidente inválido: confira os campos informados.",
+                  "errors": [
+                    {
+                      "campo": "aviso_segundos",
+                      "mensagem": "aviso_segundos só vale para manutenção"
+                    }
+                  ],
+                  "status": 422,
+                  "title": "Dados inválidos",
+                  "type": "about:blank"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "Corpo inválido (tipo desconhecido, valor fora da faixa ou campo que não vale para o tipo)."
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Dispara um incidente agora",
+        "tags": [
+          "Ferramentas de teste"
+        ]
+      }
+    },
+    "/api/test/incident/surpresas": {
+      "delete": {
+        "description": "Apaga as surpresas que ainda não começaram. Não afeta o incidente atual nem os disparados por comando.",
+        "operationId": "IncidentsController_cancelSurprises",
+        "parameters": [],
+        "responses": {
+          "204": {
+            "description": "Surpresas canceladas."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "Sessão expirada ou inválida.",
+                  "status": 401,
+                  "title": "Não autenticado",
+                  "type": "about:blank"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "Sem sessão válida."
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Cancela as surpresas agendadas",
         "tags": [
           "Ferramentas de teste"
         ]

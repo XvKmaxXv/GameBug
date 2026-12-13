@@ -2,7 +2,8 @@ import { formatDayBr, PLAN_NAME, trialEnd, type Plan, type ProblemDetails } from
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { useAuth } from "@/auth/AuthProvider";
-import { ApiError } from "@/api/client";
+import { NetworkError } from "@/api/client";
+import { isRetryable, problemOf } from "@/api/errors";
 import { formatBRL } from "@/catalog/Price";
 import { Button } from "@/components/ui/button";
 import { t } from "@/i18n/pt-BR";
@@ -28,13 +29,6 @@ interface Escolha {
   readonly teste: boolean;
 }
 
-const erroGenerico = (): ProblemDetails => ({
-  type: "about:blank",
-  title: "Erro",
-  status: 0,
-  detail: t.erroGenerico,
-});
-
 /** `/assinatura`: comparativo dos planos, formulário do cartão e, com assinatura, "Minha assinatura". */
 export function SubscriptionPage() {
   const { status } = useAuth();
@@ -44,6 +38,7 @@ export function SubscriptionPage() {
   const seloTrocado = useVariant(BADGE_SWAP);
   const [escolha, setEscolha] = useState<Escolha | null>(null);
   const [erro, setErro] = useState<ProblemDetails | undefined>(undefined);
+  const [repetivel, setRepetivel] = useState(false);
 
   const cobrancas = useQuery({
     queryKey: CHARGES_KEY,
@@ -103,13 +98,17 @@ export function SubscriptionPage() {
   const confirmar = async (cartao: Parameters<typeof subscribe>[0]["cartao"]) => {
     if (!escolha) return;
     setErro(undefined);
+    setRepetivel(false);
     try {
       const r = await subscribe({ plano: escolha.plano, teste_gratis: escolha.teste, cartao });
       client.setQueryData(SUBSCRIPTION_KEY, r.assinatura);
       setEscolha(null);
       void invalidateSubscriptionData(client);
     } catch (e) {
-      setErro(e instanceof ApiError ? e.problem : erroGenerico());
+      setErro(problemOf(e));
+      setRepetivel(isRetryable(e));
+      // Sem resposta, a assinatura pode ter sido criada: relê antes que a pessoa tente de novo.
+      if (e instanceof NetworkError) void invalidateSubscriptionData(client);
     }
   };
 
@@ -132,7 +131,13 @@ export function SubscriptionPage() {
       />
       {escolha && !atual && (
         <div className="flex flex-col gap-2">
-          <CardForm resumo={resumo} botao={t.assinatura.confirmar} onSubmit={confirmar} erroServidor={erro} />
+          <CardForm
+            resumo={resumo}
+            botao={t.assinatura.confirmar}
+            onSubmit={confirmar}
+            erroServidor={erro}
+            podeRepetir={repetivel}
+          />
           <Button type="button" variant="ghost" className="self-start" onClick={() => setEscolha(null)}>
             {t.assinatura.voltar}
           </Button>

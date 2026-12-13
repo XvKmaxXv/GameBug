@@ -1,4 +1,4 @@
-import type { Subscription } from "@gamebug/shared";
+import { MSG_PAGAMENTO_FORA, type Subscription } from "@gamebug/shared";
 import { cleanup, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useQuery } from "@tanstack/react-query";
@@ -364,5 +364,50 @@ describe("MySubscription", () => {
     expect((await within(dialogo).findByRole("alert")).textContent).toBe("Esta assinatura já foi cancelada.");
     expect(screen.getByRole("dialog")).toBeTruthy();
     expect(screen.queryByTestId("assinatura-erro")).toBeNull();
+  });
+  test("pagamento fora em Pagar agora: alerta com a mensagem e Tentar de novo repete", async () => {
+    let n = 0;
+    const fetchMock = mockApi({
+      ...rotas,
+      "POST /subscription/retry": () =>
+        n++ === 0
+          ? {
+              status: 503,
+              body: {
+                type: "about:blank",
+                title: "Serviço indisponível",
+                status: 503,
+                detail: MSG_PAGAMENTO_FORA,
+                motivo: "pagamento_fora",
+              },
+            }
+          : { status: 200, body: { assinatura: assinatura(), cobranca: null } },
+    });
+    abrir(
+      assinatura({ status: "pendente", pendente_desde: "2026-12-20", motivo_recusa: "Saldo insuficiente" }),
+    );
+    await userEvent.click(screen.getByTestId("assinatura-pagar-agora"));
+    expect(await screen.findByTestId("assinatura-erro")).toHaveTextContent(MSG_PAGAMENTO_FORA);
+    await userEvent.click(screen.getByRole("button", { name: "Tentar de novo" }));
+    await waitFor(() => expect(screen.queryByTestId("assinatura-erro")).toBeNull());
+    expect(fetchMock.mock.calls.filter(([u]) => u === "/api/subscription/retry")).toHaveLength(2);
+    expect(screen.queryByRole("button", { name: "Tentar de novo" })).toBeNull();
+  });
+
+  test("sem resposta: o texto de conexão, sem a mensagem genérica", async () => {
+    const fetchMock = mockApi(rotas);
+    const base = fetchMock.getMockImplementation()!;
+    fetchMock.mockImplementation(async (url, init) => {
+      if (url === "/api/subscription/retry") throw new TypeError("Failed to fetch");
+      return base(url, init);
+    });
+    abrir(
+      assinatura({ status: "pendente", pendente_desde: "2026-12-20", motivo_recusa: "Saldo insuficiente" }),
+    );
+    await userEvent.click(screen.getByTestId("assinatura-pagar-agora"));
+    expect(await screen.findByTestId("assinatura-erro")).toHaveTextContent(
+      "Não foi possível falar com o servidor. Verifique sua conexão e tente de novo.",
+    );
+    expect(screen.getByRole("button", { name: "Tentar de novo" })).toBeInTheDocument();
   });
 });

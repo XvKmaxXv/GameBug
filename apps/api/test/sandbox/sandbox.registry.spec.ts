@@ -35,13 +35,14 @@ describe("SandboxRegistry", () => {
     const session = await sessions.create("qa_user");
     const nomes = await registry.reset(session);
 
-    // "perfil" (estado do perfil, importado pela autenticação), "compras" (estado da compra, importado pelo catálogo), "assinatura" (importada pelo catálogo) , "avaliacoes" (catálogo) e "lista_desejos" (lista de desejos) são registrados na subida; os do teste vêm depois, na ordem de registro.
+    // "perfil" (estado do perfil, importado pela autenticação), "compras" (estado da compra, importado pelo catálogo), "assinatura" (importada pelo catálogo) , "avaliacoes" (catálogo) "lista_desejos" (lista de desejos) e "notificacoes" (notificações) são registrados na subida; os do teste vêm depois, na ordem de registro.
     expect(nomes).toEqual([
       "perfil",
       "compras",
       "assinatura",
       "avaliacoes",
       "lista_desejos",
+      "notificacoes",
       "carrinho",
       "biblioteca",
     ]);
@@ -57,6 +58,7 @@ describe("SandboxRegistry", () => {
           "assinatura",
           "avaliacoes",
           "lista_desejos",
+          "notificacoes",
           "carrinho",
           "biblioteca",
         ],
@@ -86,6 +88,7 @@ describe("SandboxRegistry só com os handlers das áreas", () => {
       "assinatura",
       "avaliacoes",
       "lista_desejos",
+      "notificacoes",
     ]);
     const eventos = await app.get(PrismaService).sessionEvent.findMany({ where: { sessionId: session.id } });
     expect(eventos.map((e) => e.kind)).toEqual(["sandbox_reset"]);

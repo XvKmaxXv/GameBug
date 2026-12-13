@@ -16,6 +16,7 @@ const USUARIOS_TESTE = [
   "rental_bug_user",
   "subscription_bug_user",
   "profile_bug_user",
+  "resilience_bug_user",
   "visual_bug_user",
   "slow_user",
   "flaky_user",

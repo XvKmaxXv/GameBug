@@ -3,6 +3,7 @@ export * from "./catalog";
 export * from "./commerce";
 export * from "./inbox";
 export * from "./profile";
+export * from "./realtime";
 export * from "./rental-dates";
 export * from "./seed";
 export * from "./subscription";

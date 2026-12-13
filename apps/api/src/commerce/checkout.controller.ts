@@ -17,7 +17,11 @@ import type { TestSession } from "@prisma/client";
 import type { Request, Response } from "express";
 import { createZodDto } from "nestjs-zod";
 import { isActive } from "../bugs/active";
-import { ProblemDetailsDto, UNAUTHORIZED_EXAMPLE } from "../common/problem-details.dto";
+import {
+  ApiPagamentoForaResponse,
+  ProblemDetailsDto,
+  UNAUTHORIZED_EXAMPLE,
+} from "../common/problem-details.dto";
 import { ProblemException } from "../common/problem-details.filter";
 import { publicOrigin } from "../common/public-origin";
 import { ENV } from "../config/env.module";
@@ -118,6 +122,7 @@ export class CheckoutController {
   ) {}
 
   @Post()
+  @ApiPagamentoForaResponse()
   @ApiOperation({
     summary: "Finalizar a compra",
     description:
@@ -221,6 +226,9 @@ export class CheckoutController {
     @Req() req: Request,
     @Res({ passthrough: true }) res: Response,
   ): Promise<Order> {
+    // ⚠️ Bug proposital (INC_PEDIDO_FANTASMA): no pagamento_fora, o IncidentMiddleware deixa o checkout chegar
+    // aqui; ele grava um pedido recusado e responde o mesmo 503.
+    if (req.incidente?.pagamentoFora) return this.checkout.pedidoFantasma(session, body);
     if (!key) throw invalidKey(`Informe o cabeçalho ${CHAVE}.`);
     if (key.length > CHAVE_MAX) throw invalidKey(`${CHAVE} pode ter no máximo ${CHAVE_MAX} caracteres.`);
 

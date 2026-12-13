@@ -1,12 +1,14 @@
-import type { GameDetail } from "@gamebug/shared";
+import type { GameDetail, WishlistItem } from "@gamebug/shared";
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { errorMessage } from "@/api/errors";
 import { useAuth } from "@/auth/AuthProvider";
 import { Button } from "@/components/ui/button";
+import { RetryButton } from "@/incidents/RetryButton";
+import { useRetry } from "@/incidents/useRetry";
 import { t } from "@/i18n/pt-BR";
-import { addToWishlist, removeFromWishlist, WISHLIST_KEY } from "./api";
+import { addToWishlist, fetchWishlist, removeFromWishlist, WISHLIST_KEY } from "./api";
 
 /** Botão do detalhe do jogo: põe ou tira o jogo da lista de desejos. Sem data-testid (o detalhe é "sem_nada"). */
 export function WishlistButton({ jogo }: { jogo: GameDetail }) {
@@ -16,11 +18,19 @@ export function WishlistButton({ jogo }: { jogo: GameDetail }) {
   const [naLista, setNaLista] = useState(jogo.na_lista_desejos);
   const [enviando, setEnviando] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
+  // A releitura é a da lista de desejos: é ela que diz se a ação que ficou sem resposta já valeu.
+  const retry = useRetry(() =>
+    client
+      .fetchQuery({ queryKey: WISHLIST_KEY, queryFn: fetchWishlist, staleTime: 0 })
+      .catch(() => undefined),
+  );
+  const { limpar } = retry;
 
   useEffect(() => {
     setNaLista(jogo.na_lista_desejos);
     setErro(null);
-  }, [jogo.id, jogo.na_lista_desejos]);
+    limpar();
+  }, [jogo.id, jogo.na_lista_desejos, limpar]);
 
   // Sessão ainda carregando: não se sabe se é visitante (e se o jogo já está na lista); sem botão por ora.
   if (status === "carregando") return null;
@@ -37,17 +47,29 @@ export function WishlistButton({ jogo }: { jogo: GameDetail }) {
     );
   }
 
-  const alternar = async () => {
+  /** Põe (`colocar`) ou tira o jogo da lista. */
+  const gravar = async (colocar: boolean): Promise<void> => {
     if (enviando) return;
     setEnviando(true);
     setErro(null);
+    retry.limpar();
     try {
-      if (naLista) await removeFromWishlist(jogo.id);
-      else await addToWishlist(jogo.id);
-      setNaLista(!naLista);
+      if (colocar) await addToWishlist(jogo.id);
+      else await removeFromWishlist(jogo.id);
+      setNaLista(colocar);
       void client.invalidateQueries({ queryKey: WISHLIST_KEY });
     } catch (e) {
       setErro(errorMessage(e));
+      retry.falhou(e, async () => {
+        const lista = client.getQueryData<WishlistItem[]>(WISHLIST_KEY);
+        const esta = lista?.some((i) => i.jogo_id === jogo.id);
+        // Relida a lista, a ação que já valeu não é repetida.
+        if (esta === colocar) {
+          setNaLista(colocar);
+          setErro(null);
+          retry.limpar();
+        } else await gravar(colocar);
+      });
     } finally {
       setEnviando(false);
     }
@@ -61,7 +83,7 @@ export function WishlistButton({ jogo }: { jogo: GameDetail }) {
         aria-pressed={naLista}
         aria-disabled={enviando || undefined}
         className="aria-disabled:opacity-50"
-        onClick={() => void alternar()}
+        onClick={() => void gravar(!naLista)}
       >
         {naLista ? t.desejos.naLista : t.desejos.adicionar}
       </Button>
@@ -70,6 +92,7 @@ export function WishlistButton({ jogo }: { jogo: GameDetail }) {
           {erro}
         </p>
       )}
+      {erro && <RetryButton retry={retry} disabled={enviando} />}
     </>
   );
 }

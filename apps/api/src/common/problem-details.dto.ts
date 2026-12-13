@@ -1,3 +1,5 @@
+import { ApiServiceUnavailableResponse, getSchemaPath } from "@nestjs/swagger";
+import { MSG_PAGAMENTO_FORA } from "@gamebug/shared";
 import { createZodDto } from "nestjs-zod";
 import { z } from "zod";
 
@@ -21,3 +23,38 @@ export const UNAUTHORIZED_EXAMPLE = {
   status: 401,
   detail: "Sessão expirada ou inválida.",
 };
+
+/**
+ * 503 das rotas que cobram (checkout, confirmação do Pix, assinatura, cartão, "Pagar agora" e renovação):
+ * é o que elas respondem enquanto um incidente `pagamento_fora` está em andamento.
+ */
+export function ApiPagamentoForaResponse(): MethodDecorator & ClassDecorator {
+  return ApiServiceUnavailableResponse({
+    description:
+      "Pagamento fora do ar (incidente `pagamento_fora` em andamento): nada é cobrado. " +
+      "O `Retry-After` diz em quantos segundos tentar de novo.",
+    headers: {
+      "Retry-After": {
+        description: "Segundos até o fim do incidente.",
+        schema: { type: "integer", example: 30 },
+      },
+    },
+    schema: {
+      allOf: [
+        { $ref: getSchemaPath(ProblemDetailsDto) },
+        {
+          type: "object",
+          required: ["motivo"],
+          properties: { motivo: { type: "string", enum: ["pagamento_fora"] } },
+        },
+      ],
+      example: {
+        type: "about:blank",
+        title: "Serviço indisponível",
+        status: 503,
+        detail: MSG_PAGAMENTO_FORA,
+        motivo: "pagamento_fora",
+      },
+    },
+  });
+}

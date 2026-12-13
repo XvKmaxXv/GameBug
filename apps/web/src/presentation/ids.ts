@@ -24,3 +24,7 @@ export const FRAME_SHIFT = "11c165c5d5a9db04";
 export const HANDLE_PLAIN = "fadf36623d9ce194";
 export const ROW_NEXT = "29d902a8d626f81d";
 export const TABLE_WIDE = "8abdcd97eaec7fea";
+export const REPLAY_ALL = "43abd80a4445cbc5";
+export const LIVE_OFF = "6b9d0c73171aac80";
+export const VIEW_DROP = "7604bdcbdcdd1eb8";
+export const RETRY_MANUAL = "2e2659d3746c7b95";

@@ -11,43 +11,43 @@ datasource db {
 
 /// Sessão de teste: criada a cada login. Guarda o gabarito (bugs ativos) e o relógio próprio.
 model TestSession {
-  id                     String               @id @default(uuid()) @db.Uuid
+  id                     String                @id @default(uuid()) @db.Uuid
   username               String
   seed                   String?
   /// Gabarito da sessão. Nunca é exposto fora do admin.
-  activeBugs             String[]             @map("active_bugs")
+  activeBugs             String[]              @map("active_bugs")
   /// 16 hexadecimais aleatórios, base dos tokens opacos do frontend.
   nonce                  String
   /// Deslocamento do relógio de teste, em segundos (CHECK >= 0 na migração).
-  clockOffsetSeconds     Int                  @default(0) @map("clock_offset_seconds")
-  startedAt              DateTime             @default(now()) @map("started_at") @db.Timestamptz(3)
-  lastSeenAt             DateTime             @map("last_seen_at") @db.Timestamptz(3)
+  clockOffsetSeconds     Int                   @default(0) @map("clock_offset_seconds")
+  startedAt              DateTime              @default(now()) @map("started_at") @db.Timestamptz(3)
+  lastSeenAt             DateTime              @map("last_seen_at") @db.Timestamptz(3)
   /// Conta do cadastro dona da sessão (null para os usuários de teste pré-cadastrados).
-  accountId              String?              @map("account_id") @db.Uuid
-  account                Account?             @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  accountId              String?               @map("account_id") @db.Uuid
+  account                Account?              @relation(fields: [accountId], references: [id], onDelete: Cascade)
   /// Deslocamento do relógio do login (prazos da sessão), em segundos. Só cresce (CHECK >= 0).
-  authClockOffsetSeconds Int                  @default(0) @map("auth_clock_offset_seconds")
+  authClockOffsetSeconds Int                   @default(0) @map("auth_clock_offset_seconds")
   /// Última atividade, na hora do RELÓGIO DO LOGIN.
-  lastActivityAt         DateTime             @default(now()) @map("last_activity_at") @db.Timestamptz(3)
-  revokedAt              DateTime?            @map("revoked_at") @db.Timestamptz(3)
+  lastActivityAt         DateTime              @default(now()) @map("last_activity_at") @db.Timestamptz(3)
+  revokedAt              DateTime?             @map("revoked_at") @db.Timestamptz(3)
   /// logout | inatividade | duracao_maxima | reuso_renovacao | senha_alterada
-  revokeReason           String?              @map("revoke_reason")
+  revokeReason           String?               @map("revoke_reason")
   /// Tentativas de renovação nesta sessão (base do bug de renovação instável).
-  refreshAttempts        Int                  @default(0) @map("refresh_attempts")
+  refreshAttempts        Int                   @default(0) @map("refresh_attempts")
   /// Listagens válidas do catálogo nesta sessão (base do bug de listagem intermitente).
-  catalogListCalls       Int                  @default(0) @map("catalog_list_calls")
+  catalogListCalls       Int                   @default(0) @map("catalog_list_calls")
   /// Avaliações criadas nesta sessão (base do bug de avaliação duplicada).
-  reviewsCreated         Int                  @default(0) @map("reviews_created")
+  reviewsCreated         Int                   @default(0) @map("reviews_created")
   /// Código do cupom aplicado ao carrinho (null = sem cupom).
-  cartCoupon             String?              @map("cart_coupon")
+  cartCoupon             String?               @map("cart_coupon")
   /// Quando o estado inicial da compra foi criado (null = ainda não; o reset volta a null).
-  commerceInitAt         DateTime?            @map("commerce_init_at") @db.Timestamptz(3)
+  commerceInitAt         DateTime?             @map("commerce_init_at") @db.Timestamptz(3)
   /// Último número de pedido usado na sessão (GB-0001, GB-0002...).
-  orderSeq               Int                  @default(0) @map("order_seq")
+  orderSeq               Int                   @default(0) @map("order_seq")
   /// Pedidos pagos com cartão nesta sessão (base de bugs intermitentes do checkout).
-  cardOrdersPaid         Int                  @default(0) @map("card_orders_paid")
+  cardOrdersPaid         Int                   @default(0) @map("card_orders_paid")
   /// Hora REAL até a qual o carrinho fica retido depois de um pagamento (só o CHK_PAGAMENTO_DUPLICADO usa).
-  cartHoldUntil          DateTime?            @map("cart_hold_until") @db.Timestamptz(3)
+  cartHoldUntil          DateTime?             @map("cart_hold_until") @db.Timestamptz(3)
   sessionReviews         SessionReview[]
   cartItems              CartItem[]
   orders                 Order[]
@@ -62,6 +62,10 @@ model TestSession {
   avatar                 SessionAvatar?
   wishlistItems          WishlistItem[]
   wishlistAdditions      WishlistAddition[]
+  /// Último número de sequência de notificação usado na sessão (Etapa 7).
+  notificationSeq        Int                   @default(0) @map("notification_seq")
+  notifications          SessionNotification[]
+  incidents              SessionIncident[]
 
   @@index([username, startedAt])
   @@index([accountId])
@@ -334,6 +338,8 @@ model Order {
   compradorEmail   String         @map("comprador_email")
   /// Cabeçalho Idempotency-Key do checkout (null nos pedidos do estado inicial).
   idempotencyKey   String?        @map("idempotency_key")
+  /// Pedido do estado inicial (GB-0001 a GB-0003 dos usuários de teste): não gera "Pedido confirmado".
+  estadoInicial    Boolean        @default(false) @map("estado_inicial")
   items            OrderItem[]
   libraryEntries   LibraryEntry[]
   couponUses       CouponUse[]
@@ -394,17 +400,19 @@ model CouponUse {
 
 /// Aluguel da sessão. Os instantes seguem o relógio do produto da sessão; `inicio` é o dia de Brasília (AAAA-MM-DD).
 model Rental {
-  id           String        @id @default(uuid()) @db.Uuid
-  sessionId    String        @map("session_id") @db.Uuid
-  session      TestSession   @relation(fields: [sessionId], references: [id], onDelete: Cascade)
-  gameId       Int           @map("game_id")
-  game         Game          @relation(fields: [gameId], references: [id], onDelete: Cascade)
-  inicio       String
-  comecaEm     DateTime      @map("comeca_em") @db.Timestamptz(3)
-  venceEm      DateTime      @map("vence_em") @db.Timestamptz(3)
-  encerradoEm  DateTime?     @map("encerrado_em") @db.Timestamptz(3)
-  createdAt    DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
-  rentalOrders RentalOrder[]
+  id            String        @id @default(uuid()) @db.Uuid
+  sessionId     String        @map("session_id") @db.Uuid
+  session       TestSession   @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  gameId        Int           @map("game_id")
+  game          Game          @relation(fields: [gameId], references: [id], onDelete: Cascade)
+  inicio        String
+  comecaEm      DateTime      @map("comeca_em") @db.Timestamptz(3)
+  venceEm       DateTime      @map("vence_em") @db.Timestamptz(3)
+  encerradoEm   DateTime?     @map("encerrado_em") @db.Timestamptz(3)
+  /// Aluguel do estado inicial (pedido GB-0003). O que já tinha vencido na criação dele não gera aviso.
+  estadoInicial Boolean       @default(false) @map("estado_inicial")
+  createdAt     DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
+  rentalOrders  RentalOrder[]
 
   @@index([sessionId, gameId])
   @@map("rentals")
@@ -551,4 +559,52 @@ model WishlistAddition {
 
   @@index([sessionId, at])
   @@map("wishlist_additions")
+}
+
+/// Notificação da sessão. `chave` é única por sessão (evita duplicar o mesmo aviso); `seq` ordena e
+/// serve de Last-Event-ID na reconexão do canal.
+model SessionNotification {
+  id        String      @id @default(uuid()) @db.Uuid
+  sessionId String      @map("session_id") @db.Uuid
+  session   TestSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  seq       Int
+  chave     String
+  tipo      String
+  titulo    String
+  mensagem  String
+  link      String?
+  /// Hora do relógio do produto da sessão.
+  criadaEm  DateTime    @map("criada_em") @db.Timestamptz(3)
+  lidaEm    DateTime?   @map("lida_em") @db.Timestamptz(3)
+
+  @@unique([sessionId, chave])
+  @@unique([sessionId, seq])
+  @@map("session_notifications")
+}
+
+/// Incidente (queda simulada) da sessão. Horários em hora REAL.
+model SessionIncident {
+  id               String      @id @default(uuid()) @db.Uuid
+  sessionId        String      @map("session_id") @db.Uuid
+  session          TestSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  tipo             String
+  /// comando | surpresa
+  origem           String
+  avisoEm          DateTime?   @map("aviso_em") @db.Timestamptz(3)
+  inicio           DateTime    @db.Timestamptz(3)
+  fim              DateTime    @db.Timestamptz(3)
+  atrasoMs         Int?        @map("atraso_ms")
+  encerradoEm      DateTime?   @map("encerrado_em") @db.Timestamptz(3)
+  avisoPublicado   Boolean     @default(false) @map("aviso_publicado")
+  inicioPublicado  Boolean     @default(false) @map("inicio_publicado")
+  fimPublicado     Boolean     @default(false) @map("fim_publicado")
+  posQuedaAplicado Boolean     @default(false) @map("pos_queda_aplicado")
+  /// A "Manutenção concluída" já foi tratada: gerada, ou dispensada porque a manutenção não chegou a valer.
+  /// Fica gravada aqui (e não só na chave da notificação) para não voltar depois do reset da caixa de areia.
+  concluidaTratada Boolean     @default(false) @map("concluida_tratada")
+  chaveCortada     String?     @map("chave_cortada")
+  createdAt        DateTime    @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@index([sessionId, inicio])
+  @@map("session_incidents")
 }
