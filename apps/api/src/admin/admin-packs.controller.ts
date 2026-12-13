@@ -222,7 +222,7 @@ export class AdminPacksController {
 }
 
 /** O usuário de teste dono de um pacote fixo. Pacote fixo sem dono é erro de configuração (vira 500). */
-function donoDoPacote(donos: readonly { pack: string; username: string }[], nome: string): string {
+function donoDoPacote(donos: readonly { pack: string | null; username: string }[], nome: string): string {
   const dono = donos.find((p) => p.pack === nome);
   if (!dono) throw new Error(`Pacote fixo sem usuário de teste: ${nome}`);
   return dono.username;
