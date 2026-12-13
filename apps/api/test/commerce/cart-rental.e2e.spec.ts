@@ -183,7 +183,7 @@ describe("carrinho com aluguel (qa_user)", () => {
       "Escolha um início em até 30 dias.",
     );
     const vazio = await patch("pista-neon", {});
-    invalido(vazio, "(corpo)", "Informe dias ou inicio.");
+    invalido(vazio, "dias", "Informe dias ou inicio.");
   });
 
   it("renovar o aluguel ativo inicial por 7 dias", async () => {

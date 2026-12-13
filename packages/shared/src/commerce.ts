@@ -139,7 +139,11 @@ export type AddCartItem = z.infer<typeof addCartItemSchema>;
 
 export const patchCartItemSchema = z
   .object({ dias: diasSchema.optional(), inicio: inicioSchema.optional() })
-  .refine((v) => v.dias !== undefined || v.inicio !== undefined, "Informe dias ou inicio.");
+  // O erro vai no campo `dias`, para não sair com o campo vazio "(corpo)".
+  .refine((v) => v.dias !== undefined || v.inicio !== undefined, {
+    message: "Informe dias ou inicio.",
+    path: ["dias"],
+  });
 export type PatchCartItem = z.infer<typeof patchCartItemSchema>;
 
 export const renewSchema = z.object({ dias: diasSchema });

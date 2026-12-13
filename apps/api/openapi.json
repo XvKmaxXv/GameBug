@@ -4959,7 +4959,7 @@
                       "detail": "Os dados enviados são inválidos.",
                       "errors": [
                         {
-                          "campo": "(corpo)",
+                          "campo": "dias",
                           "mensagem": "Informe dias ou inicio."
                         }
                       ],
@@ -4974,7 +4974,7 @@
                 }
               }
             },
-            "description": "`dias` ou `inicio` inválidos, ou corpo sem nenhum dos dois (campo `(corpo)`)."
+            "description": "`dias` ou `inicio` inválidos, ou corpo sem nenhum dos dois (campo `dias`)."
           },
           "429": {
             "content": {
