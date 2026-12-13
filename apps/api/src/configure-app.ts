@@ -6,12 +6,14 @@ import cookieParser from "cookie-parser";
 import helmet from "helmet";
 import { Logger } from "nestjs-pino";
 import { cleanupOpenApiDoc, ZodValidationPipe } from "nestjs-zod";
+import { z } from "zod";
 import { AdminAuthService } from "./admin/admin-auth.service";
 import { ADMIN_COOKIE, adminTokenFrom } from "./admin/admin-cookie";
 import { AdminModule } from "./admin/admin.module";
 import { AppModule } from "./app.module";
 import { ProblemDetailsFilter } from "./common/problem-details.filter";
 import { sendProblem } from "./common/problem-response";
+import { mensagensPtBr } from "./common/zod-pt-br";
 import { ENV } from "./config/env.module";
 import type { Env } from "./config/env";
 
@@ -149,6 +151,8 @@ export function configureApp(app: INestApplication): void {
 
   app.useLogger(app.get(Logger));
   app.setGlobalPrefix("api");
+  // Mensagens padrão do Zod em pt-BR (as dos schemas continuam valendo).
+  z.setErrorMap(mensagensPtBr);
   app.useGlobalPipes(new ZodValidationPipe());
   app.useGlobalFilters(new ProblemDetailsFilter());
 
