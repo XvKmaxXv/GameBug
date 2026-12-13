@@ -39,6 +39,36 @@ Todos os usuários de teste usam a senha `gamebug123`. O `qa_user` é a referên
 | Área do usuário                                         | http://localhost:8180/perfil (regras em [Área do usuário](docs/produto/08-area-do-usuario.md))       |
 | Catálogo de jogos                                       | http://localhost:8180/jogos (regras em [Catálogo](docs/produto/04-catalogo.md))                      |
 
+## Painel admin
+
+O painel do dono do site, fora do treino: mostra o gabarito de cada sessão. Não use durante um treino.
+
+- Endereço: http://localhost:8180/admin
+- Login: usuário `admin` e a senha da `ADMIN_PASSWORD` do `.env`. O login vale por 8 horas, sem renovação.
+- Swagger do admin: http://localhost:8180/api/admin/docs (só depois do login no painel; sem ele, 401). O documento fica versionado em `apps/api/openapi-admin.json`.
+
+| Tela     | Para quê                                                                                                                          |
+| -------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| Sessões  | Lista de sessões com filtros (usuário, seed, datas em Brasília) e o detalhe: bugs ativos, áreas exercitadas, incidentes e eventos |
+| Bugs     | Catálogo de bugs com filtros, a prévia do sorteio do `chaos_user` para uma seed e as seeds conhecidas                             |
+| Pacotes  | Pacotes fixos (só leitura) e pacotes próprios, criados, editados e excluídos aqui                                                 |
+| Usuários | Usuários fixos, usuários próprios (com um pacote; senha `gamebug123`) e as contas cadastradas                                     |
+| Telas    | Política de localizadores: cada tela do site é `com_testid` ou `sem_nada` (só roles, labels e textos)                             |
+| Banco    | Esquema do banco (tabelas e colunas), a conexão e consultas prontas                                                               |
+
+Consultas prontas da tela Banco (as mesmas de `SCHEMA_EXAMPLES`, em `apps/api/src/admin/schema-examples.ts`), para rodar no psql do contêiner com `docker compose exec db psql -U gamebug -d gamebug`:
+
+```sql
+-- Bugs ativos das sessões de uma seed
+SELECT id, username, started_at, active_bugs FROM test_sessions WHERE seed = 'cat-0005' ORDER BY started_at DESC;
+-- Áreas exercitadas por sessão
+SELECT session_id, area, real_at FROM session_events WHERE kind = 'area' ORDER BY session_id, real_at;
+-- Áreas que nenhuma sessão de um usuário exercitou
+SELECT a.area FROM unnest(ARRAY['autenticacao', 'catalogo', 'checkout', 'incidentes', 'notificacoes', 'profile', 'rental', 'subscription']) AS a(area) WHERE NOT EXISTS (SELECT 1 FROM session_events e JOIN test_sessions s ON s.id = e.session_id WHERE s.username = 'chaos_user' AND e.kind = 'area' AND e.area = a.area) ORDER BY a.area;
+```
+
+As **áreas exercitadas** são uma aproximação: a primeira chamada da sessão a uma rota do produto marca a área daquela rota. O login sempre marca `autenticacao` (toda sessão começa por ele). As chamadas que o site faz em toda página (`/api/auth/me`, `/api/session/flags`, `/api/cart`, `/api/notifications` e o canal em tempo real, no GET) não marcam nada. Bugs de frontend contam a área da rota da API que a tela chama.
+
 ## Documentos
 
 - [Documento de design](docs/superpowers/specs/2026-11-28-site-jogos-qa-design.md)

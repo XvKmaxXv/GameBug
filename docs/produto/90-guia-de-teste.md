@@ -1,5 +1,7 @@
 # Guia de teste
 
+Existe um painel do dono do site; ele não faz parte do treino.
+
 Este guia explica as **ferramentas de teste** do GameBug: os usuários disponíveis, a seed, os relógios de teste e o reset. Elas não fazem parte do produto; existem para você montar cenários e testar sem esperar.
 
 ## Usuários de teste

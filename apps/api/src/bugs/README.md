@@ -216,3 +216,9 @@ As seeds de `CHAOS_SEEDS` (em `definitions/catalog.ts`) sorteiam cada bug abaixo
 | `CAT_FILTRO_PRECO_EXCLUSIVO` | `cat-0005` |
 | `CAT_ORDEM_NOTA_DESEMPATE`   | `cat-0002` |
 | `CAT_TOTAL_ERRADO`           | `cat-0005` |
+
+## Painel admin
+
+- **Gabarito de uma sessão:** no painel admin (`/admin`, ver o README da raiz), tela Sessões, abra a sessão: o detalhe lista os bugs ativos, separados entre as áreas que a sessão exercitou e as que não tocou, e diz como reproduzir (usuário, seed ou conta). Pela API: `GET /api/admin/sessions/{id}`, com o cookie `gb_admin`.
+- **Pacotes próprios** ficam no banco (tabela `custom_packs`), criados na tela Pacotes; não entram em `packs.ts`, que guarda só os pacotes fixos. Os usuários próprios (tabela `custom_users`) apontam para um pacote, fixo ou próprio; a mudança no pacote vale no próximo login.
+- **Prévia do `chaos_user`:** a tela Bugs (`GET /api/admin/chaos?seed=<seed>`) usa o mesmo `draw` de `engine.ts` que o login, com o `CHAOS_BUG_COUNT` atual: a prévia é exatamente o que o login com aquela seed sorteia.
