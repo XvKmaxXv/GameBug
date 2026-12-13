@@ -314,3 +314,47 @@ export const adminChaosSchema = z.object({
   ),
 });
 export type AdminChaos = z.infer<typeof adminChaosSchema>;
+
+/** Resposta de `GET /api/admin/screens`: as telas do site e a classe de localizadores de cada uma. */
+export const adminScreensSchema = z.object({
+  telas: z.array(
+    z.object({
+      /** Rota do site (ou um pedaço comum, como `cabecalho`). */
+      rota: z.string(),
+      classificacao: z.enum(["com_testid", "sem_nada"]),
+    }),
+  ),
+});
+export type AdminScreens = z.infer<typeof adminScreensSchema>;
+
+/** Resposta de `GET /api/admin/schema`: tabelas do banco, a conexão (sem a senha) e consultas de exemplo. */
+export const adminSchemaSchema = z.object({
+  tabelas: z.array(
+    z.object({
+      nome: z.string(),
+      /** Comentário `///` do model no schema.prisma. */
+      descricao: z.string().nullable(),
+      colunas: z.array(
+        z.object({
+          nome: z.string(),
+          /** Tipo do PostgreSQL (`format_type`), como `text[]` ou `timestamp(3) with time zone`. */
+          tipo: z.string(),
+          nulo: z.boolean(),
+          /** Expressão do valor padrão, como o PostgreSQL a guarda. */
+          padrao: z.string().nullable(),
+          /** Comentário `///` do campo no schema.prisma. */
+          descricao: z.string().nullable(),
+        }),
+      ),
+    }),
+  ),
+  conexao: z.object({
+    host: z.string(),
+    porta: z.number().int(),
+    banco: z.string(),
+    /** Comando para abrir o psql dentro do contêiner do banco. A senha nunca vem aqui. */
+    comando: z.string(),
+  }),
+  exemplos: z.array(z.object({ titulo: z.string(), sql: z.string() })),
+});
+export type AdminSchema = z.infer<typeof adminSchemaSchema>;

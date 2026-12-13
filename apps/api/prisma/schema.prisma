@@ -246,6 +246,7 @@ model Game {
   @@map("games")
 }
 
+/// Gêneros de cada jogo do catálogo (dados fixos).
 model GameGenre {
   gameId  Int    @map("game_id")
   genreId String @map("genre_id")
@@ -256,6 +257,7 @@ model GameGenre {
   @@map("game_genres")
 }
 
+/// Plataformas de cada jogo do catálogo (dados fixos).
 model GamePlatform {
   gameId     Int      @map("game_id")
   platformId String   @map("platform_id")
