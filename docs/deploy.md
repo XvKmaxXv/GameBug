@@ -98,6 +98,8 @@ sudo ufw enable
 sudo ufw status
 ```
 
+O `sudo ufw enable` pergunta `Proceed with operation (y|n)?`: responda `y`, mas só depois de ter liberado a porta 22 (as linhas acima).
+
 Atualizações de segurança automáticas:
 
 ```bash
