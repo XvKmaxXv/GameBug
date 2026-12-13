@@ -2,7 +2,7 @@ import { type AdminLogin, adminLoginSchema } from "@gamebug/shared";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
-import { Navigate, useSearchParams } from "react-router-dom";
+import { Navigate, useLocation, useSearchParams } from "react-router-dom";
 import { errorMessage } from "@/api/errors";
 import { Button } from "@/components/ui/button";
 import { t } from "@/i18n/pt-BR";
@@ -17,6 +17,7 @@ function destinoSeguro(volta: string | null): string {
 export function AdminLoginPage() {
   const { status, entrar } = useAdminAuth();
   const [params] = useSearchParams();
+  const aviso = (useLocation().state as { aviso?: string } | null)?.aviso;
   const [erro, setErro] = useState<string | null>(null);
   const {
     register,
@@ -49,6 +50,11 @@ export function AdminLoginPage() {
     <div className="min-h-screen bg-slate-900 px-4 py-16 text-slate-100">
       <main className="mx-auto flex max-w-sm flex-col gap-6">
         <h1 className="text-2xl font-bold text-white">{t.admin.login.titulo}</h1>
+        {aviso && (
+          <p role="alert" data-testid="admin-login-aviso" className="text-sm text-amber-300">
+            {aviso}
+          </p>
+        )}
         <form noValidate onSubmit={(e) => void handleSubmit(enviar)(e)} className="flex flex-col gap-4">
           <div className="flex flex-col gap-1">
             <label htmlFor="admin-login-usuario" className="text-sm font-medium">

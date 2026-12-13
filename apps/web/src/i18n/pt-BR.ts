@@ -590,6 +590,7 @@ export const t = {
     navegacao: "Admin",
     menu: "Menu",
     sair: "Sair",
+    sairFalhou: "Não foi possível encerrar a sessão no servidor: ela pode continuar ativa por até 8 horas.",
     links: {
       sessoes: "Sessões",
       bugs: "Bugs",
@@ -724,6 +725,7 @@ export const t = {
       novo: "Novo pacote",
       editarTitulo: (nome: string) => `Editar o pacote ${nome}`,
       nome: "Nome",
+      nomeFixoDica: "O nome não muda na edição.",
       busca: "Busca",
       buscaDica: "Filtra por código e sintoma.",
       selecionados: (n: number) => `${n} ${n === 1 ? "selecionado" : "selecionados"}`,

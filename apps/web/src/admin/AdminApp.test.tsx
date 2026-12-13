@@ -210,6 +210,20 @@ describe("admin: layout", () => {
     expect(await screen.findByRole("heading", { level: 1, name: "Entrar no admin" })).toBeInTheDocument();
   });
 
+  test("Sair com o logout falhando vai ao login e mostra o aviso", async () => {
+    mockViewport(1280);
+    mockApi({
+      "GET /admin/me": { status: 200, body: ME },
+      "POST /admin/logout": problem(502, "Bad Gateway"),
+    });
+    renderAt("/admin/bugs");
+    await userEvent.click(await screen.findByRole("button", { name: "Sair" }));
+    await waitFor(() => expect(local).toBe("/admin/login"));
+    expect(await screen.findByTestId("admin-login-aviso")).toHaveTextContent(
+      "Não foi possível encerrar a sessão no servidor",
+    );
+  });
+
   test("sessão do admin vencida leva ao login", async () => {
     mockViewport(1280);
     mockApi({ "GET /admin/me": { status: 200, body: ME } });

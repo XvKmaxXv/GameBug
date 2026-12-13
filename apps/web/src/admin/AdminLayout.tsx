@@ -29,8 +29,14 @@ export function AdminLayout() {
   useEffect(() => setAberto(false), [location.pathname]);
 
   const sairDoAdmin = async () => {
-    await sair();
-    navigate("/admin/login", { replace: true });
+    let aviso: string | undefined;
+    try {
+      await sair();
+    } catch {
+      // O navegador já esqueceu o login, mas o servidor pode não ter revogado: o admin precisa saber.
+      aviso = t.admin.sairFalhou;
+    }
+    navigate("/admin/login", { replace: true, state: aviso ? { aviso } : undefined });
   };
 
   const navegacao = (
