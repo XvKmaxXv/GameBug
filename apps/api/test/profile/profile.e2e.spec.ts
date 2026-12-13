@@ -108,6 +108,18 @@ describe("perfil e preferências", () => {
     });
   });
 
+  it("preferencias que não é objeto → 422 com mensagem em pt-BR", async () => {
+    const c = await entrar();
+    const r = await c.patch({ preferencias: "x" });
+    expect(r.status).toBe(422);
+    expect(r.body.errors).toEqual([
+      {
+        campo: "preferencias",
+        mensagem: "As preferências precisam ser um objeto com valores true ou false.",
+      },
+    ]);
+  });
+
   it("preferência parcial muda só ela", async () => {
     const c = await entrar();
     const r = await c.patch({ preferencias: { ofertas_email: true } });

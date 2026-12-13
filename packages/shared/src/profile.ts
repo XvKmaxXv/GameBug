@@ -18,6 +18,7 @@ export const BIO_MAX = 160;
 export const NOME_EXIBICAO_INVALIDO = "O nome de exibição precisa ter de 2 a 40 caracteres.";
 export const BIO_LONGA = "A bio pode ter no máximo 160 caracteres.";
 export const PREFERENCIA_INVALIDA = "A preferência precisa ser true ou false.";
+export const PREFERENCIAS_INVALIDAS = "As preferências precisam ser um objeto com valores true ou false.";
 
 const preferencias = z.object({
   ofertas_email: z.boolean(),
@@ -60,12 +61,15 @@ export const updateProfileSchema = z.object({
     .refine((v) => v.trim().length <= BIO_MAX, BIO_LONGA)
     .optional(),
   preferencias: z
-    .object({
-      ofertas_email: z.boolean({ invalid_type_error: PREFERENCIA_INVALIDA }).optional(),
-      avisos: z.boolean({ invalid_type_error: PREFERENCIA_INVALIDA }).optional(),
-      esconder_18: z.boolean({ invalid_type_error: PREFERENCIA_INVALIDA }).optional(),
-      perfil_publico: z.boolean({ invalid_type_error: PREFERENCIA_INVALIDA }).optional(),
-    })
+    .object(
+      {
+        ofertas_email: z.boolean({ invalid_type_error: PREFERENCIA_INVALIDA }).optional(),
+        avisos: z.boolean({ invalid_type_error: PREFERENCIA_INVALIDA }).optional(),
+        esconder_18: z.boolean({ invalid_type_error: PREFERENCIA_INVALIDA }).optional(),
+        perfil_publico: z.boolean({ invalid_type_error: PREFERENCIA_INVALIDA }).optional(),
+      },
+      { invalid_type_error: PREFERENCIAS_INVALIDAS },
+    )
     .optional(),
 });
 export type UpdateProfile = z.infer<typeof updateProfileSchema>;

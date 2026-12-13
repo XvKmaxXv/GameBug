@@ -56,6 +56,12 @@ function suite(nome: string, env: Record<string, string>, ligado: boolean) {
       expect((await listar("estrela-de-ferro", undefined, { pagina: 2 })).body.itens).toHaveLength(1);
     });
 
+    it.each(["pagina", "tamanho"])("%s não numérico → 422 com mensagem em pt-BR", async (campo) => {
+      const r = await listar("estrela-de-ferro", undefined, { [campo]: "abc" });
+      expect(r.status).toBe(422);
+      expect(r.body.errors).toEqual([{ campo, mensagem: `${campo} precisa ser um número inteiro` }]);
+    });
+
     it("criar: 201, aparece só para esta sessão, no topo, e muda a nota dela", async () => {
       const qa = await login(server, "qa_user");
       const outra = await login(server, "qa_user");

@@ -143,12 +143,12 @@ export type ReviewsPage = z.infer<typeof reviewsPageSchema>;
 
 export const reviewsQuerySchema = z.object({
   pagina: z.coerce
-    .number()
+    .number({ invalid_type_error: "pagina precisa ser um número inteiro" })
     .int("pagina precisa ser um número inteiro")
     .min(1, "pagina começa em 1")
     .default(1),
   tamanho: z.coerce
-    .number()
+    .number({ invalid_type_error: "tamanho precisa ser um número inteiro" })
     .int("tamanho precisa ser um número inteiro")
     .min(1, "tamanho vai de 1 a 48")
     .max(48, "tamanho vai de 1 a 48")
