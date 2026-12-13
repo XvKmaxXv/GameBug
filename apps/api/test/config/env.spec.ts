@@ -90,6 +90,13 @@ describe("loadEnv", () => {
     ).not.toThrow();
   });
 
+  it("production recusa a senha de exemplo TROQUE do banco", () => {
+    const prod = { ...base, APP_ENV: "production" };
+    expect(() =>
+      loadEnv({ ...prod, DATABASE_URL: "postgresql://gamebug:TROQUE-senha-do-banco@db:5432/gamebug" }),
+    ).toThrow(/DATABASE_URL: valor de exemplo; troque antes de publicar/);
+  });
+
   it("proxy e limites: padrões e valor inválido", () => {
     expect(loadEnv(base)).toMatchObject({
       TRUST_PROXY_HOPS: 1,

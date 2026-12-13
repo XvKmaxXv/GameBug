@@ -63,7 +63,8 @@ export const envSchema = z
       }
     }
     try {
-      if (new URL(env.DATABASE_URL).password === "gamebug") {
+      const senha = decodeURIComponent(new URL(env.DATABASE_URL).password);
+      if (senha === "gamebug" || EXEMPLO.test(senha)) {
         ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["DATABASE_URL"], message: MENSAGEM_EXEMPLO });
       }
     } catch {
