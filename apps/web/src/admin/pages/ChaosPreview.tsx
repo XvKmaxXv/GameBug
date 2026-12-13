@@ -1,6 +1,6 @@
 import type { AdminChaos } from "@gamebug/shared";
 import { type FormEvent, useState } from "react";
-import { errorMessage } from "@/api/errors";
+import { errorMessage, fieldErrors } from "@/api/errors";
 import { Button } from "@/components/ui/button";
 import { inputClass } from "@/components/Field";
 import { t } from "@/i18n/pt-BR";
@@ -25,7 +25,7 @@ export function ChaosPreview() {
       setResultado(await adminFetch<AdminChaos>(`/chaos?seed=${encodeURIComponent(seed)}`));
     } catch (falha) {
       setResultado(null);
-      setErro(errorMessage(falha));
+      setErro(fieldErrors(falha).seed ?? errorMessage(falha));
     } finally {
       setCarregando(false);
     }

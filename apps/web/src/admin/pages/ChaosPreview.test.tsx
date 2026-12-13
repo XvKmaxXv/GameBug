@@ -76,6 +76,19 @@ describe("admin: prévia do chaos_user", () => {
     expect(screen.queryByTestId("admin-chaos-resultado")).not.toBeInTheDocument();
   });
 
+  test("um 422 com erro de campo mostra a mensagem da seed, não o detail genérico", async () => {
+    mockApi({
+      "GET /admin/chaos?seed=": problem(422, "Os dados enviados são inválidos.", [
+        { campo: "seed", mensagem: "Seed inválida: use de 1 a 32 caracteres." },
+      ]),
+    });
+    render(<ChaosPreview />);
+    await userEvent.click(screen.getByRole("button", { name: "Ver sorteio" }));
+    const erro = await screen.findByTestId("admin-chaos-erro");
+    expect(erro).toHaveTextContent("Seed inválida: use de 1 a 32 caracteres.");
+    expect(erro).not.toHaveTextContent("Os dados enviados");
+  });
+
   test("bugs_enabled false mostra o aviso", async () => {
     mockApi({ "GET /admin/chaos?seed=cat-0005": chaos(false) });
     await verSorteio("cat-0005");
