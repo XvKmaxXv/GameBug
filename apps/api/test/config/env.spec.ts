@@ -24,6 +24,23 @@ describe("loadEnv", () => {
   it("falha com CHAOS_BUG_COUNT negativo", () =>
     expect(() => loadEnv({ ...base, CHAOS_BUG_COUNT: "-1" })).toThrow(/CHAOS_BUG_COUNT/));
 
+  it.each(["", "0x10", "1e3", " 5", "5.0", "+5"])(
+    "inteiros aceitam só dígitos decimais (recusa %j)",
+    (valor) => {
+      expect(() => loadEnv({ ...base, PORT: valor })).toThrow(/PORT: inteiro maior ou igual a 1/);
+      expect(() => loadEnv({ ...base, CHAOS_BUG_COUNT: valor })).toThrow(
+        /CHAOS_BUG_COUNT: inteiro maior ou igual a 0/,
+      );
+    },
+  );
+
+  it("inteiro decimal válido é aceito", () => {
+    expect(loadEnv({ ...base, PORT: "8080", CHAOS_BUG_COUNT: "0" })).toMatchObject({
+      PORT: 8080,
+      CHAOS_BUG_COUNT: 0,
+    });
+  });
+
   it("lista todas as variáveis inválidas de uma vez", () => {
     const { SECRET_KEY: _s, ADMIN_PASSWORD: _a, ...sem } = base;
     let mensagem = "";

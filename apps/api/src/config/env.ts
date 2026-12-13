@@ -5,13 +5,16 @@ const booleanFromString = z
   .default("true")
   .transform((v) => v === "true");
 
+/** Só dígitos decimais: `Number()` aceitaria também "", "0x10" e "1e3". */
+const DECIMAL = /^\d+$/;
+
 const intFromString = (min: number, fallback: number) =>
   z
     .string()
     .default(String(fallback))
     .transform((v, ctx) => {
-      const n = Number(v);
-      if (!Number.isInteger(n) || n < min) {
+      const n = DECIMAL.test(v) ? Number(v) : NaN;
+      if (!Number.isSafeInteger(n) || n < min) {
         ctx.addIssue({ code: z.ZodIssueCode.custom, message: `inteiro maior ou igual a ${min}` });
         return z.NEVER;
       }
