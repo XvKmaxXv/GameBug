@@ -85,6 +85,26 @@ describe("Swagger do admin", () => {
         expect(() => new Script(r.text)).not.toThrow();
       }
       expect(admin.text).toContain("/api/admin/bugs");
+      expect(publico.text).not.toContain("/api/admin");
+    });
+
+    it("o openapi.yaml público não cita /api/admin", async () => {
+      const r = await request(server).get("/api/openapi.yaml");
+      expect(r.status).toBe(200);
+      expect(r.text).not.toContain("/api/admin");
+    });
+
+    it("as docs do admin liberadas pelo portão vão com Cache-Control: no-store", async () => {
+      for (const path of [
+        "/api/admin/docs",
+        "/api/admin/docs/swagger-ui-init.js",
+        "/api/admin/openapi.json",
+        "/api/admin/openapi.yaml",
+      ]) {
+        const r = await request(server).get(path).set("Cookie", cookie);
+        expect(r.status, path).toBe(200);
+        expect(r.headers["cache-control"], path).toBe("no-store");
+      }
     });
 
     it("o /api/admin/docs-json padrão do Swagger não existe", async () => {
