@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { seedSchema } from "./seed";
+import { INCIDENT_TYPES } from "./realtime";
 
 /** Login errado do admin (mesma mensagem para usuário e senha). */
 export const MSG_ADMIN_CREDENCIAL = "Usuário ou senha inválidos.";
@@ -258,3 +259,58 @@ export const adminSessionDetailSchema = adminSessionRowSchema.extend({
 });
 export type AdminSessionDetail = z.infer<typeof adminSessionDetailSchema>;
 export type AdminUserKind = AdminSessionDetail["tipo_usuario"];
+
+/** Um bug do catálogo, como o admin o vê. */
+export const adminBugSchema = z.object({
+  codigo: z.string(),
+  area: z.string(),
+  tipo: z.string(),
+  severidade: z.string(),
+  descricao: z.string(),
+  sintoma: z.string(),
+  frontend: z.boolean(),
+  escopo: z.enum(["sessao", "conta"]),
+  /** Pacotes que contêm o bug: os fixos (na ordem dos pacotes), depois os próprios (por nome). */
+  pacotes: z.array(z.string()),
+});
+export type AdminBug = z.infer<typeof adminBugSchema>;
+
+/** Resposta de `GET /api/admin/bugs`. */
+export const adminBugsSchema = z.object({
+  /** Tamanho do catálogo. */
+  total: z.number().int(),
+  /** Bugs que o sorteio do `chaos_user` pode escolher (escopo sessão). */
+  sorteaveis: z.number().int(),
+  itens: z.array(adminBugSchema),
+  seeds_conhecidas: z.object({
+    /** As seeds só valem com `CHAOS_BUG_COUNT` igual a 5. */
+    valem: z.boolean(),
+    chaos_bug_count: z.number().int(),
+    itens: z.array(z.object({ codigo: z.string(), seed: z.string() })),
+  }),
+});
+export type AdminBugs = z.infer<typeof adminBugsSchema>;
+
+/** Query de `GET /api/admin/chaos`. */
+export const adminChaosQuerySchema = z.object({ seed: seedSchema });
+export type AdminChaosQuery = z.infer<typeof adminChaosQuerySchema>;
+
+/** Resposta de `GET /api/admin/chaos`: o que o `chaos_user` recebe com a seed. */
+export const adminChaosSchema = z.object({
+  seed: z.string(),
+  chaos_bug_count: z.number().int(),
+  /** Com `false` o login não dá bugs; `bugs` mostra o sorteio mesmo assim. */
+  bugs_enabled: z.boolean(),
+  bugs: z.array(adminBugSchema),
+  /** Surpresas sorteadas, em segundos desde o login (hora real). */
+  surpresas: z.array(
+    z.object({
+      tipo: z.enum(INCIDENT_TYPES),
+      aviso_segundos: z.number().nullable(),
+      inicio_segundos: z.number(),
+      fim_segundos: z.number(),
+      atraso_ms: z.number().int().nullable(),
+    }),
+  ),
+});
+export type AdminChaos = z.infer<typeof adminChaosSchema>;

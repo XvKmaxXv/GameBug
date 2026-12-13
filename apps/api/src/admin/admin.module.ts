@@ -2,6 +2,8 @@ import { Module } from "@nestjs/common";
 import { IncidentsModule } from "../incidents/incidents.module";
 import { SessionsModule } from "../sessions/sessions.module";
 import { UsersModule } from "../users/users.module";
+import { AdminBugsController } from "./admin-bugs.controller";
+import { AdminBugsService } from "./admin-bugs.service";
 import { AdminAuthController } from "./admin-auth.controller";
 import { AdminPacksController } from "./admin-packs.controller";
 import { AdminSessionsController } from "./admin-sessions.controller";
@@ -16,8 +18,14 @@ import { AdminGuard } from "./admin.guard";
  */
 @Module({
   imports: [IncidentsModule, SessionsModule, UsersModule],
-  controllers: [AdminAuthController, AdminPacksController, AdminUsersController, AdminSessionsController],
-  providers: [AdminAuthService, AdminGuard, AdminSessionsService],
+  controllers: [
+    AdminAuthController,
+    AdminPacksController,
+    AdminUsersController,
+    AdminSessionsController,
+    AdminBugsController,
+  ],
+  providers: [AdminAuthService, AdminGuard, AdminSessionsService, AdminBugsService],
   exports: [AdminAuthService, AdminGuard],
 })
 export class AdminModule {}
