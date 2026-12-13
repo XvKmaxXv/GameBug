@@ -121,7 +121,7 @@ export class AdminUsersController {
   })
   @ApiUnprocessableEntityResponse({
     description:
-      "Corpo inválido (nome fora do padrão `^[a-z][a-z0-9_]{2,29}$`, campos ausentes ou a mais) ou pacote " +
+      "Corpo inválido (nome fora do padrão: 3 a 30 caracteres, uma letra minúscula e depois minúsculas, dígitos ou `_`; campos ausentes ou a mais) ou pacote " +
       "inexistente (campo `pacote`).",
     type: ProblemDetailsDto,
     example: problem(422, msgAdminPacoteDoUsuario("nao_tem"), {

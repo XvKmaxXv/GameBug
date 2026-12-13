@@ -1,3 +1,4 @@
+import { Script } from "node:vm";
 import type { INestApplication } from "@nestjs/common";
 import { MSG_ADMIN_LOGIN } from "@gamebug/shared";
 import request from "supertest";
@@ -72,6 +73,18 @@ describe("Swagger do admin", () => {
       const r = await request(server).get("/api/admin/docs/swagger-ui-init.js");
       expect(r.status).toBe(401);
       expect(r.text).not.toContain("/api/admin/bugs");
+    });
+
+    // O @nestjs/swagger embute o documento no init com String.replace: um "$`" ou "$'" numa
+    // descrição vira um padrão especial e quebra o JavaScript (a página do Swagger fica em branco).
+    it("o swagger-ui-init.js do admin e o do público são JavaScript válido", async () => {
+      const admin = await request(server).get("/api/admin/docs/swagger-ui-init.js").set("Cookie", cookie);
+      const publico = await request(server).get("/api/docs/swagger-ui-init.js");
+      for (const r of [admin, publico]) {
+        expect(r.status).toBe(200);
+        expect(() => new Script(r.text)).not.toThrow();
+      }
+      expect(admin.text).toContain("/api/admin/bugs");
     });
 
     it("o /api/admin/docs-json padrão do Swagger não existe", async () => {

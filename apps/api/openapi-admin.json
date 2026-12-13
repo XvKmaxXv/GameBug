@@ -1603,7 +1603,7 @@
                 }
               }
             },
-            "description": "Corpo inválido: nome fora do padrão (`^[a-z][a-z0-9_]{2,29}$`), lista vazia ou com mais de 74 bugs, campos a mais, ou um bug repetido, inexistente ou fora do escopo de sessão (o primeiro, na ordem da lista)."
+            "description": "Corpo inválido: nome fora do padrão (3 a 30 caracteres: uma letra minúscula e depois minúsculas, dígitos ou `_`), lista vazia ou com mais de 74 bugs, campos a mais, ou um bug repetido, inexistente ou fora do escopo de sessão (o primeiro, na ordem da lista)."
           }
         },
         "security": [
@@ -1857,7 +1857,7 @@
                 }
               }
             },
-            "description": "Corpo inválido: nome fora do padrão (`^[a-z][a-z0-9_]{2,29}$`), lista vazia ou com mais de 74 bugs, campos a mais, ou um bug repetido, inexistente ou fora do escopo de sessão (o primeiro, na ordem da lista)."
+            "description": "Corpo inválido: nome fora do padrão (3 a 30 caracteres: uma letra minúscula e depois minúsculas, dígitos ou `_`), lista vazia ou com mais de 74 bugs, campos a mais, ou um bug repetido, inexistente ou fora do escopo de sessão (o primeiro, na ordem da lista)."
           }
         },
         "security": [
@@ -2421,7 +2421,7 @@
                 }
               }
             },
-            "description": "Corpo inválido (nome fora do padrão `^[a-z][a-z0-9_]{2,29}$`, campos ausentes ou a mais) ou pacote inexistente (campo `pacote`)."
+            "description": "Corpo inválido (nome fora do padrão: 3 a 30 caracteres, uma letra minúscula e depois minúsculas, dígitos ou `_`; campos ausentes ou a mais) ou pacote inexistente (campo `pacote`)."
           }
         },
         "security": [
