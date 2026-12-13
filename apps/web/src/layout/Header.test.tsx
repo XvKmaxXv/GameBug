@@ -78,6 +78,7 @@ describe("Header", () => {
     await userEvent.click(botao);
     const menu = await screen.findByRole("menu");
     expect(within(menu).getByTestId("header-usuario")).toHaveTextContent("Fulana de Tal");
+    expect(within(menu).getByText("qa_user")).toBeInTheDocument();
     expect(
       within(menu)
         .getAllByRole("menuitem")

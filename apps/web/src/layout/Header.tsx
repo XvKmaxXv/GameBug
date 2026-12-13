@@ -115,7 +115,10 @@ function UserArea({ vertical }: { vertical: boolean }) {
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end">
           <DropdownMenuLabel>
-            <span data-testid="header-usuario">{nome}</span>
+            <span data-testid="header-usuario" className="block">
+              {nome}
+            </span>
+            <span className="block text-xs font-normal text-slate-400">{me.usuario.login}</span>
           </DropdownMenuLabel>
           <DropdownMenuSeparator />
           {itensConta.map((i) => (
