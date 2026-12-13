@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Backup do banco do GameBug: pg_dump compactado e datado em backups/gamebug-AAAA-MM-DD-HHMM.sql.gz.
+# Backup do banco do GameBug: pg_dump compactado e datado em backups/gamebug-AAAA-MM-DD-HHMMSS.sql.gz.
 # Uso (local):              ./scripts/backup.sh
 # Uso (modo publicação):    COMPOSE_FILES="docker-compose.yml docker-compose.prod.yml" ./scripts/backup.sh
 # O docker compose também respeita COMPOSE_PROJECT_NAME e COMPOSE_ENV_FILES, se definidos.
@@ -13,7 +13,7 @@ for arquivo in ${COMPOSE_FILES:-docker-compose.yml}; do
 done
 
 mkdir -p backups
-destino="backups/gamebug-$(date +%Y-%m-%d-%H%M).sql.gz"
+destino="backups/gamebug-$(date +%Y-%m-%d-%H%M%S).sql.gz"
 parcial="${destino}.parcial"
 trap 'rm -f "$parcial"' EXIT
 

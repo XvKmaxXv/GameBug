@@ -26,6 +26,8 @@ case "$BASE" in
   https://localhost | https://localhost:*) opcoes+=(-k) ;;
 esac
 req() { curl "${opcoes[@]}" "$@"; }
+# Escapa \ e " para interpolar um valor dentro de um texto JSON.
+json() { local v="${1//\\/\\\\}"; printf '%s' "${v//\"/\\\"}"; }
 
 echo "Esperando ${BASE}/api/health (até 90 s)..."
 ok=""
@@ -54,7 +56,7 @@ echo "ok: página inicial"
 
 # Login do qa_user e /api/auth/me com o token.
 login=$(req -f -H 'content-type: application/json' \
-  -d '{"usuario":"qa_user","senha":"'"${TEST_USERS_PASSWORD:-gamebug123}"'"}' "${BASE}/api/auth/login") || {
+  -d '{"usuario":"qa_user","senha":"'"$(json "${TEST_USERS_PASSWORD:-gamebug123}")"'"}' "${BASE}/api/auth/login") || {
   echo "FALHOU: login do qa_user não respondeu 200"
   exit 1
 }
@@ -71,11 +73,11 @@ echo "ok: login do qa_user e /api/auth/me"
 
 # Login admin: o cookie gb_admin precisa sair com Secure. A segunda tentativa forja X-Forwarded-Proto: http;
 # o Caddy sobrescreve o cabeçalho com o protocolo real, então o cookie continua Secure.
-corpo_admin='{"usuario":"admin","senha":"'"${ADMIN_PASSWORD}"'"}'
+corpo_admin='{"usuario":"admin","senha":"'"$(json "$ADMIN_PASSWORD")"'"}'
 for forjado in "" "X-Forwarded-Proto: http"; do
   extra=()
   [ -n "$forjado" ] && extra=(-H "$forjado")
-  resposta=$(req -D - -o /dev/null -H 'content-type: application/json' "${extra[@]}" -d "$corpo_admin" \
+  resposta=$(req -D - -o /dev/null -H 'content-type: application/json' ${extra[@]+"${extra[@]}"} -d "$corpo_admin" \
     "${BASE}/api/admin/login")
   if ! grep -qi '^HTTP/[0-9.]* 200' <<<"$resposta"; then
     echo "FALHOU: login admin${forjado:+ (com ${forjado})} não respondeu 200"
@@ -118,18 +120,24 @@ urls=()
 for _ in $(seq 1 $((LIMITE_LOGIN + 1))); do
   urls+=("${BASE}/api/auth/login" -o /dev/null)
 done
-codigos=$(req -m 120 -H 'content-type: application/json' -d "$corpo_errado" \
-  -w '%{http_code} %header{retry-after}\n' "${urls[@]}")
+codigos=$(req -m 120 -H 'content-type: application/json' -d "$corpo_errado" -w '%{http_code}\n' "${urls[@]}")
 primeiro=$(grep -n '^429' <<<"$codigos" | head -1 || true)
 if [ -z "$primeiro" ]; then
-  echo "FALHOU: $((LIMITE_LOGIN + 1)) logins errados e nenhum 429 (códigos: $(cut -d' ' -f1 <<<"$codigos" | sort | uniq -c | tr -s ' \n' ' '))"
+  echo "FALHOU: $((LIMITE_LOGIN + 1)) logins errados e nenhum 429 (códigos: $(sort <<<"$codigos" | uniq -c | tr -s ' \n' ' '))"
   exit 1
 fi
 tentativa=${primeiro%%:*}
-retry=$(cut -d' ' -f2 <<<"${primeiro#*:}" | tr -d '\r')
+# O IP continua bloqueado: mais uma tentativa traz o 429 com os cabeçalhos.
+resposta=$(req -D - -o /dev/null -H 'content-type: application/json' -d "$corpo_errado" "${BASE}/api/auth/login")
+if ! grep -qi '^HTTP/[0-9.]* 429' <<<"$resposta"; then
+  echo "FALHOU: depois do 429, a tentativa seguinte deveria continuar 429"
+  echo "$resposta" | head -5
+  exit 1
+fi
+retry=$(grep -i '^retry-after:' <<<"$resposta" | head -1 | sed 's/^[^:]*: *//' | tr -d '\r')
 if ! [ "${retry:-0}" -ge 1 ] 2>/dev/null; then
   echo "FALHOU: 429 sem Retry-After válido (veio '${retry}')"
   exit 1
 fi
-echo "ok: 429 com Retry-After: ${retry} na tentativa ${tentativa}"
+echo "ok: 429 na tentativa ${tentativa}, com Retry-After: ${retry}"
 echo "smoke-prod OK"
