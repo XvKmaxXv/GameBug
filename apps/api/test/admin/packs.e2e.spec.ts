@@ -2,6 +2,7 @@ import type { INestApplication } from "@nestjs/common";
 import { MSG_ADMIN_LOGIN } from "@gamebug/shared";
 import request from "supertest";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { CATALOG } from "../../src/bugs/catalog";
 import { PACKS } from "../../src/bugs/packs";
 import { PrismaService } from "../../src/prisma/prisma.service";
 import { createTestApp } from "../helpers/create-test-app";
@@ -98,6 +99,19 @@ describe("admin: pacotes de bugs", () => {
     // O corpo vem antes do conflito de nome.
     expect((await post({ nome: "checkout", bugs: ["NAO_EXISTE"] })).status).toBe(422);
     expect(await prisma.customPack.count()).toBe(0);
+  });
+
+  it("o limite é de 74 bugs: 74 → 201; 75 → 422 pela lista cheia", async () => {
+    const todos = CATALOG.drawableCodes();
+    expect(todos).toHaveLength(74);
+    const ok = await post({ nome: "todos_bugs", bugs: todos });
+    expect(ok.status, ok.text).toBe(201);
+    expect(ok.body.bugs).toHaveLength(74);
+
+    const demais = await post({ nome: "bugs_demais", bugs: [...todos, "AUTH_EMAIL_DUPLICADO"] });
+    expect(demais.status).toBe(422);
+    expect((demais.body.errors as { campo: string }[]).map((e) => e.campo)).toContain("bugs");
+    expect(await prisma.customPack.count()).toBe(1);
   });
 
   it("PUT troca os bugs; fixo → 403; inexistente → 404; corpo inválido → 422", async () => {
