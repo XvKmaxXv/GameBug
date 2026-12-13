@@ -2,6 +2,9 @@ import type { INestApplication } from "@nestjs/common";
 import request from "supertest";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { hashPassword } from "../../src/auth/passwords";
+import { CATALOG } from "../../src/bugs/catalog";
+import { draw } from "../../src/bugs/engine";
+import { PACKS } from "../../src/bugs/packs";
 import { PrismaService } from "../../src/prisma/prisma.service";
 import { createTestApp } from "../helpers/create-test-app";
 import { truncateAll } from "../helpers/db";
@@ -131,5 +134,61 @@ describe("POST /api/auth/login", () => {
       .post("/api/auth/login")
       .send({ usuario: "p2@exemplo.test", senha: "x1234567" });
     expect(r.status).toBe(401);
+  });
+});
+
+describe("POST /api/auth/login: usuários fixos e próprios", () => {
+  let app: INestApplication;
+  let prisma: PrismaService;
+  let server: ReturnType<INestApplication["getHttpServer"]>;
+
+  beforeAll(async () => {
+    app = await createTestApp();
+    prisma = app.get(PrismaService);
+    server = app.getHttpServer();
+  });
+  afterAll(async () => app.close());
+  beforeEach(async () => truncateAll(prisma));
+
+  it("com um usuário próprio cadastrado, os fixos continuam iguais", async () => {
+    await prisma.customPack.create({ data: { name: "meu_pacote", bugs: ["CAT_BUSCA_LENTA"] } });
+    await prisma.customUser.create({ data: { username: "cenario_1", pack: "meu_pacote" } });
+
+    const chaos = await login(server, "chaos_user", { seed: "suite-01" });
+    expect(await prisma.testSession.findUniqueOrThrow({ where: { id: chaos.sessionId } })).toMatchObject({
+      seed: "suite-01",
+      activeBugs: draw("suite-01", CATALOG.drawableCodes(), 5),
+    });
+    const checkout = await login(server, "checkout_bug_user", { seed: "abc" });
+    expect(await prisma.testSession.findUniqueOrThrow({ where: { id: checkout.sessionId } })).toMatchObject({
+      seed: null,
+      activeBugs: [...PACKS.checkout].sort(),
+    });
+    const qa = await login(server, "qa_user");
+    expect((await prisma.testSession.findUniqueOrThrow({ where: { id: qa.sessionId } })).activeBugs).toEqual(
+      [],
+    );
+  });
+});
+
+describe("POST /api/auth/login: usuário próprio com BUGS_ENABLED=false", () => {
+  let app: INestApplication;
+  let prisma: PrismaService;
+
+  beforeAll(async () => {
+    app = await createTestApp({ env: { BUGS_ENABLED: "false" } });
+    prisma = app.get(PrismaService);
+  });
+  afterAll(async () => app.close());
+  beforeEach(async () => truncateAll(prisma));
+
+  it("entra sem bugs", async () => {
+    await prisma.customUser.create({ data: { username: "cenario_1", pack: "rental" } });
+    const l = await login(app.getHttpServer(), "cenario_1");
+    expect(await prisma.testSession.findUniqueOrThrow({ where: { id: l.sessionId } })).toMatchObject({
+      username: "cenario_1",
+      seed: null,
+      activeBugs: [],
+    });
   });
 });

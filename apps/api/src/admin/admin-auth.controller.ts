@@ -15,14 +15,13 @@ import {
   adminLoginSchema,
   adminMeSchema,
   MSG_ADMIN_CREDENCIAL,
-  MSG_ADMIN_LOGIN,
   MSG_ADMIN_TENTATIVAS,
 } from "@gamebug/shared";
 import type { Request, Response } from "express";
 import { createZodDto } from "nestjs-zod";
 import { ProblemDetailsDto } from "../common/problem-details.dto";
-import { PROBLEM_TITLES } from "../common/problem-details.filter";
 import { AdminAuthService, AdminTentativasException } from "./admin-auth.service";
+import { problem, SEM_LOGIN } from "./admin-docs";
 import { clearAdminCookie, setAdminCookie } from "./admin-cookie";
 import { AdminGuard } from "./admin.guard";
 
@@ -30,19 +29,6 @@ class AdminLoginDto extends createZodDto(adminLoginSchema) {}
 class AdminMeDto extends createZodDto(adminMeSchema) {}
 
 const ME_EXAMPLE: AdminMe = { usuario: "admin", expira_em: "2026-01-10T20:00:00.000Z" };
-
-const problem = (status: number, detail: string) => ({
-  type: "about:blank",
-  title: PROBLEM_TITLES[status],
-  status,
-  detail,
-});
-
-const SEM_LOGIN = {
-  description: "Sem o cookie `gb_admin` válido (ausente, vencido, revogado ou um token do produto).",
-  type: ProblemDetailsDto,
-  example: problem(401, MSG_ADMIN_LOGIN),
-};
 
 const me = (expiraEm: Date): AdminMe => ({ usuario: "admin", expira_em: expiraEm.toISOString() });
 

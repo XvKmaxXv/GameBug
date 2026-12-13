@@ -11,6 +11,7 @@ import type { Env } from "../config/env";
 import { PrismaService } from "../prisma/prisma.service";
 import { ProfileState } from "../profile/profile-state";
 import { SESSAO_INVALIDA, SessionsService } from "../sessions/sessions.service";
+import { CustomUsersService } from "../users/custom-users.service";
 import { PROFILES } from "../users/profiles";
 import { AccessTokenService } from "./access-tokens";
 import { verifyPassword } from "./passwords";
@@ -42,6 +43,7 @@ export class AuthService {
     private readonly refreshTokens: RefreshTokenService,
     private readonly accounts: AccountsService,
     private readonly profile: ProfileState,
+    private readonly customUsers: CustomUsersService,
   ) {}
 
   async login(usuario: string, senha: string, seed?: string): Promise<IssuedTokens> {
@@ -54,9 +56,16 @@ export class AuthService {
       session = await this.sessions.createForAccount(account);
     } else {
       // Usuários de teste: nome exato (Object.hasOwn barra "constructor" e afins) e a senha comum.
-      if (!Object.hasOwn(PROFILES, usuario) || !sameText(senha, this.env.TEST_USERS_PASSWORD))
-        throw invalido();
-      session = await this.sessions.create(usuario, seed);
+      const senhaComum = sameText(senha, this.env.TEST_USERS_PASSWORD);
+      if (Object.hasOwn(PROFILES, usuario)) {
+        if (!senhaComum) throw invalido();
+        session = await this.sessions.create(usuario, seed);
+      } else {
+        // Usuário próprio (criado no admin): os bugs atuais do pacote dele; a seed é ignorada.
+        const bugs = await this.customUsers.loginBugs(usuario);
+        if (!bugs || !senhaComum) throw invalido();
+        session = await this.sessions.createForCustomUser(usuario, bugs);
+      }
     }
     return this.issue(session, await this.refreshTokens.issue(session.id));
   }

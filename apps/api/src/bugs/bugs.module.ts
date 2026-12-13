@@ -1,21 +1,21 @@
 // ⚠️ Os desvios deste módulo são PROPOSITAIS (gabarito do treino de QA): não corrija, não remova, não "limpe".
 import { Global, Inject, Module, type OnModuleInit } from "@nestjs/common";
 import { BugCatalog, CATALOG } from "./catalog";
-import { PACKS, type PackName, validatePacks } from "./packs";
+import { CustomPacksService } from "./custom-packs.service";
+import { PACKS, validatePacks } from "./packs";
+import { BUG_CATALOG, BUG_PACKS, type BugPacks } from "./tokens";
 
-/** Tokens de injeção do catálogo e dos pacotes (os testes podem substituí-los). */
-export const BUG_CATALOG = Symbol("BUG_CATALOG");
-export const BUG_PACKS = Symbol("BUG_PACKS");
-
-export type BugPacks = Readonly<Record<PackName, readonly string[]>>;
+// Os tokens ficam num arquivo à parte (o CustomPacksService também os usa, sem import circular).
+export { BUG_CATALOG, BUG_PACKS, type BugPacks } from "./tokens";
 
 @Global()
 @Module({
   providers: [
     { provide: BUG_CATALOG, useValue: CATALOG },
     { provide: BUG_PACKS, useValue: PACKS },
+    CustomPacksService,
   ],
-  exports: [BUG_CATALOG, BUG_PACKS],
+  exports: [BUG_CATALOG, BUG_PACKS, CustomPacksService],
 })
 export class BugsModule implements OnModuleInit {
   constructor(

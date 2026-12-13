@@ -23,6 +23,7 @@ import { SessionFlagsModule } from "./session-flags/session-flags.module";
 import { SessionsModule } from "./sessions/sessions.module";
 import { SubscriptionModule } from "./subscription/subscription.module";
 import { TestToolsModule } from "./test-tools/test-tools.module";
+import { UsersModule } from "./users/users.module";
 import { WishlistModule } from "./wishlist/wishlist.module";
 
 function canResolve(id: string): boolean {
@@ -55,6 +56,7 @@ function canResolve(id: string): boolean {
     HealthModule,
     BugsModule,
     SessionsModule,
+    UsersModule,
     AuthModule,
     AccountsModule,
     CatalogModule,

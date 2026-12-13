@@ -18,7 +18,8 @@ import { InvalidSeedError, UnknownProfileError } from "./errors";
 /** Detalhe de todo 401 de sessão (guard e renovação). */
 export const SESSAO_INVALIDA = "Sessão expirada ou inválida.";
 
-export type RevokeReason = "logout" | "inatividade" | "duracao_maxima" | "reuso_renovacao" | "senha_alterada";
+export type RevokeReason =
+  "logout" | "inatividade" | "duracao_maxima" | "reuso_renovacao" | "senha_alterada" | "usuario_removido";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -100,6 +101,24 @@ export class SessionsService {
       data: {
         username: account.email,
         accountId: account.id,
+        seed: null,
+        activeBugs,
+        nonce: randomBytes(8).toString("hex"),
+        lastSeenAt: new Date(),
+        events: { create: loginAreaEvent() },
+      },
+    });
+  }
+
+  /**
+   * Sessão de um usuário de teste próprio (criado no admin): os bugs atuais do pacote dele, sem seed (a seed
+   * informada no login é ignorada, como nos usuários de pacote fixo) e sem incidentes de surpresa.
+   */
+  createForCustomUser(username: string, bugs: readonly string[]): Promise<TestSession> {
+    const activeBugs = this.env.BUGS_ENABLED ? [...bugs].sort() : [];
+    return this.prisma.testSession.create({
+      data: {
+        username,
         seed: null,
         activeBugs,
         nonce: randomBytes(8).toString("hex"),
