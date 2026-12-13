@@ -132,7 +132,7 @@ export class AdminPacksController {
     return {
       fixos: Object.keys(this.fixedPacks).map((nome) => ({
         nome,
-        usuario: donos.find((p) => p.pack === nome)!.username,
+        usuario: donoDoPacote(donos, nome),
         bugs: [...this.fixedPacks[nome as keyof BugPacks]].sort(),
       })),
       proprios: proprios.map((p) => view(p, usuarios.get(p.name) ?? [])),
@@ -219,6 +219,13 @@ export class AdminPacksController {
     for (const u of await this.users.list()) map.set(u.pack, [...(map.get(u.pack) ?? []), u.username]);
     return map;
   }
+}
+
+/** O usuário de teste dono de um pacote fixo. Pacote fixo sem dono é erro de configuração (vira 500). */
+function donoDoPacote(donos: readonly { pack: string; username: string }[], nome: string): string {
+  const dono = donos.find((p) => p.pack === nome);
+  if (!dono) throw new Error(`Pacote fixo sem usuário de teste: ${nome}`);
+  return dono.username;
 }
 
 function view(pack: CustomPack, usuarios: string[]): AdminCustomPack {
