@@ -1,9 +1,12 @@
+/** Classe de uma tela na política de localizadores. */
+export type LocatorClass = "com_testid" | "sem_nada";
+
 /**
  * Registro interno da política de localizadores (design geral, seção 5.5): cada tela é "com_testid" ou
  * "sem_nada". Não aparece na documentação pública. Telas "sem_nada" continuam acessíveis
  * (roles, labels e textos), mas não têm nenhum data-testid.
  */
-export const LOCATOR_POLICY: Readonly<Record<string, "com_testid" | "sem_nada">> = {
+export const LOCATOR_POLICY: Readonly<Record<string, LocatorClass>> = {
   "/login": "com_testid",
   "/cadastro": "com_testid",
   cabecalho: "com_testid",
