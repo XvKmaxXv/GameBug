@@ -3,6 +3,9 @@ import { AdminAuthProvider } from "./AdminAuthProvider";
 import { AdminLayout } from "./AdminLayout";
 import { AdminLoginPage } from "./pages/AdminLoginPage";
 import { AdminNotFoundPage } from "./pages/AdminNotFoundPage";
+import { BugsPage } from "./pages/BugsPage";
+import { SessionDetailPage } from "./pages/SessionDetailPage";
+import { SessionsPage } from "./pages/SessionsPage";
 import { RequireAdmin } from "./RequireAdmin";
 import { useNoIndex } from "./useNoIndex";
 
@@ -21,6 +24,9 @@ export default function AdminApp() {
           }
         >
           <Route index element={<Navigate to="sessoes" replace />} />
+          <Route path="sessoes" element={<SessionsPage />} />
+          <Route path="sessoes/:id" element={<SessionDetailPage />} />
+          <Route path="bugs" element={<BugsPage />} />
           <Route path="*" element={<AdminNotFoundPage />} />
         </Route>
       </Routes>
