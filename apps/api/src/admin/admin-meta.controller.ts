@@ -21,6 +21,7 @@ import { SEM_LOGIN } from "./admin-docs";
 import { AdminGuard } from "./admin.guard";
 import { SCHEMA_EXAMPLES } from "./schema-examples";
 import { connectionInfo, schemaTables } from "./schema-info";
+import { SemLimite } from "../rate-limit/login-limit.decorator";
 
 class AdminScreensDto extends createZodDto(adminScreensSchema) {}
 class AdminSchemaDto extends createZodDto(adminSchemaSchema) {}
@@ -28,6 +29,7 @@ class AdminSchemaDto extends createZodDto(adminSchemaSchema) {}
 @ApiTags("Admin")
 @ApiCookieAuth("admin")
 @UseGuards(AdminGuard)
+@SemLimite()
 @Controller("admin")
 export class AdminMetaController {
   constructor(

@@ -49,6 +49,7 @@ import { CustomUsersService } from "../users/custom-users.service";
 import { PROFILES } from "../users/profiles";
 import { problem, SEM_LOGIN } from "./admin-docs";
 import { AdminGuard } from "./admin.guard";
+import { SemLimite } from "../rate-limit/login-limit.decorator";
 
 class AdminPackCreateDto extends createZodDto(adminPackCreateSchema) {}
 class AdminPackUpdateDto extends createZodDto(adminPackUpdateSchema) {}
@@ -100,6 +101,7 @@ const NOME_PARAM = { name: "nome", description: "Nome do pacote próprio.", exam
 @ApiTags("Admin")
 @ApiCookieAuth("admin")
 @UseGuards(AdminGuard)
+@SemLimite()
 @Controller("admin/packs")
 export class AdminPacksController {
   constructor(

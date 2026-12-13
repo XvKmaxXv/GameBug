@@ -102,6 +102,7 @@ Nem no `fora_do_ar`, nem na `manutencao`:
 - **Reset:** `POST /api/test/reset` e `POST /api/test/clock/reset` **não mexem** em incidentes nem na agenda de surpresas.
 - **Canal e inatividade:** abrir o canal conta como uma requisição (marca atividade uma vez). O canal aberto **não** mantém a sessão viva: a cada 5 s ele confere se a sessão continua válida (sem marcar atividade) e se fecha quando ela foi revogada, venceu a inatividade ou a duração máxima. O token de acesso vencer com o canal aberto não fecha o canal.
 - **Evento ao vivo:** o canal manda `incidente` ao começar e ao acabar cada incidente, quando o canal está aberto. No `fora_do_ar`, o canal cai, e a volta se percebe na reconexão.
+- **Limite de requisições do site publicado:** o efeito do incidente vem **antes** do limite de requisições por IP. Uma requisição respondida com 503 pelo incidente não conta no limite. Na `lentidao`, o 429 do limite chega depois do atraso. Rodando localmente, o limite fica desligado.
 
 ### Incidentes sob comando
 

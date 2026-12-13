@@ -26,6 +26,7 @@ import { ProblemException } from "../common/problem-details.filter";
 import { problem, SEM_LOGIN } from "./admin-docs";
 import { AdminGuard } from "./admin.guard";
 import { AdminSessionsService } from "./admin-sessions.service";
+import { SemLimite } from "../rate-limit/login-limit.decorator";
 
 class AdminSessionPageDto extends createZodDto(adminSessionPageSchema) {}
 class AdminSessionDetailDto extends createZodDto(adminSessionDetailSchema) {}
@@ -87,6 +88,7 @@ const DETAIL_EXAMPLE: AdminSessionDetail = {
 @ApiTags("Admin")
 @ApiCookieAuth("admin")
 @UseGuards(AdminGuard)
+@SemLimite()
 @Controller("admin/sessions")
 export class AdminSessionsController {
   constructor(private readonly sessions: AdminSessionsService) {}

@@ -24,6 +24,7 @@ import { AdminAuthService, AdminTentativasException } from "./admin-auth.service
 import { problem, SEM_LOGIN } from "./admin-docs";
 import { clearAdminCookie, setAdminCookie } from "./admin-cookie";
 import { AdminGuard } from "./admin.guard";
+import { SemLimite } from "../rate-limit/login-limit.decorator";
 
 class AdminLoginDto extends createZodDto(adminLoginSchema) {}
 class AdminMeDto extends createZodDto(adminMeSchema) {}
@@ -33,6 +34,7 @@ const ME_EXAMPLE: AdminMe = { usuario: "admin", expira_em: "2026-01-10T20:00:00.
 const me = (expiraEm: Date): AdminMe => ({ usuario: "admin", expira_em: expiraEm.toISOString() });
 
 @ApiTags("Admin")
+@SemLimite()
 @Controller("admin")
 export class AdminAuthController {
   constructor(private readonly auth: AdminAuthService) {}
