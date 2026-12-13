@@ -134,7 +134,7 @@ if ! grep -qi '^HTTP/[0-9.]* 429' <<<"$resposta"; then
   echo "$resposta" | head -5
   exit 1
 fi
-retry=$(grep -i '^retry-after:' <<<"$resposta" | head -1 | sed 's/^[^:]*: *//' | tr -d '\r')
+retry=$(grep -i '^retry-after:' <<<"$resposta" | head -1 | sed 's/^[^:]*: *//' | tr -d '\r' || true)
 if ! [ "${retry:-0}" -ge 1 ] 2>/dev/null; then
   echo "FALHOU: 429 sem Retry-After válido (veio '${retry}')"
   exit 1
