@@ -113,8 +113,13 @@ export function configureApp(app: INestApplication): void {
   app.useGlobalPipes(new ZodValidationPipe());
   app.useGlobalFilters(new ProblemDetailsFilter());
 
-  const http = app.getHttpAdapter().getInstance() as { disable(setting: string): void };
+  const http = app.getHttpAdapter().getInstance() as {
+    disable(setting: string): void;
+    set(key: string, value: unknown): void;
+  };
   http.disable("x-powered-by");
+  // IP e protocolo reais: só os N últimos saltos de X-Forwarded-* são confiáveis (0 = ignora os cabeçalhos).
+  http.set("trust proxy", env.TRUST_PROXY_HOPS);
 
   // ReDoc: página própria, com CSP que libera só o script do ReDoc (CDN) e os workers dele.
   app.use(

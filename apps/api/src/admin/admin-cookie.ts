@@ -5,9 +5,9 @@ export const ADMIN_COOKIE = "gb_admin";
 /** Validade do login do admin: 8 horas em hora real, sem renovação. */
 export const ADMIN_TOKEN_MS = 8 * 3_600_000;
 
-/** Origem https: o nginx repassa o protocolo do navegador no `X-Forwarded-Proto`. */
+/** Origem https: `req.secure` já considera o `X-Forwarded-Proto` só dos saltos confiáveis (trust proxy). */
 function isHttps(req: Request): boolean {
-  return req.secure || req.headers["x-forwarded-proto"] === "https";
+  return req.secure;
 }
 
 function options(req: Request): CookieOptions {

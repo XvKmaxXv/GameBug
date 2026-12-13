@@ -48,6 +48,12 @@ export const envSchema = z
     SESSION_MAX_HOURS: intFromString(1, 2),
     /** Senha comum dos usuários de teste pré-cadastrados (aparece na tela de login). */
     TEST_USERS_PASSWORD: z.string().min(8, "mínimo de 8 caracteres").default("gamebug123"),
+    /** Quantos proxies confiáveis ficam na frente da API (define o IP real e o protocolo). */
+    TRUST_PROXY_HOPS: intFromString(0, 1),
+    /** Limite de requisições por IP por minuto. 0 = desligado. */
+    RATE_LIMIT_PER_MINUTE: intFromString(0, 0),
+    /** Limite por IP por minuto das rotas de login e cadastro. 0 = desligado. */
+    RATE_LIMIT_LOGIN_PER_MINUTE: intFromString(0, 0),
   })
   .superRefine((env, ctx) => {
     if (env.APP_ENV !== "production") return;
@@ -55,6 +61,13 @@ export const envSchema = z
       if (EXEMPLO.test(env[key])) {
         ctx.addIssue({ code: z.ZodIssueCode.custom, path: [key], message: MENSAGEM_EXEMPLO });
       }
+    }
+    try {
+      if (new URL(env.DATABASE_URL).password === "gamebug") {
+        ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["DATABASE_URL"], message: MENSAGEM_EXEMPLO });
+      }
+    } catch {
+      // URL inválida: já reportada pelo próprio campo.
     }
   });
 
