@@ -139,6 +139,8 @@ describe("admin: pacotes", () => {
     const nome = await screen.findByTestId("admin-pacote-nome");
     expect(nome).toHaveValue("meu_pacote");
     expect(nome).toHaveAttribute("readonly");
+    expect(nome).toHaveClass("read-only:text-slate-400");
+    expect(nome).toHaveAccessibleDescription("O nome não muda na edição.");
     expect(screen.getByRole("checkbox", { name: /CAT_BUSCA_VAZIA/ })).toBeChecked();
     await userEvent.click(screen.getByRole("checkbox", { name: /CHK_TOTAL_CENTAVO/ }));
     await userEvent.click(screen.getByTestId("admin-pacote-salvar"));

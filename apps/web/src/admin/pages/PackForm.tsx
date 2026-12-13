@@ -5,6 +5,7 @@ import { errorMessage } from "@/api/errors";
 import { Button } from "@/components/ui/button";
 import { inputClass } from "@/components/Field";
 import { t } from "@/i18n/pt-BR";
+import { cn } from "@/lib/utils";
 import { adminFetch, adminPost, adminPut } from "../api";
 
 /** Sem diferenciar maiúsculas nem acentos. */
@@ -103,11 +104,20 @@ export function PackForm({ pacote, onSalvo, onCancelar }: PackFormProps) {
             id="admin-pacote-nome"
             data-testid="admin-pacote-nome"
             autoComplete="off"
-            className={inputClass}
+            className={cn(
+              inputClass,
+              "read-only:cursor-default read-only:border-slate-800 read-only:text-slate-400",
+            )}
             value={nome}
             readOnly={pacote !== undefined}
+            aria-describedby={pacote ? "admin-pacote-nome-dica" : undefined}
             onChange={(e) => setNome(e.target.value)}
           />
+          {pacote && (
+            <p id="admin-pacote-nome-dica" className="text-xs text-slate-400">
+              {t.admin.pacotes.nomeFixoDica}
+            </p>
+          )}
         </div>
         <div className="flex flex-col gap-1">
           <label htmlFor="admin-pacote-busca" className="text-sm font-medium">
