@@ -3,11 +3,12 @@ import { APP_INTERCEPTOR } from "@nestjs/core";
 import { LoggerModule } from "nestjs-pino";
 import { EnvModule, ENV } from "./config/env.module";
 import type { Env } from "./config/env";
-import { HealthController } from "./health/health.controller";
 import { AccountsModule } from "./accounts/accounts.module";
+import { AdminModule } from "./admin/admin.module";
 import { AuthModule } from "./auth/auth.module";
 import { CatalogModule } from "./catalog/catalog.module";
 import { CommerceModule } from "./commerce/commerce.module";
+import { HealthModule } from "./health/health.module";
 import { BugsModule } from "./bugs/bugs.module";
 import { IncidentMiddleware } from "./incidents/incident.middleware";
 import { IncidentsModule } from "./incidents/incidents.module";
@@ -49,6 +50,7 @@ function canResolve(id: string): boolean {
       }),
     }),
     PrismaModule,
+    HealthModule,
     BugsModule,
     SessionsModule,
     AuthModule,
@@ -63,8 +65,8 @@ function canResolve(id: string): boolean {
     IncidentsModule,
     NotificationsModule,
     SessionFlagsModule,
+    AdminModule,
   ],
-  controllers: [HealthController],
   // Depois de cada ação que altera dados, as notificações são calculadas e vão para o canal em tempo real.
   providers: [{ provide: APP_INTERCEPTOR, useClass: SyncAfterMutationInterceptor }],
 })

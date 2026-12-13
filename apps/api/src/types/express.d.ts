@@ -7,6 +7,8 @@ declare global {
       session?: TestSession;
       /** Posto pelo IncidentMiddleware quando o checkout segue durante o `pagamento_fora` (INC_PEDIDO_FANTASMA). */
       incidente?: { pagamentoFora: true };
+      /** Login do admin, posto pelo AdminGuard (o `jti` serve ao logout). */
+      admin?: { jti: string; expiraEm: Date };
     }
   }
 }

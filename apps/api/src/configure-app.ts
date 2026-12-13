@@ -1,10 +1,12 @@
-import type { INestApplication } from "@nestjs/common";
+import type { INestApplication, Type } from "@nestjs/common";
 import { DocumentBuilder, type OpenAPIObject, SwaggerModule } from "@nestjs/swagger";
 import type { Request, Response } from "express";
 import cookieParser from "cookie-parser";
 import helmet from "helmet";
 import { Logger } from "nestjs-pino";
 import { cleanupOpenApiDoc, ZodValidationPipe } from "nestjs-zod";
+import { AdminModule } from "./admin/admin.module";
+import { AppModule } from "./app.module";
 import { ProblemDetailsFilter } from "./common/problem-details.filter";
 import { ENV } from "./config/env.module";
 import type { Env } from "./config/env";
@@ -36,6 +38,12 @@ const SWAGGER_PATH = "api/docs";
 const OPENAPI_PATH = "/api/openapi.json";
 const REDOC_VERSION = "2.5.0";
 
+/** Módulos do produto: os imports do AppModule que são classe (os dinâmicos não têm rotas), menos o admin. */
+export function publicModules(): Type[] {
+  const imports = (Reflect.getMetadata("imports", AppModule) ?? []) as unknown[];
+  return imports.filter((m): m is Type => typeof m === "function" && m !== AdminModule);
+}
+
 /** Documento OpenAPI público (sem as rotas de admin). Reutilizado pelo export do snapshot. */
 export function buildOpenApiDocument(app: INestApplication): OpenAPIObject {
   const builder = new DocumentBuilder()
@@ -50,7 +58,9 @@ export function buildOpenApiDocument(app: INestApplication): OpenAPIObject {
     .setVersion("0.1.0")
     .addBearerAuth({ type: "http", scheme: "bearer", bearerFormat: "JWT" }, "bearer");
   for (const tag of OPENAPI_TAGS) builder.addTag(tag.name, tag.description);
-  return cleanupOpenApiDoc(SwaggerModule.createDocument(app, builder.build()));
+  return cleanupOpenApiDoc(
+    SwaggerModule.createDocument(app, builder.build(), { include: publicModules(), deepScanRoutes: true }),
+  );
 }
 
 function redocHtml(): string {
