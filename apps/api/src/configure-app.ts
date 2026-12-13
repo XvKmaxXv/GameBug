@@ -150,10 +150,12 @@ export function configureApp(app: INestApplication): void {
     [`/${ADMIN_SWAGGER_PATH}`, `/${ADMIN_OPENAPI_PATH}`, `/${ADMIN_OPENAPI_YAML_PATH}`],
     (req: Request, res: Response, next: NextFunction) => {
       const token = adminTokenFrom(req);
-      void (token ? adminAuth.verify(token) : Promise.resolve(null)).then(
-        (claims) => (claims ? next() : sendProblem(res, 401, MSG_ADMIN_LOGIN)),
-        next,
-      );
+      void (token ? adminAuth.verify(token) : Promise.resolve(null)).then((claims) => {
+        if (!claims) return sendProblem(res, 401, MSG_ADMIN_LOGIN);
+        // As docs revelam o gabarito: o navegador não guarda cópia (nem para o botão Voltar após o logout).
+        res.setHeader("Cache-Control", "no-store");
+        next();
+      }, next);
     },
   );
 

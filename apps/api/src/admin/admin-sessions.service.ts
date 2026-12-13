@@ -11,6 +11,7 @@ import {
   MSG_ADMIN_SESSAO_NAO_ENCONTRADA,
 } from "@gamebug/shared";
 import type { Prisma, TestSession } from "@prisma/client";
+import { AUTH_BUG_DOMAIN } from "../bugs/active";
 import { CATALOG } from "../bugs/catalog";
 import { ProblemException } from "../common/problem-details.filter";
 import { REAL_NOW, type RealNow } from "../common/real-now";
@@ -132,7 +133,9 @@ export class AdminSessionsService {
         tipo_usuario: tipoUsuario,
         usuario: s.username,
         seed: s.seed,
-        contaComBugs: bugsConta.length > 0,
+        // Pelo domínio do e-mail (a regra do cadastro), não pelos bugs ativos: com BUGS_ENABLED=false
+        // a conta @auth-bug.test continua sendo dessas.
+        contaComBugs: s.username.trim().toLowerCase().endsWith(AUTH_BUG_DOMAIN),
       }),
     };
   }
