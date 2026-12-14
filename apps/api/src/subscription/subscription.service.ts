@@ -82,6 +82,7 @@ export interface PlanAccess {
 export const ATRASO_ASSINAR_MS = 6000;
 
 const reais = (centavos: number) => centavos / 100;
+const CATCH_UP_TIMEOUT_MS = 30_000;
 const numeroCobranca = (seq: number) => `AS-${String(seq).padStart(4, "0")}`;
 const diaDoMes = (dia: string) => Number(dia.slice(8, 10));
 const final4 = (numero: string) => numero.replace(/ /g, "").slice(-4);
@@ -190,7 +191,10 @@ export class SubscriptionService implements OnModuleInit {
    * ou null se não havia assinatura não encerrada.
    */
   async catchUp(session: TestSession, db?: Prisma.TransactionClient): Promise<SubscriptionRow | null> {
-    if (!db) return this.prisma.$transaction((tx) => this.catchUp(session, tx));
+    // O avanço máximo do relógio (10 anos) dá até ~120 renovações, cerca de 0,5 s; o tempo maior que o padrão
+    // (5 s) é folga para uma máquina lenta, e não um P2028 (500) no meio do alcance.
+    if (!db)
+      return this.prisma.$transaction((tx) => this.catchUp(session, tx), { timeout: CATCH_UP_TIMEOUT_MS });
     const [travada] = await db.$queryRaw<{ id: string }[]>`
       SELECT id FROM subscriptions
       WHERE session_id = ${session.id}::uuid AND status <> 'encerrada'
