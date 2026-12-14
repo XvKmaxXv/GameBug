@@ -156,6 +156,26 @@ describe("GamesPage", () => {
     expect(screen.getByTestId("jogos-ordem")).toHaveValue("nota");
   });
 
+  test("valores inválidos na URL são ignorados e a lista aparece", async () => {
+    const f = api(30);
+    renderComAuth(
+      <GamesPage />,
+      {},
+      "/jogos?genero=ACAO&genero=rpg&plataforma=xbox&preco_max=500&busca=" + "a".repeat(81),
+    );
+    await waitFor(() => expect(cards()).toHaveLength(12));
+    for (const u of chamadasGames(f)) {
+      expect(u).not.toContain("genero=ACAO");
+      expect(u).not.toContain("plataforma=");
+      expect(u).not.toContain("preco_max=");
+      expect(u).not.toContain("busca=");
+    }
+    expect(chamadasGames(f).at(-1)).toContain("genero=rpg");
+    expect(screen.getByTestId("jogos-plataforma")).toHaveValue("");
+    expect(screen.getByRole("slider", { name: "Preço até" })).toHaveAttribute("aria-valuenow", "300");
+    expect(screen.queryByTestId("jogos-erro")).toBeNull();
+  });
+
   test("marcar gênero e escolher plataforma refazem a lista", async () => {
     const f = api(30);
     renderComAuth(<GamesPage />, {}, "/jogos");
