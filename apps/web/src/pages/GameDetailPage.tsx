@@ -369,9 +369,47 @@ function SecaoAvaliacoes({
   );
 }
 
-/** "Comprar": adiciona ao carrinho e avisa; vira "No carrinho" ou "Na sua biblioteca" quando for o caso. */
-function BotaoComprar({ jogo, logado }: { jogo: GameDetail; logado: boolean }) {
+/**
+ * Botão de quem ainda não está logado: leva ao login e volta ao jogo. Enquanto a sessão carrega, fica
+ * inativo (ainda não se sabe se a pessoa está logada).
+ */
+function BotaoParaLogin({
+  jogo,
+  rotulo,
+  sessaoCarregando,
+}: {
+  jogo: GameDetail;
+  rotulo: string;
+  sessaoCarregando: boolean;
+}) {
   const navigate = useNavigate();
+  return (
+    <Button
+      type="button"
+      aria-disabled={sessaoCarregando || undefined}
+      className="aria-disabled:pointer-events-none aria-disabled:opacity-50"
+      onClick={() => {
+        if (!sessaoCarregando) navigate(`/login?volta=${encodeURIComponent(`/jogos/${jogo.slug}`)}`);
+      }}
+    >
+      {rotulo}
+    </Button>
+  );
+}
+
+/**
+ * "Comprar": adiciona ao carrinho e avisa; vira "No carrinho" ou "Na sua biblioteca" quando for o caso.
+ * Fica inativo até o carrinho carregar, para não adicionar um jogo que já está nele.
+ */
+function BotaoComprar({
+  jogo,
+  logado,
+  sessaoCarregando,
+}: {
+  jogo: GameDetail;
+  logado: boolean;
+  sessaoCarregando: boolean;
+}) {
   const carrinho = useCart();
   const client = useQueryClient();
   const retry = useRetry();
@@ -381,14 +419,7 @@ function BotaoComprar({ jogo, logado }: { jogo: GameDetail; logado: boolean }) {
   useEffect(() => setAviso(null), [jogo.slug]);
 
   if (!logado) {
-    return (
-      <Button
-        type="button"
-        onClick={() => navigate(`/login?volta=${encodeURIComponent(`/jogos/${jogo.slug}`)}`)}
-      >
-        {t.detalhe.comprar}
-      </Button>
-    );
+    return <BotaoParaLogin jogo={jogo} rotulo={t.detalhe.comprar} sessaoCarregando={sessaoCarregando} />;
   }
 
   const noCarrinho = carrinho.data?.itens.some((i) => i.jogo_id === jogo.id) ?? false;
@@ -421,7 +452,7 @@ function BotaoComprar({ jogo, logado }: { jogo: GameDetail; logado: boolean }) {
       : enviando
         ? t.detalhe.adicionando
         : t.detalhe.comprar;
-  const inativo = jogo.na_biblioteca || noCarrinho || enviando;
+  const inativo = jogo.na_biblioteca || noCarrinho || enviando || carrinho.isPending;
   const botao: ReactNode = (
     <Button
       type="button"
@@ -461,34 +492,28 @@ function BotaoComprar({ jogo, logado }: { jogo: GameDetail; logado: boolean }) {
 function BotaoAlugar({
   jogo,
   logado,
+  sessaoCarregando,
   aberto,
   onAlternar,
 }: {
   jogo: GameDetail;
   logado: boolean;
+  sessaoCarregando: boolean;
   aberto: boolean;
   onAlternar: () => void;
 }) {
-  const navigate = useNavigate();
   const carrinho = useCart();
   const dica = useId();
 
   if (!logado) {
-    return (
-      <Button
-        type="button"
-        onClick={() => navigate(`/login?volta=${encodeURIComponent(`/jogos/${jogo.slug}`)}`)}
-      >
-        {t.detalhe.alugar}
-      </Button>
-    );
+    return <BotaoParaLogin jogo={jogo} rotulo={t.detalhe.alugar} sessaoCarregando={sessaoCarregando} />;
   }
 
   const item = carrinho.data?.itens.find((i) => i.jogo_id === jogo.id);
   const comoCompra = item?.tipo === "compra";
   const comoAluguel = item?.tipo === "aluguel";
   const incluso = jogo.incluso_na_assinatura;
-  const inativo = jogo.na_biblioteca || comoCompra || comoAluguel || incluso;
+  const inativo = jogo.na_biblioteca || comoCompra || comoAluguel || incluso || carrinho.isPending;
 
   return (
     <>
@@ -524,6 +549,7 @@ function Detalhe({
 }) {
   const { status } = useAuth();
   const logado = status === "logado";
+  const sessaoCarregando = status === "carregando";
   const capa = useCoverSlug(jogo.slug);
   const diasRestantes =
     logado && jogo.promocao_termina_em && agora
@@ -622,11 +648,12 @@ function Detalhe({
             )}
 
             <div className="mt-2 flex flex-wrap gap-3">
-              <BotaoComprar jogo={jogo} logado={logado} />
+              <BotaoComprar jogo={jogo} logado={logado} sessaoCarregando={sessaoCarregando} />
               <WishlistButton jogo={jogo} />
               <BotaoAlugar
                 jogo={jogo}
                 logado={logado}
+                sessaoCarregando={sessaoCarregando}
                 aberto={painel}
                 onAlternar={() => setPainel((p) => !p)}
               />

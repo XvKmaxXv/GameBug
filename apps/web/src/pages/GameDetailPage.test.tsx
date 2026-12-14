@@ -56,6 +56,8 @@ interface Opcoes {
   comoAluguel?: boolean;
   /** `POST /library/7/play` responde 200. */
   jogar?: boolean;
+  /** Segura a resposta do carrinho até `soltarCarrinho()`. */
+  segurarCarrinho?: boolean;
 }
 
 const carrinho = (ids: number[]) => cart(ids.map((id) => ({ id, slug: "farol-de-cobre", preco: 89.9 })));
@@ -64,10 +66,15 @@ function api(o: Opcoes = {}) {
   const lista: Review[] = Array.from({ length: o.avaliacoes ?? 7 }, (_, i) => avaliacao(i + 1));
   let soltar = () => {};
   const segura = o.segurarAvaliacoes ? new Promise<void>((r) => (soltar = r)) : Promise.resolve();
+  let soltarCarrinho = () => {};
+  const seguraCarrinho = o.segurarCarrinho
+    ? new Promise<void>((r) => (soltarCarrinho = r))
+    : Promise.resolve();
   let itensCarrinho = o.noCarrinho ? [7] : [];
   const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
     const u = new URL(url, "http://x");
     if (u.pathname === "/api/cart") {
+      await seguraCarrinho;
       const c = carrinho(itensCarrinho);
       if (o.comoAluguel)
         c.itens = [
@@ -135,7 +142,7 @@ function api(o: Opcoes = {}) {
     return json(404, { type: "about:blank", title: "Não encontrado", status: 404, detail: "" });
   });
   vi.stubGlobal("fetch", fetchMock);
-  return { fetchMock, soltar: () => soltar() };
+  return { fetchMock, soltar: () => soltar(), soltarCarrinho: () => soltarCarrinho() };
 }
 
 function LocalizacaoAtual() {
@@ -227,6 +234,41 @@ describe("GameDetailPage", () => {
     expect(noCarrinho).toHaveFocus();
     const post = fetchMock.mock.calls.find(([u]) => u === "/api/cart/items");
     expect(JSON.parse((post?.[1] as RequestInit).body as string)).toEqual({ jogo_id: 7 });
+  });
+
+  test("Comprar fica inativo até o carrinho carregar; o jogo que já está nele não é adicionado de novo", async () => {
+    const { fetchMock, soltarCarrinho } = api({ noCarrinho: true, segurarCarrinho: true });
+    abrir(logado);
+    const comprar = await screen.findByRole("button", { name: "Comprar" });
+    expect(comprar).toHaveAttribute("aria-disabled", "true");
+    await userEvent.click(comprar);
+    expect(fetchMock.mock.calls.some(([u]) => u === "/api/cart/items")).toBe(false);
+    await act(async () => {
+      soltarCarrinho();
+      await Promise.resolve();
+    });
+    expect(await screen.findByRole("button", { name: "No carrinho" })).toHaveAttribute(
+      "aria-disabled",
+      "true",
+    );
+  });
+
+  test("sessão ainda carregando: Comprar e Alugar ficam inativos e não levam ao login", async () => {
+    api();
+    renderComAuth(
+      <Routes>
+        <Route path="/jogos/:slug" element={<GameDetailPage />} />
+        <Route path="/login" element={<LocalizacaoAtual />} />
+      </Routes>,
+      { status: "carregando" },
+      "/jogos/farol-de-cobre",
+    );
+    const comprar = await screen.findByRole("button", { name: "Comprar" });
+    expect(comprar).toHaveAttribute("aria-disabled", "true");
+    expect(screen.getByRole("button", { name: "Alugar" })).toHaveAttribute("aria-disabled", "true");
+    await userEvent.click(comprar);
+    await userEvent.click(screen.getByRole("button", { name: "Alugar" }));
+    expect(screen.queryByTestId("local")).toBeNull();
   });
 
   test("jogo já no carrinho abre como No carrinho", async () => {
