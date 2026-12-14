@@ -98,6 +98,31 @@ describe("RentPanel", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent("Data inválida.");
   });
 
+  test("2ª edição: a data incompleta não pisca o erro enquanto se digita", async () => {
+    mockApi(rotas);
+    await abrir();
+    const campo = screen.getByRole("textbox", { name: "Início" });
+    await userEvent.clear(campo);
+    await userEvent.type(campo, "0512");
+    await userEvent.tab();
+    expect(await screen.findByRole("alert")).toHaveTextContent("Data inválida.");
+    await userEvent.click(campo);
+    await userEvent.clear(campo);
+    await userEvent.type(campo, "0");
+    expect(screen.queryByRole("alert")).toBeNull();
+    await userEvent.type(campo, "6122026");
+    expect(screen.queryByRole("alert")).toBeNull();
+    await userEvent.clear(campo);
+    await userEvent.type(campo, "07");
+    expect(screen.queryByRole("alert")).toBeNull();
+    // Ao enviar com a data incompleta, o erro volta; e some de novo ao voltar a digitar.
+    await userEvent.click(periodo(3));
+    await userEvent.click(screen.getByRole("button", { name: "Adicionar ao carrinho" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Data inválida.");
+    await userEvent.type(campo, "1");
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
   test("adicionar manda dias e inicio e mostra o aviso", async () => {
     const fetchMock = mockApi({
       ...rotas,
