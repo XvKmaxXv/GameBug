@@ -220,6 +220,7 @@ export const t = {
     pixPrazo: (quando: string) => `Pague até ${quando}`,
     copiar: "Copiar",
     copiado: "Copiado",
+    copiaFalhou: "Não foi possível copiar. Selecione o código e copie.",
     simular: "Simular pagamento",
     simulando: "Simulando...",
   },

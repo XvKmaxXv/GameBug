@@ -31,7 +31,7 @@ export function OrderPage() {
     enabled: status === "logado",
     retry: (n, e) => !(e instanceof ApiError && e.status === 404) && n < 1,
   });
-  const [copiado, setCopiado] = useState(false);
+  const [copia, setCopia] = useState<"ok" | "falhou" | null>(null);
   const [erroSimular, setErroSimular] = useState<string | null>(null);
 
   const simular = useMutation({
@@ -90,9 +90,10 @@ export function OrderPage() {
     if (!pix) return;
     try {
       await navigator.clipboard.writeText(pix.codigo);
-      setCopiado(true);
+      setCopia("ok");
     } catch {
-      setCopiado(false);
+      // Sem permissão ou sem a API (página fora de HTTPS): a pessoa copia o código à mão.
+      setCopia("falhou");
     }
   };
 
@@ -197,9 +198,14 @@ export function OrderPage() {
             >
               {t.pedidos.copiar}
             </Button>
-            {copiado && (
+            {copia === "ok" && (
               <span role="status" className="text-sm text-emerald-300">
                 {t.pedidos.copiado}
+              </span>
+            )}
+            {copia === "falhou" && (
+              <span role="alert" className="text-sm text-red-300">
+                {t.pedidos.copiaFalhou}
               </span>
             )}
             <Button

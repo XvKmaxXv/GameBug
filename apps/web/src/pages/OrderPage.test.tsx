@@ -206,6 +206,18 @@ describe("OrderPage", () => {
     expect(fetchMock.mock.calls.some(([u]) => u === "/api/orders/o1/pix/confirm")).toBe(true);
   });
 
+  test("Pix: se a cópia falha, avisa para copiar o código à mão", async () => {
+    mockApi({ "GET /orders/o1": { status: 200, body: pix } });
+    const escrever = vi.fn().mockRejectedValue(new DOMException("negado", "NotAllowedError"));
+    Object.defineProperty(navigator, "clipboard", { value: { writeText: escrever }, configurable: true });
+    abrir();
+    await userEvent.click(await screen.findByTestId("pedido-pix-copiar"));
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Não foi possível copiar. Selecione o código e copie.",
+    );
+    expect(screen.queryByText("Copiado")).toBeNull();
+  });
+
   test("Pix confirmado invalida a lista de desejos do cache", async () => {
     mockApi({
       "GET /orders/o1": { status: 200, body: pix },
