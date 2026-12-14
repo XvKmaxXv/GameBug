@@ -13,7 +13,7 @@ export function Stars({ nota }: { nota: number | null }) {
   const meia = !piso && nota - cheias >= 0.5;
   const texto = formatNota(nota);
   return (
-    <p className="flex items-center gap-1 text-sm" aria-label={t.catalogo.notaDe(texto)}>
+    <p role="img" className="flex items-center gap-1 text-sm" aria-label={t.catalogo.notaDe(texto)}>
       <span aria-hidden="true" className="tracking-tight">
         {Array.from({ length: 5 }, (_, i) => {
           const tipo = i < cheias ? "cheia" : i === cheias && meia ? "meia" : "vazia";

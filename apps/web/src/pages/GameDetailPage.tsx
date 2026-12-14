@@ -127,7 +127,8 @@ function useAvaliacoes(slug: string) {
 
 function EsqueletoAvaliacoes() {
   return (
-    <div aria-busy="true" aria-label={t.avaliacoes.carregando} className="flex flex-col gap-3">
+    <div aria-busy="true" className="flex flex-col gap-3">
+      <span className="sr-only">{t.avaliacoes.carregando}</span>
       {[0, 1, 2].map((i) => (
         <div key={i} className="h-20 animate-pulse rounded-lg bg-slate-800/60" />
       ))}
@@ -149,7 +150,7 @@ function ItemAvaliacao({ r }: { r: Review }) {
           {formatarData(r.data)}
         </time>
       </header>
-      <p className="text-sm text-amber-400" aria-label={t.avaliacoes.notaDe(r.nota)}>
+      <p role="img" className="text-sm text-amber-400" aria-label={t.avaliacoes.notaDe(r.nota)}>
         <span aria-hidden="true">{"★".repeat(r.nota)}</span>
         <span aria-hidden="true" className="text-slate-600">
           {"★".repeat(5 - r.nota)}
@@ -540,6 +541,7 @@ function Detalhe({
           <div className="flex flex-wrap items-center gap-3">
             <h1 className="text-3xl font-bold text-white">{jogo.nome}</h1>
             <span
+              role="img"
               aria-label={t.detalhe.classificacao(jogo.classificacao)}
               className="rounded border border-slate-500 px-2 py-0.5 text-sm font-bold text-white"
             >

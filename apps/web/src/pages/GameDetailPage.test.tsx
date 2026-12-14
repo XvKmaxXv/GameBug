@@ -169,7 +169,9 @@ describe("GameDetailPage", () => {
     abrir();
     expect(await screen.findByRole("heading", { level: 1, name: "Farol de Cobre" })).toBeInTheDocument();
     expect(screen.getByText("Um farol, um mistério e uma tempestade que não passa.")).toBeInTheDocument();
-    expect(screen.getByLabelText("Classificação indicativa: 14 anos")).toHaveTextContent("14");
+    // Rótulos só em elementos com papel: a classificação e a nota são imagens com nome.
+    expect(screen.getByRole("img", { name: "Classificação indicativa: 14 anos" })).toHaveTextContent("14");
+    expect(screen.getByRole("img", { name: "Nota 4,2 de 5" })).toBeInTheDocument();
     expect(screen.getByText("Ação")).toBeInTheDocument();
     expect(screen.getByText("PC")).toBeInTheDocument();
     expect(screen.getByText("15/03/2024")).toBeInTheDocument();
@@ -350,8 +352,12 @@ describe("GameDetailPage", () => {
     abrir();
     const secao = await screen.findByRole("region", { name: "Avaliações" });
     expect(secao.querySelector('[aria-busy="true"]')).not.toBeNull();
+    expect(within(secao).getByText("Carregando avaliações...")).toBeInTheDocument();
     soltar();
     await waitFor(() => expect(within(secao).getAllByRole("article")).toHaveLength(5));
+    expect(
+      within(within(secao).getAllByRole("article")[0]!).getByRole("img", { name: "Nota 4 de 5" }),
+    ).toBeInTheDocument();
     expect(secao.querySelector('[aria-busy="true"]')).toBeNull();
     await userEvent.click(within(secao).getByRole("button", { name: "Ver mais avaliações" }));
     await waitFor(() => expect(within(secao).getAllByRole("article")).toHaveLength(7));

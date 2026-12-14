@@ -153,6 +153,7 @@ describe("Header", () => {
     expect(gaveta.id).not.toBe("");
     expect(screen.queryByTestId("header-menu-conta")).toBeNull();
     expect(within(gaveta).getByTestId("header-usuario")).toHaveTextContent("Fulana de Tal");
+    expect(within(gaveta).getByRole("group", { name: "Usuário" })).toBeInTheDocument();
     for (const nome of [
       "Início",
       "Jogos",
