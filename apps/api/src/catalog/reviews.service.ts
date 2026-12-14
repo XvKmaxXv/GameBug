@@ -3,6 +3,7 @@ import type { CreateReview, Review, ReviewsPage } from "@gamebug/shared";
 import type { TestSession } from "@prisma/client";
 import { isActive } from "../bugs/active";
 import { now } from "../clock/clock";
+import { compararNumero } from "../common/numero";
 import { ProblemException } from "../common/problem-details.filter";
 import { SLEEP, type Sleep } from "../common/sleep";
 import { ENV } from "../config/env.module";
@@ -67,7 +68,10 @@ export class ReviewsService implements OnModuleInit {
         da_sessao: false,
         ordem: r.data.getTime(),
       })),
-    ].sort((a, b) => b.ordem - a.ordem || a.id.localeCompare(b.id));
+    ].sort(
+      // Empate na data: as da sessão primeiro; o id em ordem numérica (fixa-9 antes de fixa-10).
+      (a, b) => b.ordem - a.ordem || Number(b.da_sessao) - Number(a.da_sessao) || compararNumero(a.id, b.id),
+    );
 
     const inicio = (pagina - 1) * tamanho;
     return {
