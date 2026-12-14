@@ -1,6 +1,6 @@
 import type { INestApplication } from "@nestjs/common";
 import request from "supertest";
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { hashPassword } from "../../src/auth/passwords";
 import { PrismaService } from "../../src/prisma/prisma.service";
 import { createTestApp } from "../helpers/create-test-app";
@@ -69,6 +69,26 @@ describe("perfil e preferências", () => {
       ]);
       expect([a.status, b.status]).toEqual([200, 200]);
       expect((await c.get()).body.preferencias).toEqual({ ...PADRAO, avisos: false, esconder_18: true });
+    }
+  });
+
+  it("PATCH com um reset no meio da gravação (a linha some entre criar e atualizar): 200, nunca 500", async () => {
+    const c = await entrar();
+    const original = prisma.sessionProfile.createMany.bind(prisma.sessionProfile);
+    // O reset apaga a linha logo depois de ela nascer (a corrida reproduzida sem depender do tempo).
+    const espiao = vi.spyOn(prisma.sessionProfile, "createMany").mockImplementation((async (
+      args: Parameters<typeof original>[0],
+    ) => {
+      const r = await original(args);
+      await prisma.sessionProfile.deleteMany({ where: { sessionId: c.sessionId } });
+      return r;
+    }) as unknown as typeof original);
+    try {
+      const p = await c.patch({ bio: "depois do reset" });
+      expect(p.status, p.text).toBe(200);
+      expect(p.body.bio).toBe("depois do reset");
+    } finally {
+      espiao.mockRestore();
     }
   });
 
