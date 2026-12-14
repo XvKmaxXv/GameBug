@@ -1,6 +1,7 @@
 import type { INestApplication } from "@nestjs/common";
 import request from "supertest";
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import multer from "multer";
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { PrismaService } from "../../src/prisma/prisma.service";
 import { createTestApp } from "../helpers/create-test-app";
 import { truncateAll } from "../helpers/db";
@@ -93,6 +94,35 @@ describe("avatar (qa_user)", () => {
     const outro = await envia(arquivo(PNG, 100), "foto.png", "image/png", "foto");
     expect(outro.status).toBe(422);
     expect(outro.body.errors).toEqual(esperado);
+  });
+
+  it("campos de texto: até 5 pequenos passam; 6, ou um de mais de 1 KB, dão 422 'Escolha uma imagem.'", async () => {
+    const esperado = [{ campo: "arquivo", mensagem: "Escolha uma imagem." }];
+    const comCampos = (n: number, valor = "v") => {
+      let r = auth(request(server).post("/api/profile/avatar"));
+      for (let i = 0; i < n; i++) r = r.field(`c${i}`, valor);
+      return r.attach("arquivo", arquivo(PNG, 100), { filename: "a.png", contentType: "image/png" });
+    };
+    expect((await comCampos(5)).status).toBe(200);
+    for (const r of [await comCampos(6), await comCampos(1, "x".repeat(1025))]) {
+      expect(r.status, r.text).toBe(422);
+      expect(r.body.errors).toEqual(esperado);
+    }
+  });
+
+  it("erro interno do armazenamento: 500, e não 422", async () => {
+    const proto = Object.getPrototypeOf(multer.memoryStorage()) as {
+      _handleFile: (req: unknown, file: unknown, cb: (err: Error) => void) => void;
+    };
+    const espiao = vi.spyOn(proto, "_handleFile").mockImplementation((_req, _file, cb) => {
+      cb(new Error("falha interna simulada"));
+    });
+    try {
+      const r = await envia(arquivo(PNG, 100));
+      expect(r.status, r.text).toBe(500);
+    } finally {
+      espiao.mockRestore();
+    }
   });
 
   it("texto de 2 MB: o tamanho é conferido antes do tipo", async () => {
