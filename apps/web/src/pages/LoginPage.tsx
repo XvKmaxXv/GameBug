@@ -39,7 +39,12 @@ type Form = z.infer<typeof formSchema>;
  */
 function destinoSeguro(volta: string | null): string {
   if (!volta?.startsWith("/")) return "/";
-  const url = new URL(volta, window.location.origin);
+  let url: URL;
+  try {
+    url = new URL(volta, window.location.origin);
+  } catch {
+    return "/"; // Endereço que nem é URL ("//[", "/\exa mple.com"): também não é do site.
+  }
   return url.origin === window.location.origin ? `${url.pathname}${url.search}${url.hash}` : "/";
 }
 

@@ -94,16 +94,21 @@ describe("LoginPage", () => {
     expect(await screen.findByText("destino")).toBeInTheDocument();
   });
 
-  test.each(["//evil.test", "/%5Cevil.test", "/%09/evil.test", "https://evil.test"])(
-    "?volta=%s (fora do site) é ignorado",
-    async (volta) => {
-      renderLogin(`/login?volta=${volta}`);
-      await userEvent.type(screen.getByTestId("login-usuario"), "qa_user");
-      await userEvent.type(screen.getByTestId("login-senha"), "gamebug123");
-      await userEvent.click(screen.getByTestId("login-entrar"));
-      expect(await screen.findByText("página inicial")).toBeInTheDocument();
-    },
-  );
+  test.each([
+    "//evil.test",
+    "/%5Cevil.test",
+    "/%09/evil.test",
+    "https://evil.test",
+    "//[",
+    "/%5Cexa%20mple.com",
+    "//a%20b",
+  ])("?volta=%s (fora do site) é ignorado", async (volta) => {
+    renderLogin(`/login?volta=${volta}`);
+    await userEvent.type(screen.getByTestId("login-usuario"), "qa_user");
+    await userEvent.type(screen.getByTestId("login-senha"), "gamebug123");
+    await userEvent.click(screen.getByTestId("login-entrar"));
+    expect(await screen.findByText("página inicial")).toBeInTheDocument();
+  });
 
   test("?confirmado=1 mostra a confirmação da conta", () => {
     renderLogin("/login?confirmado=1");
