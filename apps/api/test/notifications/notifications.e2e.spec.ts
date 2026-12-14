@@ -319,8 +319,25 @@ describe("notificações", () => {
         inicio: seg(10),
         fim: seg(40),
       }).then((m) =>
-        prisma.sessionIncident.update({ where: { id: m.id }, data: { encerradoEm: agora, fim: agora } }),
+        // Forma que o DELETE /api/test/incident grava: início e fim no encerramento.
+        prisma.sessionIncident.update({
+          where: { id: m.id },
+          data: { encerradoEm: agora, inicio: agora, fim: agora },
+        }),
       );
+      expect(await c.tipos()).not.toContain("manutencao_concluida");
+    });
+
+    it("manutenção por comando encerrada no aviso pelo DELETE: não gera", async () => {
+      const auth = { Authorization: `Bearer ${s.accessToken}` };
+      const r = await request(server)
+        .post("/api/test/incident")
+        .set(auth)
+        .send({ tipo: "manutencao", aviso_segundos: 60 });
+      expect(r.status, r.text).toBe(201);
+      expect(r.body.status).toBe("avisado");
+      expect(await c.tipos()).toEqual(["manutencao_programada"]);
+      expect((await request(server).delete("/api/test/incident").set(auth)).status).toBe(204);
       expect(await c.tipos()).not.toContain("manutencao_concluida");
     });
 

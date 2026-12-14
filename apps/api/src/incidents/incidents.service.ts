@@ -95,7 +95,8 @@ export class IncidentsService {
    * e, se for surpresa, não foi pulado por um comando em andamento na hora dela.
    */
   async chegouAValer(row: SessionIncident): Promise<boolean> {
-    if (row.encerradoEm !== null && row.encerradoEm < row.inicio) return false;
+    // Encerrada no aviso: o `end()` grava início = fim = encerramento (a mesma regra do `afterOutage`).
+    if (row.encerradoEm !== null && row.encerradoEm <= row.inicio) return false;
     return row.origem !== "surpresa" || !(await this.chegouComComando(row));
   }
 
