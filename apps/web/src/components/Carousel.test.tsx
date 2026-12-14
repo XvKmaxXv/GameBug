@@ -83,4 +83,39 @@ describe("Carousel", () => {
     passar(5000);
     expect(atual()).toHaveAccessibleName("3 de 5");
   });
+
+  test("botão Pausar para a troca automática; Retomar volta a trocar", () => {
+    renderComAuth(<Carousel itens={itens} />);
+    fireEvent.click(screen.getByRole("button", { name: "Pausar os destaques" }));
+    passar(15000);
+    expect(atual()).toHaveAccessibleName("1 de 5");
+    // As setas continuam funcionando com a troca automática parada.
+    fireEvent.click(screen.getByRole("button", { name: "Próximo destaque" }));
+    passar(15000);
+    expect(atual()).toHaveAccessibleName("2 de 5");
+    fireEvent.click(screen.getByRole("button", { name: "Retomar os destaques" }));
+    passar(5000);
+    expect(atual()).toHaveAccessibleName("3 de 5");
+  });
+
+  test("com prefers-reduced-motion não troca sozinho, até o usuário pedir", () => {
+    vi.stubGlobal(
+      "matchMedia",
+      vi.fn((q: string) => ({
+        matches: q.includes("prefers-reduced-motion: reduce"),
+        addEventListener: vi.fn(),
+        removeEventListener: vi.fn(),
+      })),
+    );
+    try {
+      renderComAuth(<Carousel itens={itens} />);
+      passar(15000);
+      expect(atual()).toHaveAccessibleName("1 de 5");
+      fireEvent.click(screen.getByRole("button", { name: "Retomar os destaques" }));
+      passar(5000);
+      expect(atual()).toHaveAccessibleName("2 de 5");
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
 });

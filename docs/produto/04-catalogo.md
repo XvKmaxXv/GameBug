@@ -128,7 +128,7 @@ Com a preferência "Esconder jogos 18+" ligada no perfil ([Área do usuário](08
 
 `GET /api/home` devolve três listas:
 
-- **Destaques:** 5 jogos num **carrossel**. Ele troca sozinho a cada 5 segundos, tem as setas "Destaque anterior" e "Próximo destaque" e um indicador por slide, e pausa enquanto o mouse está sobre ele ou o foco está dentro dele.
+- **Destaques:** 5 jogos num **carrossel**. Ele troca sozinho a cada 5 segundos, tem as setas "Destaque anterior" e "Próximo destaque" e um indicador por slide, e pausa enquanto o mouse está sobre ele ou o foco está dentro dele. O botão "Pausar os destaques" para a troca automática até "Retomar os destaques"; quem pede movimento reduzido no sistema (`prefers-reduced-motion`) vê o carrossel já parado.
 - **Em promoção:** os jogos em promoção agora (no relógio da sessão; sem login, os 8), do menor para o maior preço.
 - **Mais bem avaliados:** os 6 com maior nota, com desempate por nome.
 

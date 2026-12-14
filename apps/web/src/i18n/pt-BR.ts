@@ -39,6 +39,8 @@ export const t = {
     anterior: "Destaque anterior",
     proximo: "Próximo destaque",
     irPara: (n: number) => `Ir para o destaque ${n}`,
+    pausar: "Pausar os destaques",
+    retomar: "Retomar os destaques",
     verJogo: "Ver o jogo",
   },
   docs: {

@@ -6,6 +6,7 @@ import { useCoverSlug } from "@/catalog/GameCard";
 import { Price } from "@/catalog/Price";
 import { Stars } from "@/catalog/Stars";
 import { Button } from "@/components/ui/button";
+import { useMediaQuery } from "@/hooks/useMediaQuery";
 import { t } from "@/i18n/pt-BR";
 import { cn } from "@/lib/utils";
 
@@ -52,15 +53,23 @@ function Slide({
   );
 }
 
+const MOVIMENTO_REDUZIDO = "(prefers-reduced-motion: reduce)";
+
 /**
  * Carrossel dos destaques: troca sozinho a cada `intervaloMs`, com setas e indicadores.
  * Pausa enquanto o mouse está em cima ou o foco está dentro. Qualquer troca reinicia a contagem.
+ * O botão "Pausar" para a troca automática até "Retomar". Com `prefers-reduced-motion`, o carrossel
+ * começa parado.
  */
 export function Carousel({ itens, intervaloMs = 5000 }: { itens: GameSummary[]; intervaloMs?: number }) {
   const [atual, setAtual] = useState(0);
   const [mouse, setMouse] = useState(false);
   const [foco, setFoco] = useState(false);
-  const pausado = mouse || foco;
+  const movimentoReduzido = useMediaQuery(MOVIMENTO_REDUZIDO);
+  // null = o usuário ainda não escolheu; vale a preferência do sistema.
+  const [paradoPeloUsuario, setParadoPeloUsuario] = useState<boolean | null>(null);
+  const parado = paradoPeloUsuario ?? movimentoReduzido;
+  const pausado = parado || mouse || foco;
   const total = itens.length;
   const ir = (i: number) => setAtual(((i % total) + total) % total);
 
@@ -111,7 +120,17 @@ export function Carousel({ itens, intervaloMs = 5000 }: { itens: GameSummary[]; 
           <span aria-hidden="true">›</span>
         </Button>
       </div>
-      <div className="flex justify-center gap-2">
+      <div className="flex items-center justify-center gap-2">
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon"
+          aria-label={parado ? t.carrossel.retomar : t.carrossel.pausar}
+          onClick={() => setParadoPeloUsuario(!parado)}
+          className="h-7 w-7"
+        >
+          <span aria-hidden="true">{parado ? "▶" : "❚❚"}</span>
+        </Button>
         {itens.map((j, i) => (
           <button
             key={j.id}
