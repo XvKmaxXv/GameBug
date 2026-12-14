@@ -7,7 +7,7 @@ import { BugCatalog } from "../bugs/catalog";
 import { isActive } from "../bugs/active";
 import { draw, newSeed } from "../bugs/engine";
 import { authNow, MAX_OFFSET_SECONDS, now } from "../clock/clock";
-import { realNow } from "../common/real-now";
+import { REAL_NOW, type RealNow } from "../common/real-now";
 import { surpriseSchedule } from "../incidents/schedule";
 import { ENV } from "../config/env.module";
 import type { Env } from "../config/env";
@@ -39,6 +39,7 @@ export class SessionsService {
     @Inject(ENV) private readonly env: Env,
     @Inject(BUG_CATALOG) private readonly catalog: BugCatalog,
     @Inject(BUG_PACKS) private readonly packs: BugPacks,
+    @Inject(REAL_NOW) private readonly realNow: RealNow,
   ) {}
 
   /**
@@ -72,7 +73,7 @@ export class SessionsService {
 
     const agenda =
       sessionSeed !== null && (profile.kind === "chaos" || profile.kind === "incident")
-        ? surpriseSchedule(sessionSeed, profile.kind === "chaos" ? "chaos" : "unstable", realNow())
+        ? surpriseSchedule(sessionSeed, profile.kind === "chaos" ? "chaos" : "unstable", this.realNow())
         : [];
 
     return this.prisma.testSession.create({
