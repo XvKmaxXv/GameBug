@@ -1,7 +1,7 @@
 import type { INestApplication } from "@nestjs/common";
 import { type AdminSchema, type AdminScreens, LOCATOR_POLICY, MSG_ADMIN_LOGIN } from "@gamebug/shared";
 import { readFileSync } from "node:fs";
-import { fileURLToPath } from "node:url";
+import { join } from "node:path";
 import request from "supertest";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { SCHEMA_EXAMPLES } from "../../src/admin/schema-examples";
@@ -102,7 +102,7 @@ describe("admin: telas e esquema do banco", () => {
     });
 
     it("o bloco SQL do README é cópia exata dos exemplos", () => {
-      const readme = readFileSync(fileURLToPath(new URL("../../../../README.md", import.meta.url)), "utf8");
+      const readme = readFileSync(join(__dirname, "../../../../README.md"), "utf8");
       const bloco = /Consultas prontas da tela Banco[^\n]*\n\n```sql\n([\s\S]*?)```/.exec(readme)?.[1];
       expect(bloco, "bloco ```sql das consultas prontas no README").toBeDefined();
       expect(bloco).toBe(SCHEMA_EXAMPLES.map((e) => `-- ${e.titulo}\n${e.sql}\n`).join(""));
