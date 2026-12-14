@@ -255,4 +255,23 @@ describe("GamesPage", () => {
     await userEvent.click(within(painel).getByRole("button", { name: "Fechar" }));
     expect(screen.queryByRole("dialog")).toBeNull();
   });
+
+  test("celular: o painel prende o foco (Tab e Shift+Tab) e, ao fechar com Esc, o foco volta ao Filtros", async () => {
+    viewport(390);
+    api(30);
+    renderComAuth(<GamesPage />, {}, "/jogos");
+    const abrirBotao = screen.getByTestId("jogos-filtros-abrir");
+    await userEvent.click(abrirBotao);
+    const painel = screen.getByRole("dialog", { name: "Filtros" });
+    const fechar = within(painel).getByRole("button", { name: "Fechar" });
+    const limparBotao = within(painel).getByRole("button", { name: "Limpar filtros" });
+    expect(fechar).toHaveFocus();
+    await userEvent.tab({ shift: true });
+    expect(limparBotao).toHaveFocus();
+    await userEvent.tab();
+    expect(fechar).toHaveFocus();
+    await userEvent.keyboard("{Escape}");
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(abrirBotao).toHaveFocus();
+  });
 });

@@ -272,6 +272,9 @@ function PainelDeFiltros({ filtros, generos, plataformas, alterar, limpar }: Pai
   );
 }
 
+const FOCAVEIS =
+  "button:not(:disabled), [href], input:not(:disabled), select:not(:disabled), textarea:not(:disabled), [tabindex]:not([tabindex='-1'])";
+
 /** Painel lateral dos filtros no celular. */
 function PainelLateral({
   aberto,
@@ -283,18 +286,46 @@ function PainelLateral({
   children: ReactNode;
 }) {
   const fecharRef = useRef<HTMLButtonElement>(null);
+  const caixa = useRef<HTMLDivElement>(null);
+  // Modal: o foco entra no "Fechar", fica preso no painel (Tab e Shift+Tab dão a volta), Esc fecha e
+  // o foco volta ao elemento que abriu.
   useEffect(() => {
     if (!aberto) return;
+    const origem = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     fecharRef.current?.focus();
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && fechar();
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        fechar();
+        return;
+      }
+      const painel = caixa.current;
+      if (e.key !== "Tab" || !painel) return;
+      const itens = Array.from(painel.querySelectorAll<HTMLElement>(FOCAVEIS));
+      const primeiro = itens[0];
+      const ultimo = itens[itens.length - 1];
+      if (!primeiro || !ultimo) return;
+      const atual = document.activeElement;
+      const dentro = painel.contains(atual);
+      if (e.shiftKey && (atual === primeiro || !dentro)) {
+        e.preventDefault();
+        ultimo.focus();
+      } else if (!e.shiftKey && (atual === ultimo || !dentro)) {
+        e.preventDefault();
+        primeiro.focus();
+      }
+    };
     document.addEventListener("keydown", onKey);
-    return () => document.removeEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("keydown", onKey);
+      origem?.focus();
+    };
   }, [aberto, fechar]);
   if (!aberto) return null;
   return (
     <div className="fixed inset-0 z-40 flex">
       <div aria-hidden="true" className="flex-1 bg-black/60" onClick={fechar} />
       <div
+        ref={caixa}
         role="dialog"
         aria-modal="true"
         aria-labelledby="painel-filtros-titulo"
