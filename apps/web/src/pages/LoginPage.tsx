@@ -33,9 +33,14 @@ const formSchema = z.object({
 });
 type Form = z.infer<typeof formSchema>;
 
-/** Só caminhos do próprio site: "/x", nunca "//outro-site" ou "https://...". */
+/**
+ * Só caminhos do próprio site: "/x", nunca "//outro-site" ou "https://...". A origem é conferida pelo parser
+ * de URL, porque o navegador lê "/\outro-site" e "/<tab>/outro-site" como "//outro-site".
+ */
 function destinoSeguro(volta: string | null): string {
-  return volta && volta.startsWith("/") && !volta.startsWith("//") ? volta : "/";
+  if (!volta?.startsWith("/")) return "/";
+  const url = new URL(volta, window.location.origin);
+  return url.origin === window.location.origin ? `${url.pathname}${url.search}${url.hash}` : "/";
 }
 
 export const inputClass =
