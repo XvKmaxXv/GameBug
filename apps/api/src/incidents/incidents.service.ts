@@ -131,25 +131,33 @@ export class IncidentsService {
     };
   }
 
-  /** Dispara um incidente agora. A manutenção avisa já e começa depois do aviso. */
+  /**
+   * Dispara um incidente agora. A manutenção avisa já e começa depois do aviso. Conferir e gravar com a linha
+   * da sessão travada: dois disparos simultâneos não passam juntos pela conferência (um 201, o outro 409).
+   */
   async create(sessionId: string, input: IncidentCreate): Promise<Incident> {
-    const agora = this.realNow();
-    if (await this.current(sessionId, agora)) {
-      throw new ProblemException(HttpStatus.CONFLICT, MSG_INCIDENTE_EM_ANDAMENTO);
-    }
-    const manutencao = input.tipo === "manutencao";
-    const inicio = new Date(agora.getTime() + (manutencao ? (input.aviso_segundos ?? 0) * 1000 : 0));
-    const fim = new Date(inicio.getTime() + input.segundos * 1000);
-    const row = await this.prisma.sessionIncident.create({
-      data: {
-        sessionId,
-        tipo: input.tipo,
-        origem: "comando",
-        avisoEm: manutencao ? agora : null,
-        inicio,
-        fim,
-        atrasoMs: input.atraso_ms,
-      },
+    const { row, agora } = await this.prisma.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT id FROM test_sessions WHERE id = ${sessionId}::uuid FOR UPDATE`;
+      // A hora é lida depois da trava: quem esperou vê o incidente de quem gravou antes.
+      const agora = this.realNow();
+      if (await this.current(sessionId, agora, tx)) {
+        throw new ProblemException(HttpStatus.CONFLICT, MSG_INCIDENTE_EM_ANDAMENTO);
+      }
+      const manutencao = input.tipo === "manutencao";
+      const inicio = new Date(agora.getTime() + (manutencao ? (input.aviso_segundos ?? 0) * 1000 : 0));
+      const fim = new Date(inicio.getTime() + input.segundos * 1000);
+      const row = await tx.sessionIncident.create({
+        data: {
+          sessionId,
+          tipo: input.tipo,
+          origem: "comando",
+          avisoEm: manutencao ? agora : null,
+          inicio,
+          fim,
+          atrasoMs: input.atraso_ms,
+        },
+      });
+      return { row, agora };
     });
     return this.toDto(row, agora);
   }

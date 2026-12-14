@@ -80,6 +80,18 @@ describe("incidentes: agenda e ferramentas de teste", () => {
       expect((await request(server).delete("/api/test/incident").set(auth(l))).status).toBe(204);
     });
 
+    it("30 POSTs simultâneos: um 201 e 29 409, com um incidente só gravado", async () => {
+      const rs = await Promise.all(
+        Array.from({ length: 30 }, () =>
+          request(server).post("/api/test/incident").set(auth(l)).send({ tipo: "fora_do_ar", segundos: 5 }),
+        ),
+      );
+      expect(rs.map((r) => r.status).sort()).toEqual([201, ...Array<number>(29).fill(409)]);
+      expect(await app.get(PrismaService).sessionIncident.count({ where: { sessionId: l.sessionId } })).toBe(
+        1,
+      );
+    });
+
     it("manutenção com aviso: avisado, e o início vem depois do aviso", async () => {
       const r = await request(server)
         .post("/api/test/incident")
