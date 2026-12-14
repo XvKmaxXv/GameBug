@@ -98,4 +98,24 @@ describe("caixa de e-mail", () => {
     renderAt("/inbox/nao-existe");
     expect(await screen.findByRole("alert")).toHaveTextContent("E-mail não encontrado.");
   });
+
+  test("datas em Brasília, mesmo com o navegador noutro fuso (perto da meia-noite UTC)", async () => {
+    const fuso = process.env.TZ;
+    process.env.TZ = "UTC";
+    try {
+      const msg = { ...MSG, enviado_em: "2026-01-10T01:30:00.000Z" };
+      mockApi({
+        "GET /inbox?to=ana%40exemplo.test": { status: 200, body: [msg] },
+        [`GET /inbox/${MSG.id}`]: { status: 200, body: msg },
+        [`POST /inbox/${MSG.id}/read`]: { status: 204 },
+      });
+      renderAt("/inbox?to=ana%40exemplo.test");
+      expect(await screen.findByRole("table")).toHaveTextContent("09/01/2026, 22:30:00");
+      await userEvent.click(screen.getByRole("link", { name: MSG.assunto }));
+      expect(await screen.findByText("09/01/2026, 22:30:00")).toBeInTheDocument();
+    } finally {
+      if (fuso === undefined) delete process.env.TZ;
+      else process.env.TZ = fuso;
+    }
+  });
 });

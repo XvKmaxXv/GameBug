@@ -5,8 +5,7 @@ import { ApiError, apiFetch } from "@/api/client";
 import { Field } from "@/components/Field";
 import { Button } from "@/components/ui/button";
 import { t } from "@/i18n/pt-BR";
-
-const data = (iso: string) => new Date(iso).toLocaleString("pt-BR");
+import { formatDateTimeSeconds as data } from "@/lib/dates";
 
 /** Caixa de e-mail simulada: lista os e-mails de um destinatário. */
 export function InboxPage() {

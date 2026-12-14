@@ -5,8 +5,7 @@ import { useAuth } from "@/auth/AuthProvider";
 import { Button } from "@/components/ui/button";
 import { RAIZES } from "@/commerce/useCart";
 import { t } from "@/i18n/pt-BR";
-
-const data = (iso: string) => new Date(iso).toLocaleString("pt-BR");
+import { formatDateTimeSeconds as data } from "@/lib/dates";
 
 /** Dados da sessão atual e o reset dos dados de teste. */
 export function MySessionPage() {
