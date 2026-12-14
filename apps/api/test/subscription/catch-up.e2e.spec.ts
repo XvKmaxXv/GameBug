@@ -117,6 +117,8 @@ describe("renovação automática pelo relógio (qa_user)", () => {
     const e = await c.get();
     expect(e.body).toMatchObject({ status: "encerrada", encerrada_em: "2027-04-17", proxima_cobranca: null });
     expect(await cobrancas(c.sessionId)).toHaveLength(2);
+    const linha = await prisma.subscription.findFirstOrThrow({ where: { sessionId: c.sessionId } });
+    expect(linha).toMatchObject({ pendenteDesde: null, motivoRecusa: null });
   });
 
   it("cartão com validade 12/27 salvo em dezembro: a renovação de janeiro recusa com Cartão vencido.", async () => {

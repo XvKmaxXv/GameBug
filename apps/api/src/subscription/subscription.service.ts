@@ -223,7 +223,12 @@ export class SubscriptionService implements OnModuleInit {
       ) {
         row = await db.subscription.update({
           where: { id: row.id },
-          data: { status: "encerrada", encerradaEm: addDays(row.pendenteDesde, PENDING_DAYS) },
+          data: {
+            status: "encerrada",
+            encerradaEm: addDays(row.pendenteDesde, PENDING_DAYS),
+            pendenteDesde: null,
+            motivoRecusa: null,
+          },
         });
       } else {
         return row;
@@ -532,7 +537,13 @@ export class SubscriptionService implements OnModuleInit {
       if (atual.status === "pendente") {
         return tx.subscription.update({
           where,
-          data: { status: "encerrada", encerradaEm: brasiliaDay(agora) },
+          // Sem os restos da pendência. A `proximaCobranca` fica: é dela que sai o `periodo_fim`.
+          data: {
+            status: "encerrada",
+            encerradaEm: brasiliaDay(agora),
+            pendenteDesde: null,
+            motivoRecusa: null,
+          },
         });
       }
       if (atual.status === "cancelada" || atual.status === "encerrada") {

@@ -299,6 +299,9 @@ describe("mudar de plano, cancelar, reativar, cartão, pagar agora e histórico 
       expect(r.status, r.text).toBe(200);
       expect(r.body).toMatchObject({ status: "encerrada", encerrada_em: "2027-04-12", pendente_desde: null });
       expect(await cobrancas(c.sessionId)).toHaveLength(2);
+      // A linha não guarda restos da pendência (a resposta já os esconde).
+      const linha = await prisma.subscription.findFirstOrThrow({ where: { sessionId: c.sessionId } });
+      expect(linha).toMatchObject({ pendenteDesde: null, motivoRecusa: null });
     });
   });
 
