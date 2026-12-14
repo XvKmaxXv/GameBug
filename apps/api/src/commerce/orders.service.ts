@@ -3,6 +3,7 @@ import type { Order, OrderSummary } from "@gamebug/shared";
 import type { TestSession } from "@prisma/client";
 import { isActive } from "../bugs/active";
 import { now } from "../clock/clock";
+import { compararNumero } from "../common/numero";
 import { ProblemException } from "../common/problem-details.filter";
 import { ENV } from "../config/env.module";
 import type { Env } from "../config/env";
@@ -38,8 +39,12 @@ export class OrdersService {
     const orders = await this.prisma.order.findMany({
       where: { sessionId: session.id },
       include: INCLUDE,
-      orderBy: [{ createdAt: "desc" }, { numero: "desc" }],
+      orderBy: { createdAt: "desc" },
     });
+    // O número desempata em ordem numérica (no texto, GB-10000 viria antes de GB-9999).
+    orders.sort(
+      (a, b) => b.createdAt.getTime() - a.createdAt.getTime() || compararNumero(b.numero, a.numero),
+    );
     return orders.map((o) => {
       const p = toOrder(o, session);
       return {

@@ -15,6 +15,7 @@ import type { OrderItem, Prisma, TestSession } from "@prisma/client";
 import { isActive } from "../bugs/active";
 import { CatalogService, type Vigente } from "../catalog/catalog.service";
 import { now } from "../clock/clock";
+import { compararNumero } from "../common/numero";
 import { ProblemException } from "../common/problem-details.filter";
 import { REAL_NOW, type RealNow } from "../common/real-now";
 import { ENV } from "../config/env.module";
@@ -508,11 +509,11 @@ export class CheckoutService {
     session: TestSession,
     vigentes: ReadonlyMap<number, Vigente>,
   ): Promise<{ snap: CartSnapshot; orderId: string } | null> {
-    const ultimo = await tx.order.findFirst({
+    const pagos = await tx.order.findMany({
       where: { sessionId: session.id, status: "pago", pagamentoTipo: "cartao" },
-      orderBy: { numero: "desc" },
       include: { items: { orderBy: { id: "asc" } } },
     });
+    const ultimo = pagos.sort((a, b) => compararNumero(b.numero, a.numero))[0];
     if (!ultimo) return null;
     return { snap: this.orderSnapshot(ultimo, session, vigentes), orderId: ultimo.id };
   }

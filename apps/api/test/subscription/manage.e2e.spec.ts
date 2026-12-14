@@ -400,4 +400,19 @@ describe("mudar de plano, cancelar, reativar, cartão, pagar agora e histórico 
       cartao_final: "1111",
     });
   });
+
+  it("GET /charges: o número em ordem numérica (AS-100000, AS-10000, AS-9999)", async () => {
+    const c = await entrar();
+    await c.ir("2027-12-01T10:00:00");
+    await assinar(c, "basico");
+    const [primeira] = await cobrancas(c.sessionId);
+    const { id: _id, ...resto } = primeira!;
+    await prisma.subscriptionCharge.update({ where: { id: primeira!.id }, data: { numero: "AS-9999" } });
+    await prisma.subscriptionCharge.createMany({
+      data: ["AS-10000", "AS-100000"].map((numero) => ({ ...resto, numero })),
+    });
+    const r = await c.cobrancas();
+    expect(r.status, r.text).toBe(200);
+    expect((r.body as Charge[]).map((x) => x.numero)).toEqual(["AS-100000", "AS-10000", "AS-9999"]);
+  });
 });

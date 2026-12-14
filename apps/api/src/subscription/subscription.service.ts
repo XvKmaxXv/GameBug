@@ -44,6 +44,7 @@ import {
   cardOutcome,
   isCardExpiredOn,
 } from "../commerce/cards";
+import { compararNumero } from "../common/numero";
 import { ProblemException } from "../common/problem-details.filter";
 import { SLEEP, type Sleep } from "../common/sleep";
 import { ENV } from "../config/env.module";
@@ -652,8 +653,7 @@ export class SubscriptionService implements OnModuleInit {
     await this.catchUp(session);
     const rows = await this.prisma.subscriptionCharge.findMany({
       where: { sessionId: session.id },
-      orderBy: { numero: "desc" },
     });
-    return rows.map(toCharge);
+    return rows.sort((a, b) => compararNumero(b.numero, a.numero)).map(toCharge);
   }
 }

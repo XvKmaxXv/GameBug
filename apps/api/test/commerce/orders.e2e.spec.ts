@@ -271,4 +271,21 @@ describe("pedidos e Pix", () => {
     expect(r.body).toMatchObject({ cupom: "BEMVINDO10", subtotal: 79.9, total: 71.91 });
     expect((await bug.get("/api/orders")).body[0]).toMatchObject({ id: o.id, total: 71.91 });
   });
+
+  it("lista: no empate de data, o número em ordem numérica (GB-100000, GB-10000, GB-9999)", async () => {
+    const l = await login(server, "qa_user");
+    const c = cliente(l.accessToken);
+    expect((await c.get("/api/orders")).status).toBe(200); // cria os 3 pedidos iniciais
+    const pedidos = await prisma.order.findMany({
+      where: { sessionId: l.sessionId },
+      orderBy: { numero: "asc" },
+    });
+    const quando = pedidos[0]!.createdAt;
+    const numeros = ["GB-9999", "GB-10000", "GB-100000"];
+    for (const [i, p] of pedidos.entries()) {
+      await prisma.order.update({ where: { id: p.id }, data: { numero: numeros[i]!, createdAt: quando } });
+    }
+    const lista = (await c.get("/api/orders")).body as { numero: string }[];
+    expect(lista.map((o) => o.numero)).toEqual(["GB-100000", "GB-10000", "GB-9999"]);
+  });
 });
