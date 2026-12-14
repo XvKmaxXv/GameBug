@@ -64,6 +64,13 @@ describe("erros em Problem Details", () => {
     ]);
   });
 
+  it("schema do pacote shared sem mensagem própria também sai em pt-BR (mesma instância do zod)", async () => {
+    // loginRequestSchema não tem mensagem para o corpo que não é objeto: vale o mapa global.
+    const r = await request(app.getHttpServer()).post("/api/auth/login").send([]);
+    expect(r.status).toBe(422);
+    expect(r.body.errors).toEqual([{ campo: "(corpo)", mensagem: "Tipo inválido: esperado objeto." }]);
+  });
+
   it("corpo válido passa", async () => {
     const r = await request(app.getHttpServer()).post("/api/teste-erros/eco").send({ nome: "ab", idade: 3 });
     expect(r.status).toBe(201);
