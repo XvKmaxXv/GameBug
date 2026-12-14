@@ -75,3 +75,40 @@ describe("GET /api/session/flags", () => {
     expect(JSON.stringify(op).toLowerCase()).not.toMatch(/bug/);
   });
 });
+
+describe("GET /api/session/flags com BUGS_ENABLED=false", () => {
+  let app: INestApplication;
+  const auth = fakeSessionGuard(() => app);
+
+  beforeAll(async () => {
+    app = await createTestApp({
+      env: { BUGS_ENABLED: "false" },
+      configure: (b) =>
+        b
+          .overrideGuard(CurrentSessionGuard)
+          .useValue(auth.guard)
+          .overrideProvider(BUG_CATALOG)
+          .useValue(catalogo)
+          .overrideProvider(BUG_PACKS)
+          .useValue(EMPTY_PACKS),
+    });
+  });
+  afterAll(async () => app.close());
+  beforeEach(async () => truncateAll(app.get(PrismaService)));
+
+  it("sessão criada antes do restart, ainda com o bug gravado: o BUGS_ENABLED=false atual vence", async () => {
+    const s = await app.get(PrismaService).testSession.create({
+      data: {
+        username: "visual_bug_user",
+        activeBugs: ["BUG_TELA"],
+        nonce: "0123456789abcdef",
+        lastSeenAt: new Date(),
+      },
+    });
+    auth.use(s);
+    const r = await request(app.getHttpServer()).get("/api/session/flags");
+    expect(r.status).toBe(200);
+    expect(r.body.tokens).toHaveLength(32);
+    expect(r.body.tokens).not.toContain(tokenFor("0123456789abcdef", "fedcba9876543210"));
+  });
+});
