@@ -227,6 +227,12 @@ describe("ProfilePage", () => {
     expect(screen.getByText("2/160")).toBeInTheDocument();
   });
 
+  test("o contador desconta os espaços das pontas, como o servidor", async () => {
+    abrir(perfil({ bio: "" }));
+    await userEvent.type(await screen.findByLabelText("Bio"), "  oi  ");
+    expect(screen.getByText("2/160")).toBeInTheDocument();
+  });
+
   test("a página não tem data-testid", async () => {
     abrir();
     await screen.findByLabelText("Bio");

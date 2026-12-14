@@ -190,7 +190,8 @@ function FormularioAvaliacao({ slug, onEnviada }: { slug: string; onEnviada: () 
     resolver: zodResolver(formSchema),
     defaultValues: { nota: "", comentario: "" },
   });
-  const comentario = watch("comentario");
+  // Conta como o servidor: sem os espaços das pontas, em unidades UTF-16 (um emoji vale 2).
+  const tamanhoComentario = watch("comentario").trim().length;
 
   const enviar = async (dados: FormSaida): Promise<void> => {
     setErro(null);
@@ -266,10 +267,10 @@ function FormularioAvaliacao({ slug, onEnviada }: { slug: string; onEnviada: () 
           id="avaliacao-contador"
           className={cn(
             "text-right text-xs",
-            comentario.length > MAX_COMENTARIO ? "text-red-300" : "text-slate-400",
+            tamanhoComentario > MAX_COMENTARIO ? "text-red-300" : "text-slate-400",
           )}
         >
-          {t.avaliacoes.contador(comentario.length)}
+          {t.avaliacoes.contador(tamanhoComentario)}
         </p>
         {errors.comentario && (
           <p id="avaliacao-comentario-erro" className="text-sm text-red-300">

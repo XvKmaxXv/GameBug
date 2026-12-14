@@ -101,7 +101,8 @@ export function ProfileForm({
           className={cn(campoClass, "resize-y")}
         />
         <p id="perfil-bio-contador" className="text-xs text-slate-400">
-          {bio.length}/160
+          {/* Como o servidor: sem os espaços das pontas, em unidades UTF-16. */}
+          {bio.trim().length}/160
         </p>
         {erros.bio && (
           <p id="perfil-bio-erro" className="text-sm text-red-300">

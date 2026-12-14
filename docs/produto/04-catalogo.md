@@ -122,7 +122,7 @@ Com a preferência "Esconder jogos 18+" ligada no perfil ([Área do usuário](08
 
 - Sua avaliação aparece com o seu nome e entra na nota média do jogo **só para a sua sessão**: outros testes não a veem.
 - O **reset dos dados de teste** (`POST /api/test/reset`) apaga as avaliações da sessão.
-- **Na tela:** a nota é escolhida em 5 estrelas ("1 estrela" a "5 estrelas") e o comentário tem um contador "N/500". Sem login, aparece "Entre para avaliar", que leva ao login e volta para o jogo.
+- **Na tela:** a nota é escolhida em 5 estrelas ("1 estrela" a "5 estrelas") e o comentário tem um contador "N/500", que não conta os espaços das pontas (como o servidor). Sem login, aparece "Entre para avaliar", que leva ao login e volta para o jogo.
 
 ## Home (`/`)
 

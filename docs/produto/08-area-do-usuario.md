@@ -36,7 +36,7 @@ Tudo é da caixa de areia da sessão. O reset (`POST /api/test/reset`) apaga o p
 | Campo            | Regra                                                                                                                                                                                  |
 | ---------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Nome de exibição | Obrigatório, de **2 a 40** caracteres depois de tirar os espaços das pontas. Começa igual ao nome de usuário (usuário de teste) ou aos **40 primeiros** caracteres do nome do cadastro |
-| Bio              | Opcional, até **160** caracteres, com contador "N/160"                                                                                                                                 |
+| Bio              | Opcional, até **160** caracteres, com contador "N/160", sem os espaços das pontas                                                                                                      |
 | Usuário / e-mail | Só leitura. Usuário de teste mostra o nome de usuário; conta do cadastro mostra o e-mail                                                                                               |
 
 - Botão "Salvar". Sucesso: aviso "Perfil atualizado." Erro: mensagem no campo.

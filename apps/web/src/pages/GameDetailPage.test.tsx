@@ -401,6 +401,16 @@ describe("GameDetailPage", () => {
     expect(within(form).getByRole("status")).toHaveTextContent("Avaliação enviada");
   });
 
+  test("contador do comentário: espaços das pontas não contam; emoji vale 2, como no servidor", async () => {
+    api();
+    abrir(logado);
+    const form = await screen.findByRole("form", { name: "Avaliar este jogo" });
+    await userEvent.type(within(form).getByLabelText("Comentário"), "  ab  ");
+    expect(within(form).getByText("2/500")).toBeInTheDocument();
+    await userEvent.type(within(form).getByLabelText("Comentário"), "😀");
+    expect(within(form).getByText("6/500")).toBeInTheDocument();
+  });
+
   test("sem nota ou comentário: erros no formulário e nada enviado", async () => {
     const { fetchMock } = api();
     abrir(logado);
