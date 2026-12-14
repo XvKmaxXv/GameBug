@@ -1,7 +1,10 @@
 import type { INestApplication } from "@nestjs/common";
 import { type AdminSchema, type AdminScreens, LOCATOR_POLICY, MSG_ADMIN_LOGIN } from "@gamebug/shared";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import request from "supertest";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { SCHEMA_EXAMPLES } from "../../src/admin/schema-examples";
 import { PrismaService } from "../../src/prisma/prisma.service";
 import { createTestApp } from "../helpers/create-test-app";
 import { adminCookie } from "../helpers/admin";
@@ -96,6 +99,13 @@ describe("admin: telas e esquema do banco", () => {
       for (const e of body.exemplos) {
         await expect(prisma.$queryRawUnsafe(e.sql), e.titulo).resolves.toBeDefined();
       }
+    });
+
+    it("o bloco SQL do README é cópia exata dos exemplos", () => {
+      const readme = readFileSync(join(process.cwd(), "../../README.md"), "utf8");
+      const bloco = /Consultas prontas da tela Banco[^\n]*\n\n```sql\n([\s\S]*?)```/.exec(readme)?.[1];
+      expect(bloco, "bloco ```sql das consultas prontas no README").toBeDefined();
+      expect(bloco).toBe(SCHEMA_EXAMPLES.map((e) => `-- ${e.titulo}\n${e.sql}\n`).join(""));
     });
   });
 
