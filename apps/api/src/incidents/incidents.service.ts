@@ -158,9 +158,16 @@ export class IncidentsService {
     const agora = this.realNow();
     const atual = await this.current(sessionId, agora);
     if (!atual) return;
+    // Encerrado ainda no aviso (manutenção): não chegou a começar, então início e fim ficam no encerramento,
+    // sem `fim` antes do `inicio`.
+    const naoComecou = agora < atual.inicio;
     await this.prisma.sessionIncident.update({
       where: { id: atual.id },
-      data: { encerradoEm: agora, fim: atual.fim < agora ? atual.fim : agora },
+      data: {
+        encerradoEm: agora,
+        fim: atual.fim < agora ? atual.fim : agora,
+        ...(naoComecou ? { inicio: agora } : {}),
+      },
     });
   }
 

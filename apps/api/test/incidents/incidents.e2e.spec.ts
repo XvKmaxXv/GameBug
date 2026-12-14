@@ -2,6 +2,7 @@ import type { INestApplication } from "@nestjs/common";
 import { MSG_INCIDENTE_EM_ANDAMENTO, type IncidentState } from "@gamebug/shared";
 import request from "supertest";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { IncidentsService } from "../../src/incidents/incidents.service";
 import { PrismaService } from "../../src/prisma/prisma.service";
 import { createTestApp } from "../helpers/create-test-app";
 import { truncateAll } from "../helpers/db";
@@ -87,6 +88,22 @@ describe("incidentes: agenda e ferramentas de teste", () => {
       expect(r.status).toBe(201);
       expect(r.body.status).toBe("avisado");
       expect(Date.parse(r.body.inicio) - Date.parse(r.body.aviso_em)).toBe(10_000);
+    });
+
+    it("manutenção encerrada ainda no aviso: início e fim no momento do encerramento", async () => {
+      const r = await request(server)
+        .post("/api/test/incident")
+        .set(auth(l))
+        .send({ tipo: "manutencao", aviso_segundos: 60 });
+      expect((await request(server).delete("/api/test/incident").set(auth(l))).status).toBe(204);
+      const row = await app
+        .get(PrismaService)
+        .sessionIncident.findUniqueOrThrow({ where: { id: r.body.id } });
+      const dto = app.get(IncidentsService).toDto(row, new Date());
+      expect(dto.status).toBe("encerrado");
+      expect(Date.parse(dto.inicio)).toBeLessThan(Date.parse(r.body.inicio));
+      expect(dto.inicio).toBe(dto.fim);
+      expect(dto.fim).toBe(row.encerradoEm!.toISOString());
     });
 
     it("corpo inválido → 422; sem login → 401", async () => {
