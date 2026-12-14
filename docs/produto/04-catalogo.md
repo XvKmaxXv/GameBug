@@ -108,7 +108,7 @@ Com a preferência "Esconder jogos 18+" ligada no perfil ([Área do usuário](08
 ## Avaliações
 
 - Cada jogo vem com algumas **avaliações fixas**, que todos veem.
-- **Listar:** `GET /api/games/{id}/reviews?pagina=&tamanho=` (padrão: 5 por página), da mais recente para a mais antiga.
+- **Listar:** `GET /api/games/{id}/reviews?pagina=&tamanho=` (padrão: 5 por página), da mais recente para a mais antiga. Na mesma data, as suas vêm antes das fixas.
   - Na tela, a lista aparece com um esqueleto de carregamento enquanto chega, e "Ver mais avaliações" carrega as próximas.
 - **Avaliar:** `POST /api/games/{id}/reviews` com `{ "nota": 1 a 5, "comentario": "..." }`. Exige login.
 

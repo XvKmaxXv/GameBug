@@ -69,7 +69,8 @@ export class ReviewsService implements OnModuleInit {
         ordem: r.data.getTime(),
       })),
     ].sort(
-      // Empate na data: as da sessão primeiro; o id em ordem numérica (fixa-9 antes de fixa-10).
+      // Empate na data: as da sessão primeiro (como antes: o uuid vinha antes de "fixa-" no texto); entre as
+      // fixas, o id em ordem numérica (fixa-9 antes de fixa-10).
       (a, b) => b.ordem - a.ordem || Number(b.da_sessao) - Number(a.da_sessao) || compararNumero(a.id, b.id),
     );
 
