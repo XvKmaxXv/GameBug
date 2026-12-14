@@ -22,7 +22,9 @@ const upload = multer({
 
 /**
  * Erros do busboy (o parser do multer) causados pelo corpo enviado, ou pelo cliente que desistiu no meio.
- * Qualquer outro erro é interno e segue para o filtro (500).
+ * Qualquer outro erro é interno e segue para o filtro (500). O busboy não tem código de erro: a regra depende
+ * do texto das mensagens do busboy 1.6.0 (o do pnpm-lock.yaml, via multer 2.5.0) e dos "Request ..." do
+ * multer. Ao atualizar um dos dois, confira as mensagens (o teste do avatar cobre só o caso interno).
  */
 const ERRO_DO_ENVIO =
   /^(Malformed |Multipart: |Unexpected end of |Unsupported content type|Missing Content-Type|Request (aborted|closed|error))/;
