@@ -43,7 +43,12 @@ function useJogo(slug: string, logado: boolean) {
 
   useEffect(() => {
     let vivo = true;
-    setCarga((c) => (c.estado === "ok" && c.jogo.slug === slug ? c : { estado: "carregando" }));
+    // Releitura do mesmo jogo (aberto pelo slug ou pelo id) mantém a tela; só outro jogo mostra "Carregando".
+    setCarga((c) =>
+      c.estado === "ok" && (c.jogo.slug === slug || String(c.jogo.id) === slug)
+        ? c
+        : { estado: "carregando" },
+    );
     fetchGame(slug).then(
       (jogo) => vivo && setCarga({ estado: "ok", jogo }),
       (e: unknown) =>

@@ -1,5 +1,5 @@
 import type { GameDetail, Review } from "@gamebug/shared";
-import { cleanup, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, test, vi } from "vitest";
 import { Route, Routes, useLocation, useParams } from "react-router-dom";
@@ -122,7 +122,7 @@ function api(o: Opcoes = {}) {
         total_paginas: Math.ceil(lista.length / 5),
       });
     }
-    if (u.pathname === "/api/games/farol-de-cobre") {
+    if (u.pathname === "/api/games/farol-de-cobre" || u.pathname === "/api/games/7") {
       return o.jogo === null
         ? json(404, {
             type: "about:blank",
@@ -147,14 +147,14 @@ function JogarFalso() {
   return <p>Tela do jogo {useParams().slug}</p>;
 }
 
-function abrir(auth = {}) {
+function abrir(auth = {}, caminho = "/jogos/farol-de-cobre") {
   return renderComAuth(
     <Routes>
       <Route path="/jogos/:slug" element={<GameDetailPage />} />
       <Route path="/jogar/:slug" element={<JogarFalso />} />
     </Routes>,
     auth,
-    "/jogos/farol-de-cobre",
+    caminho,
   );
 }
 
@@ -371,6 +371,34 @@ describe("GameDetailPage", () => {
     const post = fetchMock.mock.calls.find((c) => c[1]?.method === "POST")!;
     expect(JSON.parse(post[1]!.body as string)).toEqual({ nota: 5, comentario: "Muito bom" });
     expect(within(form).getByLabelText("Comentário")).toHaveValue("");
+  });
+
+  test("aberto pelo id (/jogos/7): avaliar não recarrega a página e o aviso fica", async () => {
+    const { fetchMock } = api();
+    // A releitura do jogo fica segura: enquanto isso, a tela não pode virar "Carregando".
+    let soltarJogo = () => {};
+    const jogoSeguro = new Promise<void>((r) => (soltarJogo = r));
+    let leiturasDoJogo = 0;
+    vi.stubGlobal("fetch", async (url: string, init?: RequestInit) => {
+      if (url === "/api/games/7" && ++leiturasDoJogo > 1) await jogoSeguro;
+      return fetchMock(url, init);
+    });
+    abrir(logado, "/jogos/7");
+    const form = await screen.findByRole("form", { name: "Avaliar este jogo" });
+    await userEvent.click(within(form).getByRole("radio", { name: "5 estrelas" }));
+    await userEvent.type(within(form).getByLabelText("Comentário"), "Muito bom");
+    await userEvent.click(within(form).getByRole("button", { name: "Enviar avaliação" }));
+    const secao = screen.getByRole("region", { name: "Avaliações" });
+    await waitFor(() => expect(within(secao).getAllByRole("article")[0]).toHaveTextContent("Muito bom"));
+    await waitFor(() => expect(leiturasDoJogo).toBe(2));
+    expect(form).toBeInTheDocument();
+    expect(within(form).getByRole("status")).toHaveTextContent("Avaliação enviada");
+    await act(async () => {
+      soltarJogo();
+      await jogoSeguro;
+    });
+    expect(form).toBeInTheDocument();
+    expect(within(form).getByRole("status")).toHaveTextContent("Avaliação enviada");
   });
 
   test("sem nota ou comentário: erros no formulário e nada enviado", async () => {
