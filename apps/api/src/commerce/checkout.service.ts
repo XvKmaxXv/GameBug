@@ -210,7 +210,14 @@ export class CheckoutService {
     await this.state.ensureInitialized(session);
     // Os preços vêm antes da transação: dentro dela, tudo passa pelo `tx` (uma conexão só do pool).
     const vigentes = await this.catalog.vigentes(session);
-    const r = await this.prisma.$transaction((tx) => this.inTransaction(tx, session, key, body, vigentes));
+    const { atual, r } = await this.prisma.$transaction(async (tx) => {
+      // O relógio vem do banco, com a sessão travada: o `session` da requisição pode estar desatualizado
+      // (um avanço de relógio simultâneo gravaria o pedido com a hora antiga).
+      const [rel] = await tx.$queryRaw<{ clock_offset_seconds: number }[]>`
+        SELECT clock_offset_seconds FROM test_sessions WHERE id = ${session.id}::uuid FOR UPDATE`;
+      const atual = rel ? { ...session, clockOffsetSeconds: rel.clock_offset_seconds } : session;
+      return { atual, r: await this.inTransaction(tx, atual, key, body, vigentes) };
+    });
 
     if (r.tipo === "preco") {
       throw new ProblemException(HttpStatus.CONFLICT, PRECO_MUDOU, undefined, { carrinho: r.carrinho });
@@ -220,8 +227,8 @@ export class CheckoutService {
     }
     if (r.tipo === "recusado") throw new ProblemException(HttpStatus.PAYMENT_REQUIRED, r.motivo);
 
-    const order = toOrder(r.order, session);
-    if (r.criado) await this.sendEmail(order, { origin, sentAt: now(session) });
+    const order = toOrder(r.order, atual);
+    if (r.criado) await this.sendEmail(order, { origin, sentAt: now(atual) });
     return { order, criado: r.criado };
   }
 

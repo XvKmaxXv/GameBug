@@ -1,8 +1,9 @@
 import { randomUUID } from "node:crypto";
 import type { INestApplication } from "@nestjs/common";
-import { type Order, orderSchema } from "@gamebug/shared";
+import { type CheckoutRequest, type Order, orderSchema } from "@gamebug/shared";
 import request from "supertest";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { CheckoutService } from "../../src/commerce/checkout.service";
 import { InboxService } from "../../src/inbox/inbox.service";
 import { PrismaService } from "../../src/prisma/prisma.service";
 import { createTestApp } from "../helpers/create-test-app";
@@ -371,6 +372,28 @@ describe("checkout (qa_user)", () => {
       expect(Object.keys(row).some((k) => /cvv|numero_cartao|card_number/i.test(k))).toBe(false);
       expect(Object.values(row)).not.toContain("987");
     }
+  });
+
+  it("a hora do pedido vem do relógio lido na transação, e não do `session` da requisição", async () => {
+    await add(VALE);
+    const desatualizada = await prisma.testSession.findUniqueOrThrow({ where: { id: sessionId } });
+    // Um avanço de 2 dias que chega entre a leitura da sessão e a transação do checkout.
+    await prisma.testSession.update({
+      where: { id: sessionId },
+      data: { clockOffsetSeconds: desatualizada.clockOffsetSeconds + 2 * 86400 },
+    });
+    const antes = Date.now();
+    const { order } = await app
+      .get(CheckoutService)
+      .checkout(
+        desatualizada,
+        randomUUID(),
+        corpo(cartao(), await total()) as unknown as CheckoutRequest,
+        "http://localhost",
+      );
+    const criado = Date.parse(order.criado_em);
+    expect(criado).toBeGreaterThanOrEqual(antes + 2 * 86400_000 - 1000);
+    expect(criado).toBeLessThanOrEqual(Date.now() + 2 * 86400_000 + 1000);
   });
 });
 
