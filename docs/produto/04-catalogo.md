@@ -34,16 +34,16 @@ São **40 jogos fictícios**, iguais em toda instalação. Cada jogo tem:
 
 `GET /api/games`, com os parâmetros abaixo (todos opcionais):
 
-| Parâmetro    | Regra                                                                                                             |
-| ------------ | ----------------------------------------------------------------------------------------------------------------- |
-| `busca`      | Até 80 caracteres. Procura no nome e na descrição, sem diferenciar maiúsculas nem acentos. Só espaços = sem busca |
-| `genero`     | Pode repetir (`genero=acao&genero=rpg`). Traz jogos com **qualquer um** dos gêneros marcados                      |
-| `plataforma` | Uma plataforma; sem ela, todas                                                                                    |
-| `plano`      | `basico` ou `premium`. Traz só os jogos inclusos no plano (o Premium inclui os do Básico). Sem ele, todos         |
-| `preco_max`  | De 0 a 300. Traz jogos com preço vigente **menor ou igual** ao valor. Vazio = sem filtro                          |
-| `ordem`      | `relevancia` (padrão), `menor_preco`, `maior_preco`, `nota`, `lancamento` ou `nome`                               |
-| `pagina`     | A partir de 1 (padrão 1)                                                                                          |
-| `tamanho`    | De 1 a 48 (padrão 12)                                                                                             |
+| Parâmetro    | Regra                                                                                                                                                                                                                |
+| ------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `busca`      | Até 80 caracteres. Procura no nome ou na descrição (não num trecho que junta o fim do nome e o início da descrição), sem diferenciar maiúsculas nem acentos. Espaços seguidos contam como um. Só espaços = sem busca |
+| `genero`     | Pode repetir (`genero=acao&genero=rpg`). Traz jogos com **qualquer um** dos gêneros marcados                                                                                                                         |
+| `plataforma` | Uma plataforma; sem ela, todas                                                                                                                                                                                       |
+| `plano`      | `basico` ou `premium`. Traz só os jogos inclusos no plano (o Premium inclui os do Básico). Sem ele, todos                                                                                                            |
+| `preco_max`  | De 0 a 300. Traz jogos com preço vigente **menor ou igual** ao valor. Vazio = sem filtro                                                                                                                             |
+| `ordem`      | `relevancia` (padrão), `menor_preco`, `maior_preco`, `nota`, `lancamento` ou `nome`                                                                                                                                  |
+| `pagina`     | A partir de 1 (padrão 1)                                                                                                                                                                                             |
+| `tamanho`    | De 1 a 48 (padrão 12)                                                                                                                                                                                                |
 
 Os ids de gênero e plataforma vêm de `GET /api/genres` e `GET /api/platforms`.
 

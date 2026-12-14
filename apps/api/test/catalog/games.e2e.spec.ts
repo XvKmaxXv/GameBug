@@ -65,6 +65,16 @@ describe("API do catálogo", () => {
     expect(await todos({ busca: "   " })).toHaveLength(40);
   });
 
+  it("busca no nome ou na descrição, sem casar a fronteira entre os dois; espaços seguidos contam como um", async () => {
+    expect(await todos({ busca: "aurora uma" })).toEqual([]);
+    for (const busca of ["cavaleiros da aurora", "cavaleiros  da   aurora", "uma ordem  de cavaleiros"]) {
+      expect(
+        (await todos({ busca })).map((i) => i.slug),
+        busca,
+      ).toContain("cavaleiros-da-aurora");
+    }
+  });
+
   it("relevância com busca: nome antes de descrição", async () => {
     const itens = await todos({ busca: "farol" });
     expect(itens[0]!.slug).toBe("ultimo-farol");
