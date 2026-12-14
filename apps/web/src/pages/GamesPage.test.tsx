@@ -242,6 +242,7 @@ describe("GamesPage", () => {
     renderComAuth(<GamesPage />, {}, "/jogos?preco_max=120");
     expect(await screen.findByText("Preço até R$ 120")).toBeInTheDocument();
     expect(screen.getByRole("slider", { name: "Preço até" })).toHaveAttribute("aria-valuenow", "120");
+    expect(screen.getByRole("slider", { name: "Preço até" })).toHaveAttribute("aria-valuetext", "R$ 120");
   });
 
   test("celular: botão Filtros abre o painel com os filtros", async () => {

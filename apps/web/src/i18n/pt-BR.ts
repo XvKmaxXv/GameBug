@@ -357,6 +357,7 @@ export const t = {
     todosPlanos: "Todos",
     precoAte: "Preço até",
     precoAteValor: (v: number) => `Preço até R$ ${v}`,
+    precoValor: (v: number) => `R$ ${v}`,
     limpar: "Limpar filtros",
     fechar: "Fechar",
     contador: (n: number) => (n === 1 ? "1 jogo encontrado" : `${n} jogos encontrados`),

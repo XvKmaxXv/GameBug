@@ -259,6 +259,7 @@ function PainelDeFiltros({ filtros, generos, plataformas, alterar, limpar }: Pai
           max={PRECO_MAXIMO}
           step={10}
           label={t.jogos.precoAte}
+          valueText={t.jogos.precoValor}
           testId="jogos-preco"
           onValueChange={setPreco}
           onValueCommit={(v) => alterar({ preco_max: v === PRECO_MAXIMO ? undefined : v })}
