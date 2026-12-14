@@ -54,6 +54,31 @@ describe("caixa de e-mail", () => {
     expect(r.body[1].para).toBe("Ana@Exemplo.test");
   });
 
+  it("ordem de chegada, não a data do relógio da conta (relógio adiantado e depois voltado)", async () => {
+    const prisma = app.get(PrismaService);
+    const adiantado = await enviar(
+      "rel@exemplo.test",
+      "com o relógio adiantado",
+      new Date("2027-05-01T12:00:00Z"),
+    );
+    const depois = await enviar(
+      "rel@exemplo.test",
+      "depois de voltar o relógio",
+      new Date("2026-01-10T12:00:00Z"),
+    );
+    // Chegadas com 1 s de diferença, sem depender de dois INSERTs caírem em milissegundos diferentes.
+    await prisma.inboxMessage.update({
+      where: { id: adiantado.id },
+      data: { createdAt: new Date(Date.now() - 1000) },
+    });
+    await prisma.inboxMessage.update({ where: { id: depois.id }, data: { createdAt: new Date() } });
+    const r = await request(server).get("/api/inbox").query({ to: "rel@exemplo.test" });
+    expect((r.body as { assunto: string }[]).map((m) => m.assunto)).toEqual([
+      "depois de voltar o relógio",
+      "com o relógio adiantado",
+    ]);
+  });
+
   it("ler, marcar como lida e limpar", async () => {
     const m = await enviar("ler@exemplo.test");
     const lida = await request(server).get(`/api/inbox/${m.id}`);

@@ -32,10 +32,14 @@ export class InboxService {
     });
   }
 
+  /**
+   * Da chegada mais recente para a mais antiga (`createdAt`, hora real). O `sentAt` segue o relógio da conta,
+   * que pode ser adiantado e depois voltado: ordenar por ele poria um e-mail novo abaixo dos antigos.
+   */
   async list(to: string): Promise<InboxMessageDto[]> {
     const rows = await this.prisma.inboxMessage.findMany({
       where: { toLower: lower(to) },
-      orderBy: [{ sentAt: "desc" }, { createdAt: "desc" }],
+      orderBy: [{ createdAt: "desc" }, { sentAt: "desc" }],
     });
     return rows.map(toDto);
   }
