@@ -143,6 +143,8 @@ export type AdminUsers = z.infer<typeof adminUsersSchema>;
 export const MSG_ADMIN_SESSAO_NAO_ENCONTRADA = "Sessão não encontrada.";
 /** Filtro da lista de sessões com `de` depois de `ate`. */
 export const MSG_ADMIN_DATAS_INVERTIDAS = "A data inicial não pode ser depois da final.";
+/** Marca (`params.motivo` do issue) do `de` depois de `ate`: a API decide por ela, e não pelo texto. */
+export const MOTIVO_ADMIN_DATAS_INVERTIDAS = "datas_invertidas";
 /** Sessões por página na lista do admin. */
 export const ADMIN_SESSOES_POR_PAGINA = 20;
 
@@ -179,7 +181,12 @@ export const adminSessionsQuerySchema = z
   })
   .superRefine((v, ctx) => {
     if (v.de !== undefined && v.ate !== undefined && v.de > v.ate) {
-      ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["de"], message: MSG_ADMIN_DATAS_INVERTIDAS });
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["de"],
+        message: MSG_ADMIN_DATAS_INVERTIDAS,
+        params: { motivo: MOTIVO_ADMIN_DATAS_INVERTIDAS },
+      });
     }
   });
 export type AdminSessionsQuery = z.infer<typeof adminSessionsQuerySchema>;
