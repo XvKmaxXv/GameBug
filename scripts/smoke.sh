@@ -54,6 +54,20 @@ for rota in /api/health / /index.html; do
   fi
 done
 
+# Cabeçalhos de segurança das páginas do site (a API tem os dela, do helmet): CSP sem script de fora nem inline,
+# e recursos do navegador que o site não usa desligados.
+for rota in / /jogos /admin; do
+  cabecalhos=$(curl -sS -m 5 -o /dev/null -D - "${BASE}${rota}")
+  for esperado in "^content-security-policy: default-src 'self'; script-src 'self';" \
+    "^content-security-policy: .*frame-ancestors 'self'" "^content-security-policy: .*object-src 'none'" \
+    "^permissions-policy: camera=(), microphone=(), geolocation=()"; do
+    if ! grep -qi "$esperado" <<<"$cabecalhos"; then
+      echo "FALHOU: ${rota} sem o cabeçalho ${esperado}"
+      exit 1
+    fi
+  done
+done
+
 # Login do qa_user e /api/auth/me com o token.
 login=$(curl -fsS -m 5 -H 'content-type: application/json' \
   -d '{"usuario":"qa_user","senha":"'"${TEST_USERS_PASSWORD:-gamebug123}"'"}' "${BASE}/api/auth/login") || {
