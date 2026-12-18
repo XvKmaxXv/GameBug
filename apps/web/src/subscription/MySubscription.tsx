@@ -1,6 +1,6 @@
 import {
-  addDays,
   formatDayBr,
+  pendingLastDay,
   periodDays,
   PLAN_NAME,
   PLAN_PRICE,
@@ -142,7 +142,7 @@ export function MySubscription({ assinatura }: { assinatura: Subscription }) {
         >
           {t.assinatura.avisoPendente(
             assinatura.motivo_recusa ?? "",
-            formatDayBr(addDays(assinatura.pendente_desde, 6)),
+            formatDayBr(pendingLastDay(assinatura.pendente_desde)),
           )}
         </p>
       )}

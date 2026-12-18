@@ -2,6 +2,7 @@ import {
   cheapestPlanFor,
   createSubscriptionSchema,
   nextChargeDay,
+  pendingLastDay,
   periodDays,
   prorate,
   remainingDays,
@@ -10,6 +11,11 @@ import {
 import { describe, expect, it } from "vitest";
 
 describe("datas da assinatura", () => {
+  it("pendingLastDay é o 7º dia da pendência, contando o primeiro", () => {
+    expect(pendingLastDay("2027-01-10")).toBe("2027-01-16");
+    expect(pendingLastDay("2027-02-25")).toBe("2027-03-03");
+  });
+
   it("nextChargeDay ajusta ao último dia do mês e volta à âncora", () => {
     expect(nextChargeDay("2027-01-31", 31)).toBe("2027-02-28");
     expect(nextChargeDay("2027-02-28", 31)).toBe("2027-03-31");

@@ -1,4 +1,4 @@
-import { addDays, brasiliaDay, formatDayBr, type Rental } from "@gamebug/shared";
+import { brasiliaDay, formatDayBr, pendingLastDay, type Rental } from "@gamebug/shared";
 import { useQuery } from "@tanstack/react-query";
 import { useRef, useState, type KeyboardEvent } from "react";
 import { Link, useSearchParams } from "react-router-dom";
@@ -250,7 +250,7 @@ function DoPlano({ busca, ordem }: Filtro) {
       {pendente && (
         <p role="alert" className="rounded-md border border-amber-500 p-3 text-sm text-amber-200">
           {a?.pendente_desde
-            ? t.assinatura.avisoPendente(a.motivo_recusa ?? "", formatDayBr(addDays(a.pendente_desde, 6)))
+            ? t.assinatura.avisoPendente(a.motivo_recusa ?? "", formatDayBr(pendingLastDay(a.pendente_desde)))
             : t.biblioteca.pendente}
         </p>
       )}
