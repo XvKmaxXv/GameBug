@@ -1,4 +1,4 @@
-import { formatDayBr } from "@gamebug/shared";
+import { formatDayBr, type Order } from "@gamebug/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { Link, useLocation, useParams } from "react-router-dom";
@@ -15,6 +15,8 @@ import {
   RENTALS_KEY,
 } from "@/commerce/api";
 import { Button } from "@/components/ui/button";
+import { RetryButton } from "@/incidents/RetryButton";
+import { useRetry } from "@/incidents/useRetry";
 import { t } from "@/i18n/pt-BR";
 import { formatDateTime } from "@/lib/dates";
 import { WISHLIST_KEY } from "@/wishlist/api";
@@ -33,9 +35,12 @@ export function OrderPage() {
   });
   const [copia, setCopia] = useState<"ok" | "falhou" | null>(null);
   const [erroSimular, setErroSimular] = useState<string | null>(null);
+  // "Tentar de novo" relê o pedido antes de repetir: um Pix que já foi pago não é confirmado de novo.
+  const retry = useRetry(() => client.invalidateQueries({ queryKey: key }));
 
   const simular = useMutation({
     mutationFn: () => confirmPix(id),
+    onMutate: () => retry.limpar(),
     onSuccess: (pedido) => {
       setErroSimular(null);
       client.setQueryData(key, pedido);
@@ -47,6 +52,14 @@ export function OrderPage() {
     },
     onError: (e) => {
       setErroSimular(errorMessage(e));
+      retry.falhou(e, async () => {
+        if (client.getQueryData<Order>(key)?.status !== "aguardando_pagamento") {
+          setErroSimular(null);
+          retry.limpar();
+          return;
+        }
+        await simular.mutateAsync().catch(() => {});
+      });
       // O pedido pode ter mudado (ex.: o Pix expirou): recarrega o detalhe e a lista.
       void client.invalidateQueries({ queryKey: ORDERS_KEY });
     },
@@ -182,6 +195,7 @@ export function OrderPage() {
           {erroSimular}
         </p>
       )}
+      {erroSimular && <RetryButton retry={retry} disabled={simular.isPending} />}
       {pix && data.status === "aguardando_pagamento" && (
         <section className="flex flex-col gap-3 rounded-lg border border-slate-800 p-4">
           <h2 className="text-lg font-semibold text-white">{t.pedidos.pixCodigo}</h2>

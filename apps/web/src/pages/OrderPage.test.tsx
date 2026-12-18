@@ -258,6 +258,42 @@ describe("OrderPage", () => {
     expect(screen.queryByTestId("pedido-pix-simular")).toBeNull();
   });
 
+  test("Pix: 503 ao simular oferece Tentar de novo, que repete", async () => {
+    let n = 0;
+    const fetchMock = mockApi({
+      "GET /orders/o1": () => ({ status: 200, body: n > 1 ? { ...pix, status: "pago" } : pix }),
+      "POST /orders/o1/pix/confirm": () =>
+        n++ === 0 ? problem(503, "Serviço indisponível.") : { status: 200, body: { ...pix, status: "pago" } },
+    });
+    abrir();
+    await userEvent.click(await screen.findByTestId("pedido-pix-simular"));
+    await userEvent.click(await screen.findByRole("button", { name: "Tentar de novo" }));
+    await waitFor(() => expect(screen.getByTestId("pedido-status")).toHaveTextContent("Pago"));
+    expect(fetchMock.mock.calls.filter(([u]) => u === "/api/orders/o1/pix/confirm")).toHaveLength(2);
+    expect(screen.queryByRole("button", { name: "Tentar de novo" })).toBeNull();
+  });
+
+  test("Pix sem resposta ao simular, mas pago: Tentar de novo relê e não repete", async () => {
+    let pago = false;
+    const fetchMock = mockApi({
+      "GET /orders/o1": () => ({ status: 200, body: pago ? { ...pix, status: "pago" } : pix }),
+    });
+    const base = fetchMock.getMockImplementation()!;
+    fetchMock.mockImplementation(async (u: string, init: RequestInit = {}) => {
+      if (u === "/api/orders/o1/pix/confirm") {
+        pago = true;
+        throw new TypeError("Failed to fetch");
+      }
+      return base(u, init);
+    });
+    abrir();
+    await userEvent.click(await screen.findByTestId("pedido-pix-simular"));
+    await userEvent.click(await screen.findByRole("button", { name: "Tentar de novo" }));
+    await waitFor(() => expect(screen.getByTestId("pedido-status")).toHaveTextContent("Pago"));
+    expect(fetchMock.mock.calls.filter(([u]) => u === "/api/orders/o1/pix/confirm")).toHaveLength(1);
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
   test("404 do pedido", async () => {
     mockApi({});
     abrir(undefined, "nao-existe");
