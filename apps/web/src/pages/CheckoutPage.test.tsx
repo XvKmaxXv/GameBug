@@ -399,7 +399,8 @@ describe("CheckoutPage", () => {
           title: "Conflito",
           status: 409,
           detail: "A data de início de um aluguel já passou. Escolha outra.",
-          carrinho: comAluguel("2026-12-06", "2026-12-12"),
+          // O relógio andou: o início do aluguel ficou para trás.
+          carrinho: { ...comAluguel("2026-12-06", "2026-12-12"), agora: "2026-12-07T12:00:00.000Z" },
         },
       },
     });
@@ -414,6 +415,51 @@ describe("CheckoutPage", () => {
     await waitFor(() =>
       expect(within(resumo).getByText("Aluguel — 7 dias, de 06/12/2026 a 12/12/2026")).toBeInTheDocument(),
     );
+  });
+
+  test("o link Ver carrinho vem do carrinho devolvido, e não do texto do 409", async () => {
+    mockApi({
+      "GET /cart": { status: 200, body: comAluguel("2026-12-05", "2026-12-11") },
+      "POST /checkout": {
+        status: 409,
+        body: {
+          type: "about:blank",
+          title: "Conflito",
+          status: 409,
+          detail: "Outro texto qualquer.",
+          carrinho: { ...comAluguel("2026-12-05", "2026-12-11"), agora: "2026-12-06T02:59:00.000Z" },
+        },
+      },
+    });
+    abrir();
+    await preencherComprador();
+    await preencherCartao();
+    await userEvent.click(screen.getByRole("button", { name: "Pagar" }));
+    const alerta = await screen.findByRole("alert");
+    // 02:59 UTC do dia 6 ainda é dia 5 em Brasília: o início não passou.
+    expect(within(alerta).queryByRole("link", { name: "Ver carrinho" })).toBeNull();
+  });
+
+  test("409 com aluguel de início passado mostra Ver carrinho mesmo com outro texto", async () => {
+    mockApi({
+      "GET /cart": { status: 200, body: comAluguel("2026-12-05", "2026-12-11") },
+      "POST /checkout": {
+        status: 409,
+        body: {
+          type: "about:blank",
+          title: "Conflito",
+          status: 409,
+          detail: "Outro texto qualquer.",
+          carrinho: { ...comAluguel("2026-12-05", "2026-12-11"), agora: "2026-12-06T03:00:00.000Z" },
+        },
+      },
+    });
+    abrir();
+    await preencherComprador();
+    await preencherCartao();
+    await userEvent.click(screen.getByRole("button", { name: "Pagar" }));
+    const alerta = await screen.findByRole("alert");
+    expect(within(alerta).getByRole("link", { name: "Ver carrinho" })).toHaveAttribute("href", "/carrinho");
   });
 
   test("422 do servidor vai para o campo", async () => {

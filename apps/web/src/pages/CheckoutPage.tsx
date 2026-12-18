@@ -1,4 +1,5 @@
 import {
+  brasiliaDay,
   cartSchema,
   checkoutRequestSchema,
   formatDayBr,
@@ -62,6 +63,12 @@ type Campo = (typeof CAMPOS)[number];
 const VAZIO: FormEntrada = {
   comprador: { nome: "", cpf: "", email: "" },
   pagamento: { tipo: "cartao", numero: "", nome: "", validade: "", cvv: "", parcelas: 1 },
+};
+
+/** Algum aluguel novo do carrinho começa antes de hoje (em Brasília, pelo relógio da sessão)? */
+const aluguelComInicioPassado = (cart: Cart): boolean => {
+  const hoje = brasiliaDay(new Date(cart.agora));
+  return cart.itens.some((i) => i.tipo === "aluguel" && i.inicio !== null && i.inicio < hoje);
 };
 
 const vencida = (validade: string, agora: string) => {
@@ -213,10 +220,14 @@ function Formulario({ cart, aoConcluir }: { cart: Cart; aoConcluir: () => void }
   };
 
   const tratarErro = (e: unknown) => {
+    // O 409 traz o carrinho atual: um aluguel com início antes de hoje pede uma nova data no carrinho.
+    let inicioPassou = false;
     if (e instanceof ApiError && e.status === 409) {
       const novo = cartSchema.safeParse((e.problem as { carrinho?: unknown }).carrinho);
-      if (novo.success) client.setQueryData(CART_KEY, novo.data);
-      else void client.invalidateQueries({ queryKey: CART_KEY });
+      if (novo.success) {
+        client.setQueryData(CART_KEY, novo.data);
+        inicioPassou = aluguelComInicioPassado(novo.data);
+      } else void client.invalidateQueries({ queryKey: CART_KEY });
     }
     const porCampo = fieldErrors(e);
     const conhecidos = CAMPOS.filter((c) => porCampo[c]);
@@ -226,7 +237,7 @@ function Formulario({ cart, aoConcluir }: { cart: Cart; aoConcluir: () => void }
       const msg = errorMessage(e);
       setAviso(msg);
       setRepetivel(isRetryable(e));
-      setLinkCarrinho(e instanceof ApiError && e.status === 409 && msg === t.checkout.inicioPassou);
+      setLinkCarrinho(inicioPassou);
     }
   };
 

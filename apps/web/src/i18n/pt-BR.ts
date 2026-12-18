@@ -187,7 +187,6 @@ export const t = {
     parcela: (n: number, valor: string, primeira: string | null) =>
       `${n}x de ${valor} sem juros${primeira ? ` (1ª de ${primeira})` : ""}`,
     vencido: "Cartão vencido.",
-    inicioPassou: "A data de início de um aluguel já passou. Escolha outra.",
     verCarrinho: "Ver carrinho",
     pagar: "Pagar",
     processando: "Processando...",
