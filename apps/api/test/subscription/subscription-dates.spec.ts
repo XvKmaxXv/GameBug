@@ -1,9 +1,12 @@
 import {
+  chargeDay,
   cheapestPlanFor,
   createSubscriptionSchema,
   nextChargeDay,
   pendingLastDay,
   periodDays,
+  planIncludes,
+  planSchema,
   prorate,
   remainingDays,
   subscriptionCardSchema,
@@ -36,6 +39,21 @@ describe("datas da assinatura", () => {
     expect(prorate(1, 1, 2)).toBe(1);
   });
 
+  it("chargeDay usa a âncora, ou o último dia do mês quando ele é menor", () => {
+    expect(chargeDay(2027, 1, 15)).toBe("2027-01-15");
+    expect(chargeDay(2027, 2, 31)).toBe("2027-02-28");
+    expect(chargeDay(2028, 2, 30)).toBe("2028-02-29");
+    expect(chargeDay(2027, 4, 31)).toBe("2027-04-30");
+    expect(chargeDay(2027, 12, 1)).toBe("2027-12-01");
+  });
+
+  it("planIncludes só vale para os planos do jogo", () => {
+    expect(planIncludes("basico", ["basico", "premium"])).toBe(true);
+    expect(planIncludes("premium", ["premium"])).toBe(true);
+    expect(planIncludes("basico", ["premium"])).toBe(false);
+    expect(planIncludes("premium", [])).toBe(false);
+  });
+
   it("cheapestPlanFor escolhe o menor plano que inclui o jogo", () => {
     expect(cheapestPlanFor(["basico", "premium"])).toBe("basico");
     expect(cheapestPlanFor(["premium"])).toBe("premium");
@@ -60,5 +78,16 @@ describe("schemas da assinatura", () => {
 
   it("subscriptionCardSchema aceita o cartão mágico 0341", () => {
     expect(subscriptionCardSchema.safeParse(cartao).success).toBe(true);
+  });
+});
+
+describe("dias nas respostas da assinatura", () => {
+  const plano = { id: "basico", nome: "Básico", preco: 29.9, jogos_inclusos: 10, teste_gratis_dias: 7 };
+
+  it("aceitam só AAAA-MM-DD", () => {
+    expect(planSchema.safeParse({ ...plano, hoje: "2027-01-15" }).success).toBe(true);
+    for (const hoje of ["2027-1-15", "15/01/2027", "2027-01-15T00:00:00.000Z", ""]) {
+      expect(planSchema.safeParse({ ...plano, hoje }).success, hoje).toBe(false);
+    }
   });
 });

@@ -6,7 +6,8 @@ export const SUBSCRIPTION_STATUSES = ["teste", "ativa", "cancelada", "pendente",
 export type SubscriptionStatus = (typeof SUBSCRIPTION_STATUSES)[number];
 
 const planoEnum = z.enum(PLANS);
-const dia = z.string();
+/** Dia de calendário `AAAA-MM-DD` (de Brasília). */
+const dia = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 
 export const planSchema = z.object({
   id: planoEnum,

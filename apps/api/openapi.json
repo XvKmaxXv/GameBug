@@ -2154,6 +2154,7 @@
       "PlanDto": {
         "properties": {
           "hoje": {
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
             "type": "string"
           },
           "id": {
@@ -2626,6 +2627,7 @@
         "properties": {
           "acesso_ate": {
             "nullable": true,
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
             "type": "string"
           },
           "cartao": {
@@ -2656,15 +2658,18 @@
           },
           "encerrada_em": {
             "nullable": true,
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
             "type": "string"
           },
           "hoje": {
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
             "type": "string"
           },
           "id": {
             "type": "string"
           },
           "iniciada_em": {
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
             "type": "string"
           },
           "motivo_recusa": {
@@ -2673,12 +2678,15 @@
           },
           "pendente_desde": {
             "nullable": true,
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
             "type": "string"
           },
           "periodo_fim": {
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
             "type": "string"
           },
           "periodo_inicio": {
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
             "type": "string"
           },
           "plano": {
@@ -2692,6 +2700,7 @@
             "nullable": true,
             "properties": {
               "data": {
+                "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
                 "type": "string"
               },
               "plano": {
@@ -2724,6 +2733,7 @@
           },
           "teste_ate": {
             "nullable": true,
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
             "type": "string"
           }
         },
@@ -2753,6 +2763,7 @@
             "properties": {
               "acesso_ate": {
                 "nullable": true,
+                "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
                 "type": "string"
               },
               "cartao": {
@@ -2783,15 +2794,18 @@
               },
               "encerrada_em": {
                 "nullable": true,
+                "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
                 "type": "string"
               },
               "hoje": {
+                "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
                 "type": "string"
               },
               "id": {
                 "type": "string"
               },
               "iniciada_em": {
+                "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
                 "type": "string"
               },
               "motivo_recusa": {
@@ -2800,12 +2814,15 @@
               },
               "pendente_desde": {
                 "nullable": true,
+                "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
                 "type": "string"
               },
               "periodo_fim": {
+                "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
                 "type": "string"
               },
               "periodo_inicio": {
+                "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
                 "type": "string"
               },
               "plano": {
@@ -2819,6 +2836,7 @@
                 "nullable": true,
                 "properties": {
                   "data": {
+                    "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
                     "type": "string"
                   },
                   "plano": {
@@ -2851,6 +2869,7 @@
               },
               "teste_ate": {
                 "nullable": true,
+                "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
                 "type": "string"
               }
             },
