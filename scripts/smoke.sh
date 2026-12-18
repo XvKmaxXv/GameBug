@@ -6,6 +6,17 @@ set -euo pipefail
 # outro processo escutando na mesma porta em IPv6.
 BASE="${SMOKE_BASE_URL:-http://127.0.0.1:${WEB_PORT:-8180}}"
 
+# Lê do JSON da entrada padrão o valor de uma expressão sobre `j` (ex.: 'j.total'), com o Node do projeto:
+# não depende da ordem das chaves nem da formatação da resposta.
+json() {
+  node -e '
+    let t = "";
+    process.stdin.on("data", (d) => (t += d)).on("end", () => {
+      const v = new Function("j", "return (" + process.argv[1] + ");")(JSON.parse(t));
+      process.stdout.write(String(v));
+    });' "$1"
+}
+
 echo "Esperando ${BASE}/api/health (até 60 s)..."
 ok=""
 for _ in $(seq 1 60); do
@@ -49,7 +60,7 @@ login=$(curl -fsS -m 5 -H 'content-type: application/json' \
   echo "FALHOU: login do qa_user não respondeu 200"
   exit 1
 }
-token=$(sed -n 's/.*"access_token":"\([^"]*\)".*/\1/p' <<<"$login")
+token=$(json 'j.access_token ?? ""' <<<"$login")
 if [ -z "$token" ]; then
   echo "FALHOU: login do qa_user sem access_token"
   exit 1
@@ -64,10 +75,7 @@ library=$(curl -fsS -m 5 -H "Authorization: Bearer ${token}" "${BASE}/api/librar
   echo "FALHOU: /api/library não respondeu 200 com o token"
   exit 1
 }
-comprados=$(sed -n 's/.*"comprados":\[\(.*\)\],"alugados".*/\1/p' <<<"$library")
-alugados=$(sed -n 's/.*"alugados":\[\(.*\)\].*/\1/p' <<<"$library")
-if [ "$(grep -o '"jogo_id"' <<<"$comprados" | wc -l)" -ne 2 ] ||
-  [ "$(grep -o '"jogo_id"' <<<"$alugados" | wc -l)" -ne 2 ]; then
+if [ "$(json 'j.comprados.length + "," + j.alugados.length' <<<"$library")" != "2,2" ]; then
   echo "FALHOU: /api/library do qa_user não tem 2 comprados e 2 alugados"
   exit 1
 fi
@@ -77,7 +85,7 @@ games=$(curl -fsS -m 5 "${BASE}/api/games") || {
   echo "FALHOU: /api/games não respondeu 200"
   exit 1
 }
-if ! grep -q '"total":40' <<<"$games"; then
+if [ "$(json 'j.total' <<<"$games")" != "40" ]; then
   echo "FALHOU: /api/games não tem total 40"
   exit 1
 fi
@@ -87,7 +95,7 @@ plans=$(curl -fsS -m 5 -H "Authorization: Bearer ${token}" "${BASE}/api/plans") 
   echo "FALHOU: /api/plans não respondeu 200 com o token"
   exit 1
 }
-if [ "$(grep -o '"id":"\(basico\|premium\)"' <<<"$plans" | wc -l)" -ne 2 ]; then
+if [ "$(json 'j.map((p) => p.id).sort().join(",")' <<<"$plans")" != "basico,premium" ]; then
   echo "FALHOU: /api/plans não tem os 2 planos"
   exit 1
 fi
@@ -104,7 +112,7 @@ profile=$(curl -fsS -m 5 -H "Authorization: Bearer ${token}" "${BASE}/api/profil
   echo "FALHOU: /api/profile não respondeu 200 com o token"
   exit 1
 }
-if ! grep -q '"nome_exibicao":"qa_user"' <<<"$profile"; then
+if [ "$(json 'j.nome_exibicao' <<<"$profile")" != "qa_user" ]; then
   echo "FALHOU: /api/profile do qa_user sem nome_exibicao qa_user"
   exit 1
 fi
