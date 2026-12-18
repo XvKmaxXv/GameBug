@@ -2,7 +2,7 @@ import type { WishlistItem } from "@gamebug/shared";
 import { cleanup, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
-import { ligarVariacoes, logado, renderComAuth } from "@/catalog/test-utils";
+import { ligarVariacoes, logado, renderComAuth, variacoesProntas } from "@/catalog/test-utils";
 import { cart } from "@/commerce/test-cart";
 import { HANDLE_PLAIN, ROW_NEXT } from "@/presentation/ids";
 import { mockApi, problem, sentBody } from "@/test/api";
@@ -232,7 +232,7 @@ describe("WishlistPage", () => {
     const f = abrir({ "DELETE /wishlist/2": { status: 204 }, "DELETE /wishlist/11": { status: 204 } });
     const user = userEvent.setup();
     await screen.findByTestId("lista-desejos");
-    await new Promise((r) => setTimeout(r, 50));
+    await variacoesProntas();
     await user.click(
       within(screen.getByTestId("desejo-pista-neon")).getByRole("button", { name: "Remover" }),
     );

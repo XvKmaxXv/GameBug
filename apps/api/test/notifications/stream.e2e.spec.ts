@@ -122,6 +122,16 @@ describe("canal de notificações em tempo real", () => {
 
   const auth = (r: request.Test) => r.set("Authorization", `Bearer ${s.accessToken}`);
 
+  /**
+   * Barreira: publica no canal uma notificação marcadora com a sequência `seq` e espera ela chegar. O canal
+   * é ordenado, então o que tivesse de chegar antes (uma repetida, por exemplo) já chegou.
+   */
+  async function marco(c: Canal, seq: number): Promise<void> {
+    const dados = { ...c.notificacoes()[0]!.data, id: `marco-${seq}` } as unknown as AppNotification;
+    app.get(RealtimeHub).publish(s.sessionId, { tipo: "notificacao", seq, dados });
+    await c.ate(() => c.eventos.some((e) => e.id === String(seq)), 2000, `o marco ${seq}`);
+  }
+
   async function abrir(headers: Record<string, string> = {}, query = ""): Promise<Canal> {
     const c = await Canal.abrir(`${base}/api/notifications/stream${query}`, {
       Cookie: s.cookies.join("; "),
@@ -181,8 +191,8 @@ describe("canal de notificações em tempo real", () => {
 
     const c2 = await abrir({ "Last-Event-ID": "1" });
     await c2.ate(() => c2.notificacoes().length >= 2, 2000, "as notificações 2 e 3");
-    await new Promise((r) => setTimeout(r, 200));
-    expect(c2.notificacoes().map((e) => e.id)).toEqual(["2", "3"]);
+    await marco(c2, 4);
+    expect(c2.notificacoes().map((e) => e.id)).toEqual(["2", "3", "4"]);
 
     // A alternativa por query faz o mesmo.
     const c3 = await abrir({}, "?ultimo=2");
@@ -208,8 +218,8 @@ describe("canal de notificações em tempo real", () => {
     hub.publish(s.sessionId, { tipo: "notificacao", seq: 2, dados });
     const primeira = await prisma.sessionNotification.findFirstOrThrow({ where: { seq: 1 } });
     hub.publish(s.sessionId, { tipo: "notificacao", seq: 1, dados: { ...dados, id: primeira.id } });
-    await new Promise((r) => setTimeout(r, 200));
-    expect(c.notificacoes().map((e) => e.id)).toEqual(["2"]);
+    await marco(c, 3);
+    expect(c.notificacoes().map((e) => e.id)).toEqual(["2", "3"]);
   });
 
   it("reset com o canal aberto: a sequência continua, a nova chega uma vez e a reconexão antiga a recebe", async () => {
@@ -219,8 +229,8 @@ describe("canal de notificações em tempo real", () => {
     expect((await auth(request(server).post("/api/test/reset"))).status).toBe(200);
     await comprar(3);
     await c.ate(() => c.notificacoes().length === 2, 2000, "a notificação depois do reset");
-    await new Promise((r) => setTimeout(r, 200));
-    expect(c.notificacoes().map((e) => e.id)).toEqual(["1", "2"]);
+    await marco(c, 3);
+    expect(c.notificacoes().map((e) => e.id)).toEqual(["1", "2", "3"]);
 
     // Reconectar com o Last-Event-ID de antes do reset recebe a de depois.
     const c2 = await abrir({ "Last-Event-ID": "1" });

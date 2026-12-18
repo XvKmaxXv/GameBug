@@ -2,7 +2,7 @@ import type { SubscriptionCard } from "@gamebug/shared";
 import { cleanup, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, test, vi } from "vitest";
-import { ligarVariacoes, logado, renderComAuth } from "@/catalog/test-utils";
+import { ligarVariacoes, logado, renderComAuth, variacoesProntas } from "@/catalog/test-utils";
 import { CONFIRM_SLOW } from "@/presentation/ids";
 import { CardForm } from "./CardForm";
 
@@ -79,7 +79,7 @@ describe("CardForm", () => {
 
   test("durante o envio fica desativado com 'Assinando...'; com CONFIRM_SLOW não", async () => {
     let soltar: () => void = () => undefined;
-    const lento = () => new Promise<void>((r) => (soltar = r));
+    const lento = vi.fn(() => new Promise<void>((r) => (soltar = r)));
     const { unmount } = renderComAuth(
       <CardForm resumo="x" botao="Confirmar assinatura" onSubmit={lento} />,
       logado,
@@ -92,10 +92,13 @@ describe("CardForm", () => {
     cleanup();
 
     ligarVariacoes(CONFIRM_SLOW);
+    lento.mockClear();
     renderComAuth(<CardForm resumo="x" botao="Confirmar assinatura" onSubmit={lento} />, logado);
+    await variacoesProntas();
     await preencher();
     await userEvent.click(screen.getByRole("button", { name: "Confirmar assinatura" }));
-    await new Promise((r) => setTimeout(r, 50));
+    // O envio já começou (o "Assinando..." apareceria junto com a chamada).
+    await waitFor(() => expect(lento).toHaveBeenCalledTimes(1));
     expect(screen.getByRole("button", { name: "Confirmar assinatura" })).toBeEnabled();
     expect(screen.queryByText("Assinando...")).toBeNull();
     soltar();

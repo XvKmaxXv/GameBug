@@ -2,7 +2,7 @@ import { act, cleanup, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Route, Routes, useNavigate } from "react-router-dom";
 import { afterEach, describe, expect, test, vi } from "vitest";
-import { ligarVariacoes, logado, renderComAuth } from "@/catalog/test-utils";
+import { ligarVariacoes, logado, renderComAuth, variacoesProntas } from "@/catalog/test-utils";
 import { FRAME_SHIFT } from "@/presentation/ids";
 import { mockApi, problem } from "@/test/api";
 import { PlayPage } from "./PlayPage";
@@ -247,7 +247,7 @@ describe("PlayPage", () => {
     liberar();
     const frame = await screen.findByTitle("Jogo: Noite sem Lua");
     expect(frame).toHaveAttribute("src", "/player/index.html?jogo=arena-de-gelo");
-    await new Promise((r) => setTimeout(r, 50));
+    await variacoesProntas();
     expect(frame).toHaveAttribute("src", "/player/index.html?jogo=arena-de-gelo");
   });
 

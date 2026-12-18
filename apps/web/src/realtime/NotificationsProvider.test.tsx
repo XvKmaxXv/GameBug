@@ -4,7 +4,7 @@ import { act, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, describe, expect, test, vi } from "vitest";
 import { AuthContext, type AuthValue } from "@/auth/AuthProvider";
-import { ligarVariacoes, logado, ME_QA } from "@/catalog/test-utils";
+import { ligarVariacoes, logado, ME_QA, variacoesProntas } from "@/catalog/test-utils";
 import { LIVE_OFF, REPLAY_ALL } from "@/presentation/ids";
 import { mockApi } from "@/test/api";
 import { FakeEventSource } from "@/test/event-source";
@@ -168,8 +168,7 @@ describe("NotificationsProvider", () => {
     await waitFor(() => expect(listagens(fetchMock)).toBe(1));
     act(() => canal().emitOpen());
     act(() => canal().emit("notificacao", notificacao(4), "4"));
-    // A variação liga de forma assíncrona (hash das flags).
-    await new Promise((r) => setTimeout(r, 20));
+    await variacoesProntas();
     act(() => canal().emitError());
     act(() => canal().emitOpen());
     expect(await screen.findByText("Pedido GB-0001 confirmado")).toBeInTheDocument();
@@ -180,7 +179,7 @@ describe("NotificationsProvider", () => {
   test("com a variação LIVE_OFF, o toast aparece fora de qualquer aria-live", async () => {
     ligarVariacoes(LIVE_OFF);
     montar();
-    await new Promise((r) => setTimeout(r, 20));
+    await variacoesProntas();
     act(() => canal().emitOpen());
     act(() => canal().emit("notificacao", notificacao(5), "5"));
     expect(screen.getByText("Pedido GB-0005 confirmado")).toBeInTheDocument();

@@ -182,8 +182,23 @@ describe("incidentes: agenda e ferramentas de teste", () => {
         .set(auth(l))
         .send({ tipo: "fora_do_ar", segundos: 300 });
       await request(server).delete("/api/test/incident").set(auth(l));
-      const surpresa = await insertRow(l.sessionId, "surpresa", 1000, 20_000);
-      await new Promise((r) => setTimeout(r, 1200));
+      const prisma = app.get(PrismaService);
+      const comando = await prisma.sessionIncident.findFirstOrThrow({
+        where: { sessionId: l.sessionId, origem: "comando" },
+        orderBy: { inicio: "desc" },
+      });
+      // Começa 1 ms depois do encerramento do comando (já no passado): sem esperar o relógio real.
+      const inicio = new Date(comando.encerradoEm!.getTime() + 1);
+      const surpresa = await prisma.sessionIncident.create({
+        data: {
+          sessionId: l.sessionId,
+          tipo: "fora_do_ar",
+          origem: "surpresa",
+          inicio,
+          fim: new Date(inicio.getTime() + 20_000),
+        },
+      });
+      expect(Date.now()).toBeGreaterThan(inicio.getTime());
       const s = await get(l);
       expect(s.atual?.id).toBe(surpresa.id);
       expect(s.atual?.status).toBe("em_andamento");
