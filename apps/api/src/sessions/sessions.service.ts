@@ -192,11 +192,13 @@ export class SessionsService {
     area?: string,
     data: Record<string, unknown> = {},
   ): Promise<SessionEvent> {
+    // Uma leitura só da hora real: as duas horas do evento ficam exatamente a um deslocamento uma da outra.
+    const real = this.realNow();
     return this.prisma.sessionEvent.create({
       data: {
         sessionId: session.id,
-        at: now(session),
-        realAt: new Date(),
+        at: now(session, real),
+        realAt: real,
         kind,
         area: area ?? null,
         data: data as Prisma.InputJsonObject,
