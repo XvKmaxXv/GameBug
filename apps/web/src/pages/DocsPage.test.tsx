@@ -1,8 +1,13 @@
 import { render, screen, within } from "@testing-library/react";
-import { MemoryRouter, Route, Routes } from "react-router-dom";
+import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
 import { describe, expect, test } from "vitest";
 import { DOC_PAGES } from "@/docs/content";
 import { DocsPage } from "./DocsPage";
+
+function Onde() {
+  const l = useLocation();
+  return <p>endereço {l.pathname}</p>;
+}
 
 function renderDocs(path = "/docs") {
   return render(
@@ -11,11 +16,17 @@ function renderDocs(path = "/docs") {
         <Route path="docs" element={<DocsPage />} />
         <Route path="docs/:slug" element={<DocsPage />} />
       </Routes>
+      <Onde />
     </MemoryRouter>,
   );
 }
 
 describe("DocsPage", () => {
+  test("a introdução tem um endereço só: /docs/<primeira> vai para /docs", () => {
+    renderDocs(`/docs/${DOC_PAGES[0]!.slug}`);
+    expect(screen.getByText("endereço /docs")).toBeInTheDocument();
+  });
+
   test("o índice lista as páginas da Etapa 1", () => {
     renderDocs();
     const indice = screen.getByRole("navigation");
