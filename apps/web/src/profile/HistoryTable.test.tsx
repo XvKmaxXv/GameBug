@@ -117,6 +117,20 @@ describe("HistoryTable", () => {
     expect(screen.getByRole("columnheader", { name: "Valor" })).toHaveAttribute("aria-sort", "ascending");
   });
 
+  test("página além da última (o histórico encolheu): volta para a última página com dados", async () => {
+    const f = abrir({
+      [URL1]: { status: 200, body: pagina() },
+      "GET /profile/history?pagina=2&ordem=data&direcao=desc": {
+        status: 200,
+        body: pagina({ itens: [], pagina: 2, total: 2, total_paginas: 1 }),
+      },
+    });
+    await userEvent.click(await screen.findByRole("button", { name: "Próxima" }));
+    await waitFor(() => expect(urls(f).filter((u) => u.includes("pagina=1"))).toHaveLength(2));
+    expect(await screen.findByText("GB-0003")).toBeInTheDocument();
+    expect(screen.queryByText("Nada por aqui ainda.")).toBeNull();
+  });
+
   test("vazio", async () => {
     abrir({ [URL1]: { status: 200, body: pagina({ itens: [], total: 0, total_paginas: 0 }) } });
     expect(await screen.findByText("Nada por aqui ainda.")).toBeInTheDocument();

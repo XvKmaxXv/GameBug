@@ -1,6 +1,6 @@
 import type { HistoryItem } from "@gamebug/shared";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { formatBRL } from "@/catalog/Price";
 import { Button } from "@/components/ui/button";
 import { useMediaQuery } from "@/hooks/useMediaQuery";
@@ -15,6 +15,16 @@ export const HISTORY_MOBILE_QUERY = "(max-width: 639px)";
 const h = t.historico;
 const campo = (v: string | null) => v ?? h.vazioCampo;
 const valorTexto = (i: HistoryItem) => (i.valor === null ? h.vazioCampo : formatBRL(i.valor));
+/** Chave de cada linha pelo conteúdo (o item não tem id); iguais ganham um contador. */
+function chaves(itens: readonly HistoryItem[]): string[] {
+  const vistas = new Map<string, number>();
+  return itens.map((i) => {
+    const base = `${i.tipo}|${i.numero ?? ""}|${i.data}|${i.descricao}`;
+    const n = vistas.get(base) ?? 0;
+    vistas.set(base, n + 1);
+    return n === 0 ? base : `${base}|${n}`;
+  });
+}
 const statusTexto = (i: HistoryItem) =>
   i.status === null ? h.vazioCampo : (h.statusCodigos[i.status] ?? i.status);
 
@@ -42,10 +52,18 @@ export function HistoryTable() {
   const sort = (coluna: HistoryOrder) =>
     coluna !== ordem ? "none" : direcao === "desc" ? "descending" : "ascending";
 
+  // Página além da última (o histórico encolheu, ex.: depois do reset dos dados): vai para a última.
+  const ultima = data?.total_paginas ?? 0;
+  const alem = data !== undefined && data.itens.length === 0 && ultima > 0 && data.pagina > ultima;
+  useEffect(() => {
+    if (alem) setPagina(ultima);
+  }, [alem, ultima]);
+
   if (isError) return <p role="alert">{h.erro}</p>;
-  if (!data) return <p>{h.carregando}</p>;
+  if (!data || alem) return <p>{h.carregando}</p>;
 
   const cartoes = celular && !larga;
+  const chave = chaves(data.itens);
 
   return (
     <section className="flex flex-col gap-4">
@@ -75,7 +93,10 @@ export function HistoryTable() {
               </label>
               <ul className="flex flex-col gap-3">
                 {data.itens.map((i, n) => (
-                  <li key={n} className="flex flex-col gap-1 rounded-lg border border-slate-800 p-4 text-sm">
+                  <li
+                    key={chave[n]}
+                    className="flex flex-col gap-1 rounded-lg border border-slate-800 p-4 text-sm"
+                  >
                     <Linha rotulo={h.data} valor={formatDay(i.data)} />
                     <Linha rotulo={h.tipo} valor={h.tipos[i.tipo]} />
                     <Linha rotulo={h.numero} valor={campo(i.numero)} />
@@ -118,7 +139,7 @@ export function HistoryTable() {
                 </thead>
                 <tbody className="text-slate-200">
                   {data.itens.map((i, n) => (
-                    <tr key={n} className="border-t border-slate-800">
+                    <tr key={chave[n]} className="border-t border-slate-800">
                       <td className="p-2">{formatDay(i.data)}</td>
                       <td className="p-2">{h.tipos[i.tipo]}</td>
                       <td className="p-2">{campo(i.numero)}</td>
