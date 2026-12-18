@@ -87,7 +87,13 @@
       "AddCartItemDto": {
         "properties": {
           "dias": {
-            "type": "number"
+            "description": "Dias do aluguel: 3, 7 ou 14.",
+            "enum": [
+              3,
+              7,
+              14
+            ],
+            "type": "integer"
           },
           "inicio": {
             "type": "string"
@@ -2131,7 +2137,13 @@
       "PatchCartItemDto": {
         "properties": {
           "dias": {
-            "type": "number"
+            "description": "Dias do aluguel: 3, 7 ou 14.",
+            "enum": [
+              3,
+              7,
+              14
+            ],
+            "type": "integer"
           },
           "inicio": {
             "type": "string"
@@ -2142,6 +2154,7 @@
       "PlanDto": {
         "properties": {
           "hoje": {
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
             "type": "string"
           },
           "id": {
@@ -2341,7 +2354,13 @@
       "RenewDto": {
         "properties": {
           "dias": {
-            "type": "number"
+            "description": "Dias do aluguel: 3, 7 ou 14.",
+            "enum": [
+              3,
+              7,
+              14
+            ],
+            "type": "integer"
           }
         },
         "required": [
@@ -2447,6 +2466,7 @@
             "items": {
               "type": "integer"
             },
+            "maxItems": 30,
             "type": "array"
           }
         },
@@ -2608,6 +2628,7 @@
         "properties": {
           "acesso_ate": {
             "nullable": true,
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
             "type": "string"
           },
           "cartao": {
@@ -2638,15 +2659,18 @@
           },
           "encerrada_em": {
             "nullable": true,
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
             "type": "string"
           },
           "hoje": {
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
             "type": "string"
           },
           "id": {
             "type": "string"
           },
           "iniciada_em": {
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
             "type": "string"
           },
           "motivo_recusa": {
@@ -2655,12 +2679,15 @@
           },
           "pendente_desde": {
             "nullable": true,
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
             "type": "string"
           },
           "periodo_fim": {
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
             "type": "string"
           },
           "periodo_inicio": {
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
             "type": "string"
           },
           "plano": {
@@ -2674,6 +2701,7 @@
             "nullable": true,
             "properties": {
               "data": {
+                "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
                 "type": "string"
               },
               "plano": {
@@ -2706,6 +2734,7 @@
           },
           "teste_ate": {
             "nullable": true,
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
             "type": "string"
           }
         },
@@ -2735,6 +2764,7 @@
             "properties": {
               "acesso_ate": {
                 "nullable": true,
+                "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
                 "type": "string"
               },
               "cartao": {
@@ -2765,15 +2795,18 @@
               },
               "encerrada_em": {
                 "nullable": true,
+                "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
                 "type": "string"
               },
               "hoje": {
+                "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
                 "type": "string"
               },
               "id": {
                 "type": "string"
               },
               "iniciada_em": {
+                "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
                 "type": "string"
               },
               "motivo_recusa": {
@@ -2782,12 +2815,15 @@
               },
               "pendente_desde": {
                 "nullable": true,
+                "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
                 "type": "string"
               },
               "periodo_fim": {
+                "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
                 "type": "string"
               },
               "periodo_inicio": {
+                "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
                 "type": "string"
               },
               "plano": {
@@ -2801,6 +2837,7 @@
                 "nullable": true,
                 "properties": {
                   "data": {
+                    "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
                     "type": "string"
                   },
                   "plano": {
@@ -2833,6 +2870,7 @@
               },
               "teste_ate": {
                 "nullable": true,
+                "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
                 "type": "string"
               }
             },
@@ -4941,7 +4979,7 @@
                       "detail": "Os dados enviados são inválidos.",
                       "errors": [
                         {
-                          "campo": "(corpo)",
+                          "campo": "dias",
                           "mensagem": "Informe dias ou inicio."
                         }
                       ],
@@ -4956,7 +4994,7 @@
                 }
               }
             },
-            "description": "`dias` ou `inicio` inválidos, ou corpo sem nenhum dos dois (campo `(corpo)`)."
+            "description": "`dias` ou `inicio` inválidos, ou corpo sem nenhum dos dois (campo `dias`)."
           },
           "429": {
             "content": {
@@ -6083,7 +6121,7 @@
     },
     "/api/genres": {
       "get": {
-        "description": "Opções do filtro de gênero.",
+        "description": "Opções do filtro de gênero. Rota aberta: não depende da sessão.",
         "operationId": "CatalogController_genres",
         "parameters": [],
         "responses": {
@@ -6102,6 +6140,22 @@
               }
             },
             "description": "Os 8 gêneros."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "Sessão expirada ou inválida.",
+                  "status": 401,
+                  "title": "Não autenticado",
+                  "type": "about:blank"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "Token ou cookie de sessão presente, mas vencido ou inválido (sem token, a rota é aberta)."
           },
           "429": {
             "content": {
@@ -7808,7 +7862,7 @@
     },
     "/api/platforms": {
       "get": {
-        "description": "Opções do filtro de plataforma.",
+        "description": "Opções do filtro de plataforma. Rota aberta: não depende da sessão.",
         "operationId": "CatalogController_platforms",
         "parameters": [],
         "responses": {
@@ -7827,6 +7881,22 @@
               }
             },
             "description": "As 4 plataformas."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "Sessão expirada ou inválida.",
+                  "status": 401,
+                  "title": "Não autenticado",
+                  "type": "about:blank"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "Token ou cookie de sessão presente, mas vencido ou inválido (sem token, a rota é aberta)."
           },
           "429": {
             "content": {

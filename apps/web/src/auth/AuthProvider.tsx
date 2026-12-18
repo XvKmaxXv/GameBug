@@ -10,7 +10,7 @@ import {
   useState,
 } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
-import { apiFetch, apiPost, SESSION_EXPIRED_EVENT } from "@/api/client";
+import { ApiError, apiFetch, apiPost, SESSION_EXPIRED_EVENT } from "@/api/client";
 import {
   clearFlags,
   expiryNotified,
@@ -45,6 +45,12 @@ export function useAuth(): AuthValue {
   return value;
 }
 
+/**
+ * Páginas de quem está entrando (login, cadastro, senha, confirmação): abertas com as flags de uma sessão
+ * que morreu antes desta visita, não mostram o aviso de expiração.
+ */
+const PAGINAS_DE_ENTRADA = ["/login", "/cadastro", "/confirmar", "/esqueci-senha", "/redefinir-senha"];
+
 /** Sessão do site: carrega `/api/auth/me`, faz login e logout e reage à sessão expirada. */
 export function AuthProvider({ children }: { children: ReactNode }) {
   const navigate = useNavigate();
@@ -68,7 +74,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       }
       setMe(dados);
       setStatus("logado");
-    } catch {
+    } catch (e) {
+      // Quem já estava logado só sai com um 401: sem resposta ou com 5xx, a sessão pode estar viva.
+      if (statusRef.current === "logado" && !(e instanceof ApiError && e.status === 401)) return;
       setMe(null);
       setStatus("anonimo");
     }
@@ -89,7 +97,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       // Quem abre /login com as flags de uma sessão que morreu antes desta visita (navegador fechado, os
       // cookies são de sessão) está indo entrar: não houve sessão viva aqui, então não há aviso. A sessão
       // morta conta como avisada, para o aviso não aparecer depois numa página aberta.
-      if (sessaoAnterior && rota.split("?")[0] === "/login") {
+      if (sessaoAnterior && PAGINAS_DE_ENTRADA.includes(rota.split("?")[0] ?? "")) {
         markExpiryNotified();
         return;
       }

@@ -151,6 +151,15 @@ describe("admin: pacotes", () => {
     });
   });
 
+  test("na edição, a busca não esconde as caixas já marcadas", async () => {
+    await abrir();
+    await userEvent.click(within(proprio()).getByTestId("admin-pacote-editar"));
+    await userEvent.type(await screen.findByTestId("admin-pacote-busca"), "centavo");
+    expect(screen.getByRole("checkbox", { name: /CHK_TOTAL_CENTAVO/ })).not.toBeChecked();
+    expect(screen.getByRole("checkbox", { name: /CAT_BUSCA_VAZIA/ })).toBeChecked();
+    expect(screen.queryByRole("checkbox", { name: /CHK_CUPOM_DUPLO/ })).toBeNull();
+  });
+
   test("Cancelar fecha o formulário sem chamar a API", async () => {
     const fetchMock = await abrir();
     await userEvent.click(screen.getByTestId("admin-pacote-novo"));

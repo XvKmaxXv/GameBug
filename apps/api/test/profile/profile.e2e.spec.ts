@@ -72,6 +72,16 @@ describe("perfil e preferências", () => {
     }
   });
 
+  it("PATCH simultâneo a um reset: 200, nunca 500; depois, a linha é a do PATCH ou a dos padrões", async () => {
+    const c = await entrar();
+    for (let i = 0; i < 30; i++) {
+      const [p, r] = await Promise.all([c.patch({ bio: `bio ${i}` }), c.reset()]);
+      expect(p.status, p.text).toBe(200);
+      expect(r.status).toBe(200);
+      expect(["", `bio ${i}`]).toContain((await c.get()).body.bio);
+    }
+  });
+
   it("PATCH grava nome (sem espaços nas pontas) e bio", async () => {
     const c = await entrar();
     const r = await c.patch({ nome_exibicao: "  Ana QA  ", bio: "Testo tudo." });
@@ -106,6 +116,18 @@ describe("perfil e preferências", () => {
       campo: "preferencias.avisos",
       mensagem: "A preferência precisa ser true ou false.",
     });
+  });
+
+  it("preferencias que não é objeto → 422 com mensagem em pt-BR", async () => {
+    const c = await entrar();
+    const r = await c.patch({ preferencias: "x" });
+    expect(r.status).toBe(422);
+    expect(r.body.errors).toEqual([
+      {
+        campo: "preferencias",
+        mensagem: "As preferências precisam ser um objeto com valores true ou false.",
+      },
+    ]);
   });
 
   it("preferência parcial muda só ela", async () => {

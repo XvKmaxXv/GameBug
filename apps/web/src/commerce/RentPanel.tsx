@@ -1,6 +1,6 @@
 import { addDays, brasiliaDay, formatDayBr, type Cart, type GameDetail } from "@gamebug/shared";
 import { useQueryClient } from "@tanstack/react-query";
-import { useId, useState } from "react";
+import { useId, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { fieldErrors, errorMessage } from "@/api/errors";
 import { formatBRL } from "@/catalog/Price";
@@ -45,6 +45,7 @@ function Corpo({ jogo, hoje }: { jogo: GameDetail; hoje: string }) {
   const [geral, setGeral] = useState<string>();
   const client = useQueryClient();
   const retry = useRetry();
+  const enviarAtual = useRef<() => Promise<void>>(async () => {});
 
   const max = addDays(hoje, LIMITE_INICIO);
   let erroInicio: string | undefined;
@@ -54,12 +55,14 @@ function Corpo({ jogo, hoje }: { jogo: GameDetail; hoje: string }) {
   const erroPeriodo = dias === null ? t.aluguel.erroPeriodo : undefined;
 
   const mostrarPeriodo = (tentou ? erroPeriodo : undefined) ?? servPeriodo;
-  // Data incompleta só é erro ao sair do campo ou ao enviar; completa, o erro aparece na hora.
-  const aparece = tentou || (inicio === "" ? saiuData : mexeuData);
+  // Data incompleta só é erro ao sair do campo ou ao enviar, e volta a sumir quando se digita de novo
+  // (senão ele piscaria a cada edição); completa, o erro aparece na hora.
+  const aparece = inicio === "" ? saiuData : tentou || mexeuData;
   const mostrarInicio = (aparece && erroInicio) || servInicio || undefined;
 
   const enviar = async (): Promise<void> => {
     setTentou(true);
+    setSaiuData(true);
     setServPeriodo(undefined);
     setServInicio(undefined);
     setGeral(undefined);
@@ -81,13 +84,16 @@ function Corpo({ jogo, hoje }: { jogo: GameDetail; hoje: string }) {
         retry.falhou(e, async () => {
           const atual = client.getQueryData<Cart>(CART_KEY);
           if (atual?.itens.some((i) => i.jogo_id === jogo.id)) setAdicionado(true);
-          else await enviar();
+          // O envio da renderização atual: período e início como estão na hora do clique.
+          else await enviarAtual.current();
         });
       }
     } finally {
       setEnviando(false);
     }
   };
+
+  enviarAtual.current = enviar;
 
   if (adicionado) {
     return (
@@ -150,6 +156,7 @@ function Corpo({ jogo, hoje }: { jogo: GameDetail; hoje: string }) {
             onChange={(v) => {
               setInicio(v);
               setMexeuData(true);
+              setSaiuData(false);
               setServInicio(undefined);
             }}
             onBlur={() => setSaiuData(true)}

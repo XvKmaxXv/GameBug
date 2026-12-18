@@ -5,12 +5,16 @@ import { GENRES } from "./data/genres";
 import { PLATFORMS } from "./data/platforms";
 import { FIXED_REVIEWS } from "./data/reviews";
 
-/** Minúsculas e sem acentos: base da busca "sem diferenciar maiúsculas nem acentos". */
+/**
+ * Minúsculas, sem acentos e com os espaços seguidos juntados num só: base da busca "sem diferenciar maiúsculas
+ * nem acentos".
+ */
 export function normalizeText(text: string): string {
   return text
     .normalize("NFD")
     .replace(/\p{Diacritic}/gu, "")
     .toLowerCase()
+    .replace(/\s+/g, " ")
     .trim();
 }
 
@@ -53,7 +57,9 @@ export class CatalogSeedService implements OnModuleInit {
           promoPrecoCentavos: g.promo?.precoCentavos ?? null,
           promoDias: g.promo?.dias ?? null,
           destaque: g.destaque,
-          searchText: normalizeText(`${g.nome} ${g.descricao}`),
+          // Nome e descrição separados por uma quebra de linha, que a busca normalizada nunca contém: um
+          // trecho que começa no nome e termina na descrição não casa.
+          searchText: `${normalizeText(g.nome)}\n${normalizeText(g.descricao)}`,
         };
         await tx.game.upsert({ where: { id: g.id }, create: { id: g.id, ...data }, update: data });
       }

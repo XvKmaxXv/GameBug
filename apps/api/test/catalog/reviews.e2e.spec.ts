@@ -56,6 +56,28 @@ function suite(nome: string, env: Record<string, string>, ligado: boolean) {
       expect((await listar("estrela-de-ferro", undefined, { pagina: 2 })).body.itens).toHaveLength(1);
     });
 
+    it("fixas com a mesma data: desempate numérico pelo id (fixa-9 antes de fixa-10)", async () => {
+      const prisma = app.get(PrismaService);
+      const [nove, dez] = await prisma.fixedReview.findMany({
+        where: { id: { in: [9, 10] } },
+        orderBy: { id: "asc" },
+      });
+      await prisma.fixedReview.update({ where: { id: 10 }, data: { data: nove!.data } });
+      try {
+        const r = await listar("estrela-de-ferro", undefined, { tamanho: 10 });
+        const ids = (r.body.itens as { id: string }[]).map((i) => i.id);
+        expect(ids.filter((id) => id === "fixa-9" || id === "fixa-10")).toEqual(["fixa-9", "fixa-10"]);
+      } finally {
+        await prisma.fixedReview.update({ where: { id: 10 }, data: { data: dez!.data } });
+      }
+    });
+
+    it.each(["pagina", "tamanho"])("%s não numérico → 422 com mensagem em pt-BR", async (campo) => {
+      const r = await listar("estrela-de-ferro", undefined, { [campo]: "abc" });
+      expect(r.status).toBe(422);
+      expect(r.body.errors).toEqual([{ campo, mensagem: `${campo} precisa ser um número inteiro` }]);
+    });
+
     it("criar: 201, aparece só para esta sessão, no topo, e muda a nota dela", async () => {
       const qa = await login(server, "qa_user");
       const outra = await login(server, "qa_user");

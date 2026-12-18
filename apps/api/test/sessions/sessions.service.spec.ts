@@ -4,6 +4,8 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { BugCatalog, CATALOG } from "../../src/bugs/catalog";
 import { BUG_CATALOG, BUG_PACKS } from "../../src/bugs/bugs.module";
 import { draw } from "../../src/bugs/engine";
+import { REAL_NOW } from "../../src/common/real-now";
+import { surpriseSchedule } from "../../src/incidents/schedule";
 import { PrismaService } from "../../src/prisma/prisma.service";
 import { InvalidSeedError, UnknownProfileError } from "../../src/sessions/errors";
 import { SessionsService } from "../../src/sessions/sessions.service";
@@ -152,7 +154,7 @@ describe("SessionsService com o catálogo real", () => {
   afterAll(async () => app.close());
   beforeEach(async () => truncateAll(app.get(PrismaService)));
 
-  it("chaos_user com catálogo real sorteia 5 dos 26 bugs de sessão", async () => {
+  it("chaos_user com catálogo real sorteia 5 dos bugs de sessão", async () => {
     const s = await app.get(SessionsService).create("chaos_user", "qualquer");
     expect(s.activeBugs).toHaveLength(5);
     expect(s.activeBugs).toEqual(draw("qualquer", CATALOG.drawableCodes(), 5));
@@ -166,5 +168,26 @@ describe("SessionsService com o catálogo real", () => {
       "AUTH_LOGOUT_NAO_REVOGA",
       "AUTH_RENOVACAO_INSTAVEL",
     ]);
+  });
+});
+
+describe("SessionsService: agenda de surpresas na hora real injetada", () => {
+  const T = new Date("2030-01-01T12:00:00.000Z");
+  let app: INestApplication;
+
+  beforeAll(async () => {
+    app = await createTestApp({ configure: (b) => b.overrideProvider(REAL_NOW).useValue(() => new Date(T)) });
+  });
+  afterAll(async () => app.close());
+  beforeEach(async () => truncateAll(app.get(PrismaService)));
+
+  it("a agenda do unstable_user parte do REAL_NOW, e não do relógio do sistema", async () => {
+    const s = await app.get(SessionsService).create("unstable_user", "inc-01");
+    const agenda = await app.get(PrismaService).sessionIncident.findMany({ where: { sessionId: s.id } });
+    expect(agenda.length).toBeGreaterThan(0);
+    const esperada = surpriseSchedule("inc-01", "unstable", T);
+    const inicios = (xs: { inicio: Date }[]) => xs.map((x) => x.inicio.getTime()).sort((a, b) => a - b);
+    expect(inicios(agenda)).toEqual(inicios(esperada));
+    expect(Math.min(...inicios(agenda))).toBeGreaterThan(T.getTime());
   });
 });

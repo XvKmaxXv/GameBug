@@ -82,6 +82,39 @@ describe("Swagger, ReDoc e OpenAPI", () => {
     }
   });
 
+  it("toda rota com security documenta o 401, e todo 401 vem com security (menos login e refresh)", () => {
+    // Login e refresh respondem 401 por credencial ou cookie inválido, sem exigir o token de acesso.
+    const semToken = new Set(["post /api/auth/login", "post /api/auth/refresh"]);
+    const faltas: string[] = [];
+    for (const [path, ops] of Object.entries(schema.paths)) {
+      for (const [method, op] of Object.entries(ops)) {
+        const rota = `${method} ${path}`;
+        const tem401 = "401" in (op.responses ?? {});
+        if (op.security && !tem401) faltas.push(`${rota}: security sem 401`);
+        if (tem401 && !op.security && !semToken.has(rota)) faltas.push(`${rota}: 401 sem security`);
+      }
+    }
+    expect(faltas).toEqual([]);
+  });
+
+  it("toda resposta 2xx em JSON tem exemplo no próprio conteúdo da resposta", () => {
+    type Conteudo = { example?: unknown; examples?: unknown; schema?: { example?: unknown } };
+    const faltas: string[] = [];
+    for (const [path, ops] of Object.entries(schema.paths)) {
+      for (const [method, op] of Object.entries(ops)) {
+        for (const [st, r] of Object.entries(op.responses ?? {})) {
+          const content = (r as { content?: Record<string, Conteudo> }).content;
+          if (!st.startsWith("2") || !content) continue;
+          for (const [tipo, c] of Object.entries(content)) {
+            if (tipo.includes("json") && !c.example && !c.examples && !c.schema?.example)
+              faltas.push(`${method} ${path} ${st}`);
+          }
+        }
+      }
+    }
+    expect(faltas).toEqual([]);
+  });
+
   it("rotas da Etapa 1 documentadas, com exemplos, e as protegidas com security", () => {
     const rotas: [string, string, boolean][] = [
       ["post", "/api/auth/login", false],
@@ -129,6 +162,8 @@ describe("Swagger, ReDoc e OpenAPI", () => {
       expect(op!.description, `${metodo} ${rota} sem descrição`).toBeTruthy();
       expect(Object.keys(op!.responses ?? {}).length, `${metodo} ${rota} sem respostas`).toBeGreaterThan(0);
       if (protegida) expect(op!.security, `${metodo} ${rota} sem security`).toBeTruthy();
+      // Rotas abertas também: token presente mas inválido → 401.
+      expect(op!.responses, `${metodo} ${rota} sem 401`).toHaveProperty("401");
     }
   });
   it("rotas da Etapa 3 (carrinho, checkout, pedidos, biblioteca) documentadas, com status, exemplos e security", () => {
@@ -161,6 +196,39 @@ describe("Swagger, ReDoc e OpenAPI", () => {
       expect(json, `${metodo} ${rota} sem exemplos`).toMatch(/"example(s)?"/);
     }
   });
+  it("o exemplo de /api/plans é o que a rota devolve sem login", async () => {
+    const op = schema.paths["/api/plans"]?.get as unknown as {
+      responses: Record<
+        string,
+        { content: Record<string, { examples: Record<string, { value: unknown }> }> }
+      >;
+    };
+    const exemplo = op.responses["200"]!.content["application/json"]!.examples.visitante!.value;
+    expect(exemplo).toEqual((await request(app.getHttpServer()).get("/api/plans")).body);
+  });
+
+  it("corpo do incidente gerado do incidentCreateSchema, com os padrões documentados", () => {
+    const dto = (
+      schema as unknown as {
+        components: { schemas: Record<string, { properties: Record<string, Record<string, unknown>> }> };
+      }
+    ).components.schemas.IncidentCreateDto!;
+    expect(dto.properties.segundos).toMatchObject({ default: 30, minimum: 1, maximum: 600 });
+    expect(dto.properties.aviso_segundos!.description).toMatch(/padrão 30\)/);
+    expect(dto.properties.atraso_ms!.description).toMatch(/padrão 3000\)/);
+  });
+
+  it("dias do aluguel documentados como 3, 7 ou 14 nos corpos de pedido", () => {
+    const { schemas } = (
+      schema as unknown as {
+        components: { schemas: Record<string, { properties?: Record<string, unknown> }> };
+      }
+    ).components;
+    for (const dto of ["AddCartItemDto", "PatchCartItemDto", "RenewDto"]) {
+      expect(schemas[dto]?.properties?.dias, dto).toMatchObject({ type: "integer", enum: [3, 7, 14] });
+    }
+  });
+
   it("rotas do aluguel (Etapa 4) documentadas, com status, exemplos e security", () => {
     type Op = {
       tags?: string[];

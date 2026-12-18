@@ -129,6 +129,20 @@ describe("acesso pelo plano e cruzamentos (qa_user)", () => {
     expect((await c.alugar(ESTRELA)).status).toBe(201);
   });
 
+  it("renovação posta no carrinho antes de assinar: o checkout dá 409 e o aluguel não é estendido", async () => {
+    const c = await entrar();
+    await c.ir("2027-12-05T12:00:00");
+    const antes = ((await c.biblioteca()).body as Library).alugados.find((a) => a.jogo_id === NOITE)!;
+    expect(antes.status).toBe("ativo");
+    expect((await c.renovar(antes.id)).status).toBe(201);
+    expect((await c.assinar({ plano: "basico", teste_gratis: false, cartao: CARTAO })).status).toBe(201);
+
+    negado(await c.pagar(), 409, INCLUSO);
+    expect((await c.carrinho()).body.itens).toHaveLength(1);
+    const depois = ((await c.biblioteca()).body as Library).alugados.find((a) => a.jogo_id === NOITE)!;
+    expect(depois.vence_em).toBe(antes.vence_em);
+  });
+
   it("jogo comprado que também está no plano: em Comprados e, com Premium, também em Do plano", async () => {
     const c = await entrar();
     await c.ir("2027-12-05T12:00:00");

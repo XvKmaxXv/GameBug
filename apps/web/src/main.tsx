@@ -1,22 +1,12 @@
-import { MutationCache, QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { QueryClientProvider } from "@tanstack/react-query";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { BrowserRouter } from "react-router-dom";
-import { NetworkError } from "./api/client";
+import { criarQueryClient } from "./api/query-client";
 import { App } from "./App";
 import "./index.css";
 
-const queryClient: QueryClient = new QueryClient({
-  // Sem resposta, a ação pode ter sido gravada: relê tudo antes que a pessoa tente de novo.
-  mutationCache: new MutationCache({
-    onError: (erro) => {
-      if (erro instanceof NetworkError) void queryClient.invalidateQueries();
-    },
-  }),
-  defaultOptions: {
-    queries: { staleTime: 30_000, retry: 1, refetchOnWindowFocus: false },
-  },
-});
+const queryClient = criarQueryClient();
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>

@@ -98,6 +98,31 @@ describe("RentPanel", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent("Data inválida.");
   });
 
+  test("2ª edição: a data incompleta não pisca o erro enquanto se digita", async () => {
+    mockApi(rotas);
+    await abrir();
+    const campo = screen.getByRole("textbox", { name: "Início" });
+    await userEvent.clear(campo);
+    await userEvent.type(campo, "0512");
+    await userEvent.tab();
+    expect(await screen.findByRole("alert")).toHaveTextContent("Data inválida.");
+    await userEvent.click(campo);
+    await userEvent.clear(campo);
+    await userEvent.type(campo, "0");
+    expect(screen.queryByRole("alert")).toBeNull();
+    await userEvent.type(campo, "6122026");
+    expect(screen.queryByRole("alert")).toBeNull();
+    await userEvent.clear(campo);
+    await userEvent.type(campo, "07");
+    expect(screen.queryByRole("alert")).toBeNull();
+    // Ao enviar com a data incompleta, o erro volta; e some de novo ao voltar a digitar.
+    await userEvent.click(periodo(3));
+    await userEvent.click(screen.getByRole("button", { name: "Adicionar ao carrinho" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Data inválida.");
+    await userEvent.type(campo, "1");
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
   test("adicionar manda dias e inicio e mostra o aviso", async () => {
     const fetchMock = mockApi({
       ...rotas,
@@ -186,6 +211,26 @@ describe("RentPanel", () => {
     expect(await screen.findByRole("status")).toHaveTextContent("Adicionado ao carrinho");
     const chamadas = fetchMock.mock.calls.filter(([u]) => u === "/api/rentals/r1/renew");
     expect(chamadas).toHaveLength(2);
+  });
+
+  test("Tentar de novo envia o período escolhido agora, e não o da falha", async () => {
+    let n = 0;
+    const fetchMock = mockApi({
+      ...rotas,
+      "POST /rentals/r1/renew": () =>
+        n++ === 0
+          ? problem(503, MSG_PAGAMENTO_FORA)
+          : { status: 201, body: cart([{ id: 7, slug: "farol-de-cobre", preco: 89.9 }]) },
+    });
+    await abrir({ aluguel_atual: { id: "r1", status: "ativo", vence_em: "2026-12-08T03:00:00.000Z" } });
+    await userEvent.click(periodo(7));
+    await userEvent.click(screen.getByRole("button", { name: "Renovar" }));
+    await screen.findByRole("alert");
+    await userEvent.click(periodo(14));
+    await userEvent.click(screen.getByRole("button", { name: "Tentar de novo" }));
+    expect(await screen.findByRole("status")).toHaveTextContent("Adicionado ao carrinho");
+    const segunda = fetchMock.mock.calls.findLastIndex(([u]) => u === "/api/rentals/r1/renew");
+    expect(sentBody(fetchMock, segunda)).toEqual({ dias: 14 });
   });
 
   test("sem data-testid", async () => {

@@ -1,5 +1,5 @@
 import type { Profile } from "@gamebug/shared";
-import { type FormEvent, useEffect, useState } from "react";
+import { type FormEvent, useEffect, useRef, useState } from "react";
 import { ApiError, NetworkError } from "@/api/client";
 import { Field } from "@/components/Field";
 import { Button } from "@/components/ui/button";
@@ -16,10 +16,13 @@ const campoClass =
 export function ProfileForm({
   perfil,
   limparAviso = 0,
+  aoIniciar,
 }: {
   readonly perfil: Profile;
   /** Muda quando outra ação da tela (a foto) começa: o aviso de sucesso antigo sai. */
   readonly limparAviso?: number;
+  /** Chamado quando um salvamento começa (a página limpa o erro antigo da foto). */
+  readonly aoIniciar?: () => void;
 }) {
   const afterChange = useAfterProfileChange();
   const [nome, setNome] = useState(perfil.nome_exibicao);
@@ -28,6 +31,9 @@ export function ProfileForm({
   const [mensagem, setMensagem] = useState<{ ok: boolean; texto: string } | null>(null);
   const [salvando, setSalvando] = useState(false);
   const retry = useRetry();
+  // "Tentar de novo" envia o que está nos campos na hora do clique, e não o que estava na falha.
+  const campos = useRef({ nome_exibicao: nome, bio });
+  campos.current = { nome_exibicao: nome, bio };
 
   // "Perfil atualizado." é um aviso passageiro: sai quando outra ação começa ou quando um campo é editado.
   useEffect(() => {
@@ -46,6 +52,7 @@ export function ProfileForm({
     setErros({});
     setMensagem(null);
     retry.limpar();
+    aoIniciar?.();
     try {
       await updateProfile(dados);
       await afterChange();
@@ -58,7 +65,7 @@ export function ProfileForm({
           ok: false,
           texto: erro instanceof NetworkError ? t.conexao.semResposta : t.perfil.erroSalvar,
         });
-        retry.falhou(erro, () => gravar(dados));
+        retry.falhou(erro, () => gravar(campos.current));
       }
     } finally {
       setSalvando(false);
@@ -101,7 +108,8 @@ export function ProfileForm({
           className={cn(campoClass, "resize-y")}
         />
         <p id="perfil-bio-contador" className="text-xs text-slate-400">
-          {bio.length}/160
+          {/* Como o servidor: sem os espaços das pontas, em unidades UTF-16. */}
+          {bio.trim().length}/160
         </p>
         {erros.bio && (
           <p id="perfil-bio-erro" className="text-sm text-red-300">

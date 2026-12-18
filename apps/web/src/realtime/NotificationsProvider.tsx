@@ -100,12 +100,24 @@ export function NotificationsProvider({ children }: { children: ReactNode }) {
   useEventStream(sessao ? STREAM_URL : null, sessao, {
     onOpen: (reconexao) => {
       if (!reconexao) return;
-      // Reconexão: relista, para o contador ficar certo.
+      // Reconexão: relista, para o contador ficar certo. O que nasceu com o canal fechado vira toast: sem um
+      // evento antes, a reabertura não tem `?ultimo=` e o servidor não reenvia nada.
+      const conhecidas = new Set(
+        client.getQueryData<NotificationList>(NOTIFICATIONS_KEY)?.itens.map((x) => x.id) ?? [],
+      );
       void client
         .fetchQuery({ queryKey: NOTIFICATIONS_KEY, queryFn: fetchNotifications })
         .then((lista) => {
           // Variação de apresentação: a reconexão mostra de novo todas as não lidas.
-          if (repetir) lista.itens.filter((x) => !x.lida).forEach(mostrar);
+          if (repetir) {
+            lista.itens.filter((x) => !x.lida).forEach(mostrar);
+            return;
+          }
+          // A lista vem da mais nova para a mais antiga; os toasts saem na ordem em que chegaram.
+          lista.itens
+            .filter((x) => !x.lida && !conhecidas.has(x.id) && !mostradas.current.has(x.id))
+            .reverse()
+            .forEach(mostrar);
         })
         .catch(() => undefined);
     },

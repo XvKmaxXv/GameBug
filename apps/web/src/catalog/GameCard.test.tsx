@@ -2,7 +2,14 @@ import { screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, test } from "vitest";
 import { COVER_ALT, PRICE_TIGHT, STARS_FLOOR } from "@/presentation/ids";
 import { GameCard } from "./GameCard";
-import { jogo, ligarVariacoes, logado, renderComAuth } from "./test-utils";
+import {
+  jogo,
+  ligarVariacoes,
+  logado,
+  nenhumaVariacaoLida,
+  renderComAuth,
+  variacoesProntas,
+} from "./test-utils";
 
 afterEach(() => localStorage.clear());
 
@@ -50,7 +57,7 @@ describe("GameCard", () => {
   test("PRICE_TIGHT só no card da listagem: o da home (sem testIds) não corta", async () => {
     ligarVariacoes(PRICE_TIGHT);
     const { container } = renderComAuth(<GameCard jogo={jogo({ preco: 120 })} />, logado);
-    await new Promise((r) => setTimeout(r, 20));
+    await variacoesProntas();
     expect(container.querySelector("p span.font-semibold")).not.toHaveClass("truncate");
     expect(container).toHaveTextContent("R$ 120,00");
   });
@@ -58,7 +65,7 @@ describe("GameCard", () => {
   test("PRICE_TIGHT não afeta preços abaixo de 100", async () => {
     ligarVariacoes(PRICE_TIGHT);
     renderComAuth(<GameCard testIds jogo={jogo({ preco: 99.9 })} />, logado);
-    await new Promise((r) => setTimeout(r, 20));
+    await variacoesProntas();
     expect(valor()).not.toHaveClass("truncate");
   });
 
@@ -82,7 +89,7 @@ describe("GameCard", () => {
   test("anônimo nunca vê variação, mesmo com flags guardadas", async () => {
     ligarVariacoes(COVER_ALT, PRICE_TIGHT, STARS_FLOOR);
     renderComAuth(<GameCard testIds jogo={jogo({ preco: 120 })} />);
-    await new Promise((r) => setTimeout(r, 20));
+    await nenhumaVariacaoLida();
     expect(screen.getByRole("img", { name: "Capa de Estrela de Ferro" })).toHaveAttribute(
       "data-capa",
       "estrela-de-ferro",

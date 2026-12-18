@@ -35,6 +35,11 @@ export const numeroPedido = (seq: number) => `GB-${String(seq).padStart(4, "0")}
 /**
  * Estado da compra na caixa de areia da sessão. O estado inicial é criado sob demanda,
  * na 1ª chamada de uma rota da compra (marcado por `commerceInitAt`), para o login não depender deste módulo.
+ *
+ * Regra das transações que leem e gravam o estado da sessão (compra, reset, avaliações, lista de desejos,
+ * assinatura): **travar a linha da sessão primeiro** (`SELECT ... FROM test_sessions ... FOR UPDATE`), antes
+ * de tocar em qualquer outra linha. Assim, o reset e a 1ª leitura ficam em fila (o estado inicial não é
+ * criado duas vezes nem escapa do apagamento), e todas as transações travam na mesma ordem (sem deadlock).
  */
 @Injectable()
 export class CommerceState implements OnModuleInit {

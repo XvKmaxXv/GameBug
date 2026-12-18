@@ -2,6 +2,7 @@ import type { INestApplication } from "@nestjs/common";
 import { MSG_INCIDENTE_EM_ANDAMENTO, type IncidentState } from "@gamebug/shared";
 import request from "supertest";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { IncidentsService } from "../../src/incidents/incidents.service";
 import { PrismaService } from "../../src/prisma/prisma.service";
 import { createTestApp } from "../helpers/create-test-app";
 import { truncateAll } from "../helpers/db";
@@ -79,6 +80,18 @@ describe("incidentes: agenda e ferramentas de teste", () => {
       expect((await request(server).delete("/api/test/incident").set(auth(l))).status).toBe(204);
     });
 
+    it("30 POSTs simultâneos: um 201 e 29 409, com um incidente só gravado", async () => {
+      const rs = await Promise.all(
+        Array.from({ length: 30 }, () =>
+          request(server).post("/api/test/incident").set(auth(l)).send({ tipo: "fora_do_ar", segundos: 5 }),
+        ),
+      );
+      expect(rs.map((r) => r.status).sort()).toEqual([201, ...Array<number>(29).fill(409)]);
+      expect(await app.get(PrismaService).sessionIncident.count({ where: { sessionId: l.sessionId } })).toBe(
+        1,
+      );
+    });
+
     it("manutenção com aviso: avisado, e o início vem depois do aviso", async () => {
       const r = await request(server)
         .post("/api/test/incident")
@@ -87,6 +100,22 @@ describe("incidentes: agenda e ferramentas de teste", () => {
       expect(r.status).toBe(201);
       expect(r.body.status).toBe("avisado");
       expect(Date.parse(r.body.inicio) - Date.parse(r.body.aviso_em)).toBe(10_000);
+    });
+
+    it("manutenção encerrada ainda no aviso: início e fim no momento do encerramento", async () => {
+      const r = await request(server)
+        .post("/api/test/incident")
+        .set(auth(l))
+        .send({ tipo: "manutencao", aviso_segundos: 60 });
+      expect((await request(server).delete("/api/test/incident").set(auth(l))).status).toBe(204);
+      const row = await app
+        .get(PrismaService)
+        .sessionIncident.findUniqueOrThrow({ where: { id: r.body.id } });
+      const dto = app.get(IncidentsService).toDto(row, new Date());
+      expect(dto.status).toBe("encerrado");
+      expect(Date.parse(dto.inicio)).toBeLessThan(Date.parse(r.body.inicio));
+      expect(dto.inicio).toBe(dto.fim);
+      expect(dto.fim).toBe(row.encerradoEm!.toISOString());
     });
 
     it("corpo inválido → 422; sem login → 401", async () => {
@@ -153,8 +182,23 @@ describe("incidentes: agenda e ferramentas de teste", () => {
         .set(auth(l))
         .send({ tipo: "fora_do_ar", segundos: 300 });
       await request(server).delete("/api/test/incident").set(auth(l));
-      const surpresa = await insertRow(l.sessionId, "surpresa", 1000, 20_000);
-      await new Promise((r) => setTimeout(r, 1200));
+      const prisma = app.get(PrismaService);
+      const comando = await prisma.sessionIncident.findFirstOrThrow({
+        where: { sessionId: l.sessionId, origem: "comando" },
+        orderBy: { inicio: "desc" },
+      });
+      // Começa 1 ms depois do encerramento do comando (já no passado): sem esperar o relógio real.
+      const inicio = new Date(comando.encerradoEm!.getTime() + 1);
+      const surpresa = await prisma.sessionIncident.create({
+        data: {
+          sessionId: l.sessionId,
+          tipo: "fora_do_ar",
+          origem: "surpresa",
+          inicio,
+          fim: new Date(inicio.getTime() + 20_000),
+        },
+      });
+      expect(Date.now()).toBeGreaterThan(inicio.getTime());
       const s = await get(l);
       expect(s.atual?.id).toBe(surpresa.id);
       expect(s.atual?.status).toBe("em_andamento");

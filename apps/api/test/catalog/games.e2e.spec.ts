@@ -65,6 +65,16 @@ describe("API do catálogo", () => {
     expect(await todos({ busca: "   " })).toHaveLength(40);
   });
 
+  it("busca no nome ou na descrição, sem casar a fronteira entre os dois; espaços seguidos contam como um", async () => {
+    expect(await todos({ busca: "aurora uma" })).toEqual([]);
+    for (const busca of ["cavaleiros da aurora", "cavaleiros  da   aurora", "uma ordem  de cavaleiros"]) {
+      expect(
+        (await todos({ busca })).map((i) => i.slug),
+        busca,
+      ).toContain("cavaleiros-da-aurora");
+    }
+  });
+
   it("relevância com busca: nome antes de descrição", async () => {
     const itens = await todos({ busca: "farol" });
     expect(itens[0]!.slug).toBe("ultimo-farol");
@@ -93,6 +103,12 @@ describe("API do catálogo", () => {
     for (const s of ["estrela-de-ferro", "rally-das-dunas", "copa-das-nuvens", "senhores-do-vento"])
       expect(slugs).toContain(s);
     expect((await get("/api/games", { preco_max: 100.5 })).status).toBe(200);
+  });
+
+  it("preco_max vazio é o mesmo que sem filtro", async () => {
+    const r = await get("/api/games", { preco_max: "" });
+    expect(r.status).toBe(200);
+    expect(r.body.total).toBe(40);
   });
 
   it("promoção entra no preço vigente, no filtro e na ordem por menor_preco", async () => {
@@ -213,5 +229,13 @@ describe("API do catálogo", () => {
       { id: "portatil", nome: "Portátil" },
       { id: "celular", nome: "Celular" },
     ]);
+  });
+
+  it("genres e platforms: abertas, mas token inválido → 401 como o resto do catálogo", async () => {
+    for (const rota of ["/api/genres", "/api/platforms"]) {
+      expect((await get(rota)).status).toBe(200);
+      expect((await get(rota, {}, qa.accessToken)).status).toBe(200);
+      expect((await get(rota, {}, "token-invalido")).status).toBe(401);
+    }
   });
 });

@@ -134,7 +134,7 @@ describe("estado inicial da compra e biblioteca", () => {
     expect(await prisma.rental.count({ where: { sessionId: ana.sessionId } })).toBe(0);
   });
 
-  it("duas chamadas simultâneas à 1ª leitura não duplicam os aluguéis", async () => {
+  it("4 chamadas simultâneas à 1ª leitura não duplicam o estado inicial (pedidos, aluguéis, biblioteca)", async () => {
     const qa = await login(server, "qa_user");
     const rs = await Promise.all([1, 2, 3, 4].map(() => biblioteca(qa.accessToken)));
     for (const r of rs) {

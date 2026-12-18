@@ -62,6 +62,7 @@ Esta página define como se entra e se sai do GameBug e como a sessão se compor
 
 - Quando o token de acesso vence durante o uso, o site renova sozinho, sem o usuário perceber, e repete a ação. Uma compra no meio do caminho continua normalmente.
 - Se a renovação não for possível, o site leva à tela de login com o aviso **"Sua sessão expirou. Entre novamente."**, anunciado para leitores de tela.
+- Quem abre uma página de entrada (login, cadastro, confirmação, "Esqueci minha senha" ou redefinição) depois que a sessão morreu sem página aberta (navegador fechado, por exemplo) não vê esse aviso: está indo entrar de novo.
 
 ## Inatividade e duração máxima
 

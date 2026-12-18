@@ -3,7 +3,7 @@ import { useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { act, fireEvent, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { UNAVAILABLE_EVENT, type UnavailableDetail } from "@/api/client";
-import { ligarVariacoes, logado, renderComAuth } from "@/catalog/test-utils";
+import { ligarVariacoes, logado, renderComAuth, variacoesProntas } from "@/catalog/test-utils";
 import { RETRY_MANUAL, VIEW_DROP } from "@/presentation/ids";
 import { ToastProvider, Toaster } from "@/realtime/Toaster";
 import { IncidentOverlay } from "./IncidentOverlay";
@@ -66,9 +66,6 @@ const relogio = () =>
   vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "setInterval", "clearInterval", "Date"] });
 
 const avancar = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms));
-
-/** Espera (em tempo real) as variações lidas do localStorage chegarem à tela. */
-const variacoesProntas = () => act(() => new Promise((r) => setTimeout(r, 20)));
 
 afterEach(() => {
   vi.useRealTimers();

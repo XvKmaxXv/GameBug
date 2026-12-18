@@ -206,6 +206,18 @@ describe("OrderPage", () => {
     expect(fetchMock.mock.calls.some(([u]) => u === "/api/orders/o1/pix/confirm")).toBe(true);
   });
 
+  test("Pix: se a cópia falha, avisa para copiar o código à mão", async () => {
+    mockApi({ "GET /orders/o1": { status: 200, body: pix } });
+    const escrever = vi.fn().mockRejectedValue(new DOMException("negado", "NotAllowedError"));
+    Object.defineProperty(navigator, "clipboard", { value: { writeText: escrever }, configurable: true });
+    abrir();
+    await userEvent.click(await screen.findByTestId("pedido-pix-copiar"));
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Não foi possível copiar. Selecione o código e copie.",
+    );
+    expect(screen.queryByText("Copiado")).toBeNull();
+  });
+
   test("Pix confirmado invalida a lista de desejos do cache", async () => {
     mockApi({
       "GET /orders/o1": { status: 200, body: pix },
@@ -244,6 +256,42 @@ describe("OrderPage", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent("Este Pix expirou.");
     await waitFor(() => expect(screen.getByTestId("pedido-status")).toHaveTextContent("Expirado"));
     expect(screen.queryByTestId("pedido-pix-simular")).toBeNull();
+  });
+
+  test("Pix: 503 ao simular oferece Tentar de novo, que repete", async () => {
+    let n = 0;
+    const fetchMock = mockApi({
+      "GET /orders/o1": () => ({ status: 200, body: n > 1 ? { ...pix, status: "pago" } : pix }),
+      "POST /orders/o1/pix/confirm": () =>
+        n++ === 0 ? problem(503, "Serviço indisponível.") : { status: 200, body: { ...pix, status: "pago" } },
+    });
+    abrir();
+    await userEvent.click(await screen.findByTestId("pedido-pix-simular"));
+    await userEvent.click(await screen.findByRole("button", { name: "Tentar de novo" }));
+    await waitFor(() => expect(screen.getByTestId("pedido-status")).toHaveTextContent("Pago"));
+    expect(fetchMock.mock.calls.filter(([u]) => u === "/api/orders/o1/pix/confirm")).toHaveLength(2);
+    expect(screen.queryByRole("button", { name: "Tentar de novo" })).toBeNull();
+  });
+
+  test("Pix sem resposta ao simular, mas pago: Tentar de novo relê e não repete", async () => {
+    let pago = false;
+    const fetchMock = mockApi({
+      "GET /orders/o1": () => ({ status: 200, body: pago ? { ...pix, status: "pago" } : pix }),
+    });
+    const base = fetchMock.getMockImplementation()!;
+    fetchMock.mockImplementation(async (u: string, init: RequestInit = {}) => {
+      if (u === "/api/orders/o1/pix/confirm") {
+        pago = true;
+        throw new TypeError("Failed to fetch");
+      }
+      return base(u, init);
+    });
+    abrir();
+    await userEvent.click(await screen.findByTestId("pedido-pix-simular"));
+    await userEvent.click(await screen.findByRole("button", { name: "Tentar de novo" }));
+    await waitFor(() => expect(screen.getByTestId("pedido-status")).toHaveTextContent("Pago"));
+    expect(fetchMock.mock.calls.filter(([u]) => u === "/api/orders/o1/pix/confirm")).toHaveLength(1);
+    expect(screen.queryByRole("alert")).toBeNull();
   });
 
   test("404 do pedido", async () => {

@@ -32,8 +32,13 @@ function slugDoFrame(lib: Library | undefined, slug: string): string {
   return ordem[(i - 1 + ordem.length) % ordem.length]!.slug;
 }
 
+/** `/jogar/:slug`. Outro jogo pela URL monta a tela do zero: acesso, pontos e tempo não vêm do anterior. */
 export function PlayPage() {
   const { slug = "" } = useParams();
+  return <Jogo key={slug} slug={slug} />;
+}
+
+function Jogo({ slug }: { slug: string }) {
   const navigate = useNavigate();
   const jogo = useQuery({ queryKey: ["jogar-jogo", slug], queryFn: () => fetchGame(slug), retry: false });
   // Sempre busca a biblioteca, com ou sem a variação, para a rede não denunciar nada.
@@ -45,7 +50,6 @@ export function PlayPage() {
   const [segundos, setSegundos] = useState(0);
   const frame = useRef<HTMLIFrameElement>(null);
   const pedido = useRef<number | null>(null);
-  const inicio = useRef(Date.now());
 
   const id = jogo.data?.id;
   useEffect(() => {
@@ -58,10 +62,15 @@ export function PlayPage() {
     );
   }, [id]);
 
+  // O tempo de jogo conta a partir de quando o jogo abre (acesso liberado e iframe na tela).
+  const jogando = acesso.estado === "ok" && !biblioteca.isPending;
   useEffect(() => {
-    const timer = setInterval(() => setSegundos(Math.floor((Date.now() - inicio.current) / 1000)), 1000);
+    if (!jogando) return;
+    const inicio = Date.now();
+    setSegundos(0);
+    const timer = setInterval(() => setSegundos(Math.floor((Date.now() - inicio) / 1000)), 1000);
     return () => clearInterval(timer);
-  }, []);
+  }, [jogando]);
 
   useEffect(() => {
     function receber(ev: MessageEvent) {

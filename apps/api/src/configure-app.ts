@@ -1,17 +1,19 @@
 import type { INestApplication, Type } from "@nestjs/common";
 import { DocumentBuilder, type OpenAPIObject, SwaggerModule } from "@nestjs/swagger";
-import { MSG_ADMIN_LOGIN, msgLimiteRequisicoes } from "@gamebug/shared";
+import { DIAS_ALUGUEL_DESCRICAO, MSG_ADMIN_LOGIN, msgLimiteRequisicoes, RENTAL_DAYS } from "@gamebug/shared";
 import type { NextFunction, Request, Response } from "express";
 import cookieParser from "cookie-parser";
 import helmet from "helmet";
 import { Logger } from "nestjs-pino";
 import { cleanupOpenApiDoc, ZodValidationPipe } from "nestjs-zod";
+import { z } from "zod";
 import { AdminAuthService } from "./admin/admin-auth.service";
 import { ADMIN_COOKIE, adminTokenFrom } from "./admin/admin-cookie";
 import { AdminModule } from "./admin/admin.module";
 import { AppModule } from "./app.module";
 import { ProblemDetailsFilter } from "./common/problem-details.filter";
 import { sendProblem } from "./common/problem-response";
+import { mensagensPtBr } from "./common/zod-pt-br";
 import { ENV } from "./config/env.module";
 import type { Env } from "./config/env";
 
@@ -76,6 +78,20 @@ const LIMITE_429 = {
   },
 };
 
+/** Põe o enum 3/7/14 nos `dias` do aluguel, marcados pela descrição (o refine não vira enum sozinho). */
+function withRentalDaysEnum(doc: OpenAPIObject): OpenAPIObject {
+  type Propriedade = { description?: string; type?: string; enum?: unknown[] };
+  for (const componente of Object.values(doc.components?.schemas ?? {})) {
+    const props = (componente as { properties?: Record<string, Propriedade> }).properties ?? {};
+    for (const prop of Object.values(props)) {
+      if (prop.description !== DIAS_ALUGUEL_DESCRICAO) continue;
+      prop.type = "integer";
+      prop.enum = [...RENTAL_DAYS];
+    }
+  }
+  return doc;
+}
+
 /** Acrescenta o 429 do limite a todas as operações, menos as que ficam fora dele. */
 function withRateLimitResponse(doc: OpenAPIObject): OpenAPIObject {
   for (const [path, item] of Object.entries(doc.paths)) {
@@ -103,8 +119,13 @@ export function buildOpenApiDocument(app: INestApplication): OpenAPIObject {
     .addBearerAuth({ type: "http", scheme: "bearer", bearerFormat: "JWT" }, "bearer");
   for (const tag of OPENAPI_TAGS) builder.addTag(tag.name, tag.description);
   return withRateLimitResponse(
-    cleanupOpenApiDoc(
-      SwaggerModule.createDocument(app, builder.build(), { include: publicModules(), deepScanRoutes: true }),
+    withRentalDaysEnum(
+      cleanupOpenApiDoc(
+        SwaggerModule.createDocument(app, builder.build(), {
+          include: publicModules(),
+          deepScanRoutes: true,
+        }),
+      ),
     ),
   );
 }
@@ -149,6 +170,8 @@ export function configureApp(app: INestApplication): void {
 
   app.useLogger(app.get(Logger));
   app.setGlobalPrefix("api");
+  // Mensagens padrão do Zod em pt-BR (as dos schemas continuam valendo).
+  z.setErrorMap(mensagensPtBr);
   app.useGlobalPipes(new ZodValidationPipe());
   app.useGlobalFilters(new ProblemDetailsFilter());
 

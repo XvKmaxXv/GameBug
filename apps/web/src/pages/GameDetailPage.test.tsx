@@ -1,5 +1,5 @@
 import type { GameDetail, Review } from "@gamebug/shared";
-import { cleanup, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, test, vi } from "vitest";
 import { Route, Routes, useLocation, useParams } from "react-router-dom";
@@ -56,6 +56,10 @@ interface Opcoes {
   comoAluguel?: boolean;
   /** `POST /library/7/play` responde 200. */
   jogar?: boolean;
+  /** Segura a resposta do carrinho até `soltarCarrinho()`. */
+  segurarCarrinho?: boolean;
+  /** A avaliação nova vai para o fim da lista (ex.: fixas com data mais recente que o relógio da sessão). */
+  novaNoFim?: boolean;
 }
 
 const carrinho = (ids: number[]) => cart(ids.map((id) => ({ id, slug: "farol-de-cobre", preco: 89.9 })));
@@ -64,10 +68,15 @@ function api(o: Opcoes = {}) {
   const lista: Review[] = Array.from({ length: o.avaliacoes ?? 7 }, (_, i) => avaliacao(i + 1));
   let soltar = () => {};
   const segura = o.segurarAvaliacoes ? new Promise<void>((r) => (soltar = r)) : Promise.resolve();
+  let soltarCarrinho = () => {};
+  const seguraCarrinho = o.segurarCarrinho
+    ? new Promise<void>((r) => (soltarCarrinho = r))
+    : Promise.resolve();
   let itensCarrinho = o.noCarrinho ? [7] : [];
   const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
     const u = new URL(url, "http://x");
     if (u.pathname === "/api/cart") {
+      await seguraCarrinho;
       const c = carrinho(itensCarrinho);
       if (o.comoAluguel)
         c.itens = [
@@ -107,7 +116,8 @@ function api(o: Opcoes = {}) {
         data: "2026-01-10T12:00:00.000Z",
         da_sessao: true,
       });
-      lista.unshift(nova);
+      if (o.novaNoFim) lista.push(nova);
+      else lista.unshift(nova);
       return json(201, nova);
     }
     if (u.pathname === "/api/games/farol-de-cobre/reviews") {
@@ -122,7 +132,7 @@ function api(o: Opcoes = {}) {
         total_paginas: Math.ceil(lista.length / 5),
       });
     }
-    if (u.pathname === "/api/games/farol-de-cobre") {
+    if (u.pathname === "/api/games/farol-de-cobre" || u.pathname === "/api/games/7") {
       return o.jogo === null
         ? json(404, {
             type: "about:blank",
@@ -135,7 +145,7 @@ function api(o: Opcoes = {}) {
     return json(404, { type: "about:blank", title: "Não encontrado", status: 404, detail: "" });
   });
   vi.stubGlobal("fetch", fetchMock);
-  return { fetchMock, soltar: () => soltar() };
+  return { fetchMock, soltar: () => soltar(), soltarCarrinho: () => soltarCarrinho() };
 }
 
 function LocalizacaoAtual() {
@@ -147,14 +157,14 @@ function JogarFalso() {
   return <p>Tela do jogo {useParams().slug}</p>;
 }
 
-function abrir(auth = {}) {
+function abrir(auth = {}, caminho = "/jogos/farol-de-cobre") {
   return renderComAuth(
     <Routes>
       <Route path="/jogos/:slug" element={<GameDetailPage />} />
       <Route path="/jogar/:slug" element={<JogarFalso />} />
     </Routes>,
     auth,
-    "/jogos/farol-de-cobre",
+    caminho,
   );
 }
 
@@ -169,7 +179,9 @@ describe("GameDetailPage", () => {
     abrir();
     expect(await screen.findByRole("heading", { level: 1, name: "Farol de Cobre" })).toBeInTheDocument();
     expect(screen.getByText("Um farol, um mistério e uma tempestade que não passa.")).toBeInTheDocument();
-    expect(screen.getByLabelText("Classificação indicativa: 14 anos")).toHaveTextContent("14");
+    // Rótulos só em elementos com papel: a classificação e a nota são imagens com nome.
+    expect(screen.getByRole("img", { name: "Classificação indicativa: 14 anos" })).toHaveTextContent("14");
+    expect(screen.getByRole("img", { name: "Nota 4,2 de 5" })).toBeInTheDocument();
     expect(screen.getByText("Ação")).toBeInTheDocument();
     expect(screen.getByText("PC")).toBeInTheDocument();
     expect(screen.getByText("15/03/2024")).toBeInTheDocument();
@@ -194,7 +206,9 @@ describe("GameDetailPage", () => {
   test("incluso na assinatura: selo, Jogar, Alugar desativado com dica e Comprar ativo", async () => {
     const { fetchMock } = api({ jogo: detalhe({ incluso_na_assinatura: true }), jogar: true });
     abrir(logado);
-    expect(await screen.findByText("Incluso na sua assinatura")).toBeInTheDocument();
+    const selo = await screen.findByText("Incluso na sua assinatura");
+    // O selo fica ao lado do Comprar, na mesma linha dos botões.
+    expect(selo.parentElement).toContainElement(screen.getByRole("button", { name: "Comprar" }));
     const alugar = screen.getByRole("button", { name: "Alugar" });
     expect(alugar).toHaveAttribute("aria-disabled", "true");
     expect(alugar).toHaveAccessibleDescription("Este jogo está incluso na sua assinatura.");
@@ -225,6 +239,41 @@ describe("GameDetailPage", () => {
     expect(noCarrinho).toHaveFocus();
     const post = fetchMock.mock.calls.find(([u]) => u === "/api/cart/items");
     expect(JSON.parse((post?.[1] as RequestInit).body as string)).toEqual({ jogo_id: 7 });
+  });
+
+  test("Comprar fica inativo até o carrinho carregar; o jogo que já está nele não é adicionado de novo", async () => {
+    const { fetchMock, soltarCarrinho } = api({ noCarrinho: true, segurarCarrinho: true });
+    abrir(logado);
+    const comprar = await screen.findByRole("button", { name: "Comprar" });
+    expect(comprar).toHaveAttribute("aria-disabled", "true");
+    await userEvent.click(comprar);
+    expect(fetchMock.mock.calls.some(([u]) => u === "/api/cart/items")).toBe(false);
+    await act(async () => {
+      soltarCarrinho();
+      await Promise.resolve();
+    });
+    expect(await screen.findByRole("button", { name: "No carrinho" })).toHaveAttribute(
+      "aria-disabled",
+      "true",
+    );
+  });
+
+  test("sessão ainda carregando: Comprar e Alugar ficam inativos e não levam ao login", async () => {
+    api();
+    renderComAuth(
+      <Routes>
+        <Route path="/jogos/:slug" element={<GameDetailPage />} />
+        <Route path="/login" element={<LocalizacaoAtual />} />
+      </Routes>,
+      { status: "carregando" },
+      "/jogos/farol-de-cobre",
+    );
+    const comprar = await screen.findByRole("button", { name: "Comprar" });
+    expect(comprar).toHaveAttribute("aria-disabled", "true");
+    expect(screen.getByRole("button", { name: "Alugar" })).toHaveAttribute("aria-disabled", "true");
+    await userEvent.click(comprar);
+    await userEvent.click(screen.getByRole("button", { name: "Alugar" }));
+    expect(screen.queryByTestId("local")).toBeNull();
   });
 
   test("jogo já no carrinho abre como No carrinho", async () => {
@@ -267,6 +316,17 @@ describe("GameDetailPage", () => {
     expect(await screen.findByRole("heading", { name: "Alugar Farol de Cobre" })).toBeInTheDocument();
     expect(screen.getByRole("radiogroup", { name: "Período" })).toBeInTheDocument();
     expect(screen.getByRole("textbox", { name: "Início" })).toHaveValue("10/01/2026");
+  });
+
+  test("o painel Alugar fecha quando o jogo entra no carrinho como compra", async () => {
+    api();
+    abrir(logado);
+    await userEvent.click(await screen.findByRole("button", { name: "Alugar" }));
+    expect(await screen.findByRole("heading", { name: "Alugar Farol de Cobre" })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Comprar" }));
+    expect(await screen.findByRole("button", { name: "No carrinho" })).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "Alugar Farol de Cobre" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Alugar" })).toHaveAttribute("aria-disabled", "true");
   });
 
   test("jogo comprado desativa Alugar", async () => {
@@ -350,8 +410,12 @@ describe("GameDetailPage", () => {
     abrir();
     const secao = await screen.findByRole("region", { name: "Avaliações" });
     expect(secao.querySelector('[aria-busy="true"]')).not.toBeNull();
+    expect(within(secao).getByText("Carregando avaliações...")).toBeInTheDocument();
     soltar();
     await waitFor(() => expect(within(secao).getAllByRole("article")).toHaveLength(5));
+    expect(
+      within(within(secao).getAllByRole("article")[0]!).getByRole("img", { name: "Nota 4 de 5" }),
+    ).toBeInTheDocument();
     expect(secao.querySelector('[aria-busy="true"]')).toBeNull();
     await userEvent.click(within(secao).getByRole("button", { name: "Ver mais avaliações" }));
     await waitFor(() => expect(within(secao).getAllByRole("article")).toHaveLength(7));
@@ -371,6 +435,44 @@ describe("GameDetailPage", () => {
     const post = fetchMock.mock.calls.find((c) => c[1]?.method === "POST")!;
     expect(JSON.parse(post[1]!.body as string)).toEqual({ nota: 5, comentario: "Muito bom" });
     expect(within(form).getByLabelText("Comentário")).toHaveValue("");
+  });
+
+  test("aberto pelo id (/jogos/7): avaliar não recarrega a página e o aviso fica", async () => {
+    const { fetchMock } = api();
+    // A releitura do jogo fica segura: enquanto isso, a tela não pode virar "Carregando".
+    let soltarJogo = () => {};
+    const jogoSeguro = new Promise<void>((r) => (soltarJogo = r));
+    let leiturasDoJogo = 0;
+    vi.stubGlobal("fetch", async (url: string, init?: RequestInit) => {
+      if (url === "/api/games/7" && ++leiturasDoJogo > 1) await jogoSeguro;
+      return fetchMock(url, init);
+    });
+    abrir(logado, "/jogos/7");
+    const form = await screen.findByRole("form", { name: "Avaliar este jogo" });
+    await userEvent.click(within(form).getByRole("radio", { name: "5 estrelas" }));
+    await userEvent.type(within(form).getByLabelText("Comentário"), "Muito bom");
+    await userEvent.click(within(form).getByRole("button", { name: "Enviar avaliação" }));
+    const secao = screen.getByRole("region", { name: "Avaliações" });
+    await waitFor(() => expect(within(secao).getAllByRole("article")[0]).toHaveTextContent("Muito bom"));
+    await waitFor(() => expect(leiturasDoJogo).toBe(2));
+    expect(form).toBeInTheDocument();
+    expect(within(form).getByRole("status")).toHaveTextContent("Avaliação enviada");
+    await act(async () => {
+      soltarJogo();
+      await jogoSeguro;
+    });
+    expect(form).toBeInTheDocument();
+    expect(within(form).getByRole("status")).toHaveTextContent("Avaliação enviada");
+  });
+
+  test("contador do comentário: espaços das pontas não contam; emoji vale 2, como no servidor", async () => {
+    api();
+    abrir(logado);
+    const form = await screen.findByRole("form", { name: "Avaliar este jogo" });
+    await userEvent.type(within(form).getByLabelText("Comentário"), "  ab  ");
+    expect(within(form).getByText("2/500")).toBeInTheDocument();
+    await userEvent.type(within(form).getByLabelText("Comentário"), "😀");
+    expect(within(form).getByText("6/500")).toBeInTheDocument();
   });
 
   test("sem nota ou comentário: erros no formulário e nada enviado", async () => {
@@ -499,5 +601,27 @@ describe("GameDetailPage", () => {
     expect(fetchMock.mock.calls.filter(([, i]) => i?.method === "POST")).toHaveLength(1);
     const secao = screen.getByRole("region", { name: "Avaliações" });
     await waitFor(() => expect(within(secao).getAllByRole("article")[0]).toHaveTextContent("Bom demais"));
+  });
+
+  test("avaliação gravada fora da página 1: o Tentar de novo procura em todas as páginas e não reenvia", async () => {
+    const { fetchMock } = api({ novaNoFim: true });
+    const base = fetchMock.getMockImplementation()!;
+    let falhou = false;
+    fetchMock.mockImplementation(async (url, init) => {
+      if (url.startsWith("/api/games/farol-de-cobre/reviews") && init?.method === "POST" && !falhou) {
+        falhou = true;
+        await base(url, init);
+        throw new TypeError("Failed to fetch");
+      }
+      return base(url, init);
+    });
+    abrir(logado);
+    const form = await screen.findByRole("form", { name: "Avaliar este jogo" });
+    await userEvent.click(within(form).getByRole("radio", { name: "4 estrelas" }));
+    await userEvent.type(within(form).getByLabelText("Comentário"), "Bom demais");
+    await userEvent.click(within(form).getByRole("button", { name: "Enviar avaliação" }));
+    await userEvent.click(await within(form).findByRole("button", { name: "Tentar de novo" }));
+    expect(await within(form).findByText("Avaliação enviada.")).toBeInTheDocument();
+    expect(fetchMock.mock.calls.filter(([, i]) => i?.method === "POST")).toHaveLength(1);
   });
 });

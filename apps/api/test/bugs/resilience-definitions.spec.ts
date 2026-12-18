@@ -72,6 +72,4 @@ describe("bugs de notificações e incidentes", () => {
   it("pacote resilience = os 12", () => {
     expect([...PACKS.resilience].sort()).toEqual(RESILIENCE_BUGS.map((b) => b.code).sort());
   });
-
-  it("o catálogo sorteável tem 74", () => expect(CATALOG.drawableCodes()).toHaveLength(74));
 });

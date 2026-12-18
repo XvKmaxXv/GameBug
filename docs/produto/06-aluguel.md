@@ -177,6 +177,7 @@ Tag "Aluguel" no Swagger. "Carrinho e Checkout" e "Biblioteca" ganham campos.
 | Início depois de hoje + 30                          | 422 (campo `inicio`) | "Escolha um início em até 30 dias."                        |
 | `dias` fora de 3, 7 ou 14                           | 422 (campo `dias`)   | "Escolha 3, 7 ou 14 dias."                                 |
 | Data com formato inválido                           | 422 (campo `inicio`) | "Data inválida."                                           |
+| `PATCH` sem `dias` nem `inicio`                     | 422 (campo `dias`)   | "Informe dias ou inicio."                                  |
 | Cupom num carrinho sem compra                       | 422                  | "Este cupom não vale para aluguéis."                       |
 | Início que passou, no checkout                      | 409 (com `carrinho`) | "A data de início de um aluguel já passou. Escolha outra." |
 | Renovação passa do limite                           | 409                  | "A renovação passaria do limite de 60 dias."               |

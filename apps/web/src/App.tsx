@@ -6,6 +6,7 @@ import { AppLayout } from "./layout/AppLayout";
 import { NotificationsProvider } from "./realtime/NotificationsProvider";
 import { ToastProvider } from "./realtime/Toaster";
 import { useResetCommerce } from "./commerce/useCart";
+import { useSessionClock } from "./clock/useSessionClock";
 import { CartPage } from "./pages/CartPage";
 import { CheckoutPage } from "./pages/CheckoutPage";
 import { ConfirmPage } from "./pages/ConfirmPage";
@@ -33,9 +34,10 @@ import { t } from "./i18n/pt-BR";
 /** O painel admin fica num pedaço separado do build, baixado só em `/admin`. */
 const AdminApp = lazy(() => import("./admin/AdminApp"));
 
-/** Fica dentro do AuthProvider: limpa o cache de compras quando a sessão muda. */
+/** Fica dentro do AuthProvider: limpa o cache de compras quando a sessão muda e relê tudo quando o relógio dela muda. */
 function CommerceReset() {
   useResetCommerce();
+  useSessionClock();
   return null;
 }
 

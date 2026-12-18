@@ -49,13 +49,15 @@ export function PackForm({ pacote, onSalvo, onCancelar }: PackFormProps) {
     () => (query.data?.itens ?? []).filter((b) => b.escopo === "sessao"),
     [query.data],
   );
+  // A busca filtra só as caixas desmarcadas: uma marcada nunca some da tela sem a pessoa ver.
   const grupos = useMemo(() => {
     const termo = normalizar(busca.trim());
     const visiveis = sorteaveis.filter(
-      (b) => termo === "" || normalizar(`${b.codigo} ${b.sintoma}`).includes(termo),
+      (b) =>
+        termo === "" || selecionados.has(b.codigo) || normalizar(`${b.codigo} ${b.sintoma}`).includes(termo),
     );
     return porArea(visiveis);
-  }, [sorteaveis, busca]);
+  }, [sorteaveis, busca, selecionados]);
 
   const alternar = (codigo: string) =>
     setSelecionados((atual) => {

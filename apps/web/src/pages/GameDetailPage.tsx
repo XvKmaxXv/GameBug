@@ -43,7 +43,12 @@ function useJogo(slug: string, logado: boolean) {
 
   useEffect(() => {
     let vivo = true;
-    setCarga((c) => (c.estado === "ok" && c.jogo.slug === slug ? c : { estado: "carregando" }));
+    // Releitura do mesmo jogo (aberto pelo slug ou pelo id) mantém a tela; só outro jogo mostra "Carregando".
+    setCarga((c) =>
+      c.estado === "ok" && (c.jogo.slug === slug || String(c.jogo.id) === slug)
+        ? c
+        : { estado: "carregando" },
+    );
     fetchGame(slug).then(
       (jogo) => vivo && setCarga({ estado: "ok", jogo }),
       (e: unknown) =>
@@ -122,7 +127,8 @@ function useAvaliacoes(slug: string) {
 
 function EsqueletoAvaliacoes() {
   return (
-    <div aria-busy="true" aria-label={t.avaliacoes.carregando} className="flex flex-col gap-3">
+    <div aria-busy="true" className="flex flex-col gap-3">
+      <span className="sr-only">{t.avaliacoes.carregando}</span>
       {[0, 1, 2].map((i) => (
         <div key={i} className="h-20 animate-pulse rounded-lg bg-slate-800/60" />
       ))}
@@ -144,7 +150,7 @@ function ItemAvaliacao({ r }: { r: Review }) {
           {formatarData(r.data)}
         </time>
       </header>
-      <p className="text-sm text-amber-400" aria-label={t.avaliacoes.notaDe(r.nota)}>
+      <p role="img" className="text-sm text-amber-400" aria-label={t.avaliacoes.notaDe(r.nota)}>
         <span aria-hidden="true">{"★".repeat(r.nota)}</span>
         <span aria-hidden="true" className="text-slate-600">
           {"★".repeat(5 - r.nota)}
@@ -171,6 +177,16 @@ const formSchema = z.object({
 type FormEntrada = z.input<typeof formSchema>;
 type FormSaida = z.infer<typeof formSchema>;
 
+/** A sessão já tem avaliação deste jogo? Procura página a página; sem resposta, considera que não. */
+async function jaAvaliou(slug: string): Promise<boolean> {
+  for (let n = 1; ; n++) {
+    const pagina = await fetchReviews(slug, n).catch(() => null);
+    if (!pagina) return false;
+    if (pagina.itens.some((r) => r.da_sessao)) return true;
+    if (n >= pagina.total_paginas) return false;
+  }
+}
+
 function FormularioAvaliacao({ slug, onEnviada }: { slug: string; onEnviada: () => void }) {
   const retry = useRetry();
   const [erro, setErro] = useState<string | null>(null);
@@ -185,7 +201,8 @@ function FormularioAvaliacao({ slug, onEnviada }: { slug: string; onEnviada: () 
     resolver: zodResolver(formSchema),
     defaultValues: { nota: "", comentario: "" },
   });
-  const comentario = watch("comentario");
+  // Conta como o servidor: sem os espaços das pontas, em unidades UTF-16 (um emoji vale 2).
+  const tamanhoComentario = watch("comentario").trim().length;
 
   const enviar = async (dados: FormSaida): Promise<void> => {
     setErro(null);
@@ -205,9 +222,8 @@ function FormularioAvaliacao({ slug, onEnviada }: { slug: string; onEnviada: () 
             : t.avaliacoes.erroEnvio,
       );
       retry.falhou(e, async () => {
-        // Relidas as avaliações: se a desta sessão já está lá, o envio valeu e não é repetido.
-        const pagina = await fetchReviews(slug, 1).catch(() => null);
-        if (pagina?.itens.some((r) => r.da_sessao)) {
+        // Relidas as avaliações (todas as páginas): se a desta sessão já está lá, o envio valeu e não é repetido.
+        if (await jaAvaliou(slug)) {
           reset();
           setErro(null);
           setEnviada(true);
@@ -261,10 +277,10 @@ function FormularioAvaliacao({ slug, onEnviada }: { slug: string; onEnviada: () 
           id="avaliacao-contador"
           className={cn(
             "text-right text-xs",
-            comentario.length > MAX_COMENTARIO ? "text-red-300" : "text-slate-400",
+            tamanhoComentario > MAX_COMENTARIO ? "text-red-300" : "text-slate-400",
           )}
         >
-          {t.avaliacoes.contador(comentario.length)}
+          {t.avaliacoes.contador(tamanhoComentario)}
         </p>
         {errors.comentario && (
           <p id="avaliacao-comentario-erro" className="text-sm text-red-300">
@@ -362,9 +378,47 @@ function SecaoAvaliacoes({
   );
 }
 
-/** "Comprar": adiciona ao carrinho e avisa; vira "No carrinho" ou "Na sua biblioteca" quando for o caso. */
-function BotaoComprar({ jogo, logado }: { jogo: GameDetail; logado: boolean }) {
+/**
+ * Botão de quem ainda não está logado: leva ao login e volta ao jogo. Enquanto a sessão carrega, fica
+ * inativo (ainda não se sabe se a pessoa está logada).
+ */
+function BotaoParaLogin({
+  jogo,
+  rotulo,
+  sessaoCarregando,
+}: {
+  jogo: GameDetail;
+  rotulo: string;
+  sessaoCarregando: boolean;
+}) {
   const navigate = useNavigate();
+  return (
+    <Button
+      type="button"
+      aria-disabled={sessaoCarregando || undefined}
+      className="aria-disabled:pointer-events-none aria-disabled:opacity-50"
+      onClick={() => {
+        if (!sessaoCarregando) navigate(`/login?volta=${encodeURIComponent(`/jogos/${jogo.slug}`)}`);
+      }}
+    >
+      {rotulo}
+    </Button>
+  );
+}
+
+/**
+ * "Comprar": adiciona ao carrinho e avisa; vira "No carrinho" ou "Na sua biblioteca" quando for o caso.
+ * Fica inativo até o carrinho carregar, para não adicionar um jogo que já está nele.
+ */
+function BotaoComprar({
+  jogo,
+  logado,
+  sessaoCarregando,
+}: {
+  jogo: GameDetail;
+  logado: boolean;
+  sessaoCarregando: boolean;
+}) {
   const carrinho = useCart();
   const client = useQueryClient();
   const retry = useRetry();
@@ -374,14 +428,7 @@ function BotaoComprar({ jogo, logado }: { jogo: GameDetail; logado: boolean }) {
   useEffect(() => setAviso(null), [jogo.slug]);
 
   if (!logado) {
-    return (
-      <Button
-        type="button"
-        onClick={() => navigate(`/login?volta=${encodeURIComponent(`/jogos/${jogo.slug}`)}`)}
-      >
-        {t.detalhe.comprar}
-      </Button>
-    );
+    return <BotaoParaLogin jogo={jogo} rotulo={t.detalhe.comprar} sessaoCarregando={sessaoCarregando} />;
   }
 
   const noCarrinho = carrinho.data?.itens.some((i) => i.jogo_id === jogo.id) ?? false;
@@ -414,7 +461,7 @@ function BotaoComprar({ jogo, logado }: { jogo: GameDetail; logado: boolean }) {
       : enviando
         ? t.detalhe.adicionando
         : t.detalhe.comprar;
-  const inativo = jogo.na_biblioteca || noCarrinho || enviando;
+  const inativo = jogo.na_biblioteca || noCarrinho || enviando || carrinho.isPending;
   const botao: ReactNode = (
     <Button
       type="button"
@@ -454,34 +501,28 @@ function BotaoComprar({ jogo, logado }: { jogo: GameDetail; logado: boolean }) {
 function BotaoAlugar({
   jogo,
   logado,
+  sessaoCarregando,
   aberto,
   onAlternar,
 }: {
   jogo: GameDetail;
   logado: boolean;
+  sessaoCarregando: boolean;
   aberto: boolean;
   onAlternar: () => void;
 }) {
-  const navigate = useNavigate();
   const carrinho = useCart();
   const dica = useId();
 
   if (!logado) {
-    return (
-      <Button
-        type="button"
-        onClick={() => navigate(`/login?volta=${encodeURIComponent(`/jogos/${jogo.slug}`)}`)}
-      >
-        {t.detalhe.alugar}
-      </Button>
-    );
+    return <BotaoParaLogin jogo={jogo} rotulo={t.detalhe.alugar} sessaoCarregando={sessaoCarregando} />;
   }
 
   const item = carrinho.data?.itens.find((i) => i.jogo_id === jogo.id);
   const comoCompra = item?.tipo === "compra";
   const comoAluguel = item?.tipo === "aluguel";
   const incluso = jogo.incluso_na_assinatura;
-  const inativo = jogo.na_biblioteca || comoCompra || comoAluguel || incluso;
+  const inativo = jogo.na_biblioteca || comoCompra || comoAluguel || incluso || carrinho.isPending;
 
   return (
     <>
@@ -517,12 +558,20 @@ function Detalhe({
 }) {
   const { status } = useAuth();
   const logado = status === "logado";
+  const sessaoCarregando = status === "carregando";
   const capa = useCoverSlug(jogo.slug);
   const diasRestantes =
     logado && jogo.promocao_termina_em && agora
       ? Math.max(1, Math.ceil((Date.parse(jogo.promocao_termina_em) - Date.parse(agora)) / DIA_MS))
       : null;
   const [painel, setPainel] = useState(false);
+  // O jogo que entra no carrinho como compra não pode mais ser alugado: o painel "Alugar" fecha.
+  const carrinho = useCart();
+  const comoCompra =
+    logado && (carrinho.data?.itens.some((i) => i.jogo_id === jogo.id && i.tipo === "compra") ?? false);
+  useEffect(() => {
+    if (comoCompra) setPainel(false);
+  }, [comoCompra]);
   const planos = jogo.planos.map((p) => t.detalhe.planoNome[p]);
 
   return (
@@ -534,6 +583,7 @@ function Detalhe({
           <div className="flex flex-wrap items-center gap-3">
             <h1 className="text-3xl font-bold text-white">{jogo.nome}</h1>
             <span
+              role="img"
               aria-label={t.detalhe.classificacao(jogo.classificacao)}
               className="rounded border border-slate-500 px-2 py-0.5 text-sm font-bold text-white"
             >
@@ -604,26 +654,25 @@ function Detalhe({
                 </Link>
               </p>
             )}
-            {logado && jogo.incluso_na_assinatura && (
-              <div className="flex flex-wrap items-start gap-3">
-                <span className="rounded bg-emerald-700 px-2 py-0.5 text-xs font-semibold text-white">
-                  {t.detalhe.inclusoNaAssinatura}
-                </span>
-                <PlayButton slug={jogo.slug} className="items-start" />
-              </div>
-            )}
+            {logado && jogo.incluso_na_assinatura && <PlayButton slug={jogo.slug} className="items-start" />}
 
             <div className="mt-2 flex flex-wrap gap-3">
-              <BotaoComprar jogo={jogo} logado={logado} />
+              {logado && jogo.incluso_na_assinatura && (
+                <span className="self-center rounded bg-emerald-700 px-2 py-0.5 text-xs font-semibold text-white">
+                  {t.detalhe.inclusoNaAssinatura}
+                </span>
+              )}
+              <BotaoComprar jogo={jogo} logado={logado} sessaoCarregando={sessaoCarregando} />
               <WishlistButton jogo={jogo} />
               <BotaoAlugar
                 jogo={jogo}
                 logado={logado}
+                sessaoCarregando={sessaoCarregando}
                 aberto={painel}
                 onAlternar={() => setPainel((p) => !p)}
               />
             </div>
-            {logado && painel && !jogo.na_biblioteca && (
+            {logado && painel && !comoCompra && !jogo.na_biblioteca && (
               <div className="mt-2 border-t border-slate-800 pt-4">
                 <RentPanel jogo={jogo} />
               </div>

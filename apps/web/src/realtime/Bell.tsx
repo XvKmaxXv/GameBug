@@ -58,7 +58,11 @@ export function Bell({ vertical = false }: { vertical?: boolean }) {
       .then((m) => ativo && setRelogio({ agora: Date.parse(m.sessao.agora), lidoEm: Date.now() }))
       .catch(() => undefined);
     const tecla = (e: KeyboardEvent) => {
-      if (e.key === "Escape") fecharRef.current();
+      if (e.key !== "Escape") return;
+      // Esc dentro de outro diálogo (cancelamento, calendário...) é dele: o painel do sino continua aberto.
+      const dialogo = e.target instanceof Element ? e.target.closest('[role="dialog"]') : null;
+      if (dialogo && !area.current?.contains(dialogo)) return;
+      fecharRef.current();
     };
     const clique = (e: MouseEvent) => {
       if (!area.current || area.current.contains(e.target as Node)) return;

@@ -15,6 +15,7 @@ import type { OrderItem, Prisma, TestSession } from "@prisma/client";
 import { isActive } from "../bugs/active";
 import { CatalogService, type Vigente } from "../catalog/catalog.service";
 import { now } from "../clock/clock";
+import { compararNumero } from "../common/numero";
 import { ProblemException } from "../common/problem-details.filter";
 import { REAL_NOW, type RealNow } from "../common/real-now";
 import { ENV } from "../config/env.module";
@@ -209,7 +210,14 @@ export class CheckoutService {
     await this.state.ensureInitialized(session);
     // Os preços vêm antes da transação: dentro dela, tudo passa pelo `tx` (uma conexão só do pool).
     const vigentes = await this.catalog.vigentes(session);
-    const r = await this.prisma.$transaction((tx) => this.inTransaction(tx, session, key, body, vigentes));
+    const { atual, r } = await this.prisma.$transaction(async (tx) => {
+      // O relógio vem do banco, com a sessão travada: o `session` da requisição pode estar desatualizado
+      // (um avanço de relógio simultâneo gravaria o pedido com a hora antiga).
+      const [rel] = await tx.$queryRaw<{ clock_offset_seconds: number }[]>`
+        SELECT clock_offset_seconds FROM test_sessions WHERE id = ${session.id}::uuid FOR UPDATE`;
+      const atual = rel ? { ...session, clockOffsetSeconds: rel.clock_offset_seconds } : session;
+      return { atual, r: await this.inTransaction(tx, atual, key, body, vigentes) };
+    });
 
     if (r.tipo === "preco") {
       throw new ProblemException(HttpStatus.CONFLICT, PRECO_MUDOU, undefined, { carrinho: r.carrinho });
@@ -219,8 +227,8 @@ export class CheckoutService {
     }
     if (r.tipo === "recusado") throw new ProblemException(HttpStatus.PAYMENT_REQUIRED, r.motivo);
 
-    const order = toOrder(r.order, session);
-    if (r.criado) await this.sendEmail(order, { origin, sentAt: now(session) });
+    const order = toOrder(r.order, atual);
+    if (r.criado) await this.sendEmail(order, { origin, sentAt: now(atual) });
     return { order, criado: r.criado };
   }
 
@@ -508,11 +516,11 @@ export class CheckoutService {
     session: TestSession,
     vigentes: ReadonlyMap<number, Vigente>,
   ): Promise<{ snap: CartSnapshot; orderId: string } | null> {
-    const ultimo = await tx.order.findFirst({
+    const pagos = await tx.order.findMany({
       where: { sessionId: session.id, status: "pago", pagamentoTipo: "cartao" },
-      orderBy: { numero: "desc" },
       include: { items: { orderBy: { id: "asc" } } },
     });
+    const ultimo = pagos.sort((a, b) => compararNumero(b.numero, a.numero))[0];
     if (!ultimo) return null;
     return { snap: this.orderSnapshot(ultimo, session, vigentes), orderId: ultimo.id };
   }

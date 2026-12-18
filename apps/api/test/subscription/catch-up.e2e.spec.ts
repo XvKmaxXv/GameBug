@@ -117,6 +117,8 @@ describe("renovação automática pelo relógio (qa_user)", () => {
     const e = await c.get();
     expect(e.body).toMatchObject({ status: "encerrada", encerrada_em: "2027-04-17", proxima_cobranca: null });
     expect(await cobrancas(c.sessionId)).toHaveLength(2);
+    const linha = await prisma.subscription.findFirstOrThrow({ where: { sessionId: c.sessionId } });
+    expect(linha).toMatchObject({ pendenteDesde: null, motivoRecusa: null });
   });
 
   it("cartão com validade 12/27 salvo em dezembro: a renovação de janeiro recusa com Cartão vencido.", async () => {
@@ -144,6 +146,22 @@ describe("renovação automática pelo relógio (qa_user)", () => {
     for (const r of rs) expect(r.status, r.text).toBe(200);
     expect((await cobrancas(c.sessionId)).map((x) => x.tipo)).toEqual(["assinatura", "renovacao"]);
   });
+
+  it("avanço de quase 10 anos: as 118 renovações cabem numa leitura só (sem estourar o tempo da transação)", async () => {
+    const c = await entrar();
+    await c.ir("2027-01-10T09:00:00");
+    const a = await c.assinar({
+      plano: "basico",
+      teste_gratis: false,
+      cartao: { ...CARTAO, validade: "12/45" },
+    });
+    expect(a.status, a.text).toBe(201);
+    await c.ir("2036-11-15T09:00:00");
+    const r = await c.get();
+    expect(r.status, r.text).toBe(200);
+    expect(r.body).toMatchObject({ status: "ativa", periodo_inicio: "2036-11-10" });
+    expect(await cobrancas(c.sessionId)).toHaveLength(119);
+  }, 60_000);
 
   it("reset: apaga assinatura e cobranças e devolve o teste grátis", async () => {
     const c = await entrar();

@@ -20,6 +20,7 @@ import {
 import type { Request, Response } from "express";
 import { createZodDto } from "nestjs-zod";
 import { ProblemDetailsDto } from "../common/problem-details.dto";
+import { clientIp } from "../common/client-ip";
 import { AdminAuthService, AdminTentativasException } from "./admin-auth.service";
 import { problem, SEM_LOGIN } from "./admin-docs";
 import { clearAdminCookie, setAdminCookie } from "./admin-cookie";
@@ -86,7 +87,7 @@ export class AdminAuthController {
     @Res({ passthrough: true }) res: Response,
   ): Promise<AdminMe> {
     try {
-      const { token, expiraEm } = await this.auth.login(body.usuario, body.senha, req.ip ?? "");
+      const { token, expiraEm } = await this.auth.login(body.usuario, body.senha, clientIp(req));
       setAdminCookie(res, req, token);
       return me(expiraEm);
     } catch (e) {

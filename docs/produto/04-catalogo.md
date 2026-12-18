@@ -34,16 +34,16 @@ São **40 jogos fictícios**, iguais em toda instalação. Cada jogo tem:
 
 `GET /api/games`, com os parâmetros abaixo (todos opcionais):
 
-| Parâmetro    | Regra                                                                                                             |
-| ------------ | ----------------------------------------------------------------------------------------------------------------- |
-| `busca`      | Até 80 caracteres. Procura no nome e na descrição, sem diferenciar maiúsculas nem acentos. Só espaços = sem busca |
-| `genero`     | Pode repetir (`genero=acao&genero=rpg`). Traz jogos com **qualquer um** dos gêneros marcados                      |
-| `plataforma` | Uma plataforma; sem ela, todas                                                                                    |
-| `plano`      | `basico` ou `premium`. Traz só os jogos inclusos no plano (o Premium inclui os do Básico). Sem ele, todos         |
-| `preco_max`  | De 0 a 300. Traz jogos com preço vigente **menor ou igual** ao valor                                              |
-| `ordem`      | `relevancia` (padrão), `menor_preco`, `maior_preco`, `nota`, `lancamento` ou `nome`                               |
-| `pagina`     | A partir de 1 (padrão 1)                                                                                          |
-| `tamanho`    | De 1 a 48 (padrão 12)                                                                                             |
+| Parâmetro    | Regra                                                                                                                                                                                                                |
+| ------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `busca`      | Até 80 caracteres. Procura no nome ou na descrição (não num trecho que junta o fim do nome e o início da descrição), sem diferenciar maiúsculas nem acentos. Espaços seguidos contam como um. Só espaços = sem busca |
+| `genero`     | Pode repetir (`genero=acao&genero=rpg`). Traz jogos com **qualquer um** dos gêneros marcados                                                                                                                         |
+| `plataforma` | Uma plataforma; sem ela, todas                                                                                                                                                                                       |
+| `plano`      | `basico` ou `premium`. Traz só os jogos inclusos no plano (o Premium inclui os do Básico). Sem ele, todos                                                                                                            |
+| `preco_max`  | De 0 a 300. Traz jogos com preço vigente **menor ou igual** ao valor. Vazio = sem filtro                                                                                                                             |
+| `ordem`      | `relevancia` (padrão), `menor_preco`, `maior_preco`, `nota`, `lancamento` ou `nome`                                                                                                                                  |
+| `pagina`     | A partir de 1 (padrão 1)                                                                                                                                                                                             |
+| `tamanho`    | De 1 a 48 (padrão 12)                                                                                                                                                                                                |
 
 Os ids de gênero e plataforma vêm de `GET /api/genres` e `GET /api/platforms`.
 
@@ -108,7 +108,7 @@ Com a preferência "Esconder jogos 18+" ligada no perfil ([Área do usuário](08
 ## Avaliações
 
 - Cada jogo vem com algumas **avaliações fixas**, que todos veem.
-- **Listar:** `GET /api/games/{id}/reviews?pagina=&tamanho=` (padrão: 5 por página), da mais recente para a mais antiga.
+- **Listar:** `GET /api/games/{id}/reviews?pagina=&tamanho=` (padrão: 5 por página), da mais recente para a mais antiga. Na mesma data, as suas vêm antes das fixas.
   - Na tela, a lista aparece com um esqueleto de carregamento enquanto chega, e "Ver mais avaliações" carrega as próximas.
 - **Avaliar:** `POST /api/games/{id}/reviews` com `{ "nota": 1 a 5, "comentario": "..." }`. Exige login.
 
@@ -122,13 +122,13 @@ Com a preferência "Esconder jogos 18+" ligada no perfil ([Área do usuário](08
 
 - Sua avaliação aparece com o seu nome e entra na nota média do jogo **só para a sua sessão**: outros testes não a veem.
 - O **reset dos dados de teste** (`POST /api/test/reset`) apaga as avaliações da sessão.
-- **Na tela:** a nota é escolhida em 5 estrelas ("1 estrela" a "5 estrelas") e o comentário tem um contador "N/500". Sem login, aparece "Entre para avaliar", que leva ao login e volta para o jogo.
+- **Na tela:** a nota é escolhida em 5 estrelas ("1 estrela" a "5 estrelas") e o comentário tem um contador "N/500", que não conta os espaços das pontas (como o servidor). Sem login, aparece "Entre para avaliar", que leva ao login e volta para o jogo.
 
 ## Home (`/`)
 
 `GET /api/home` devolve três listas:
 
-- **Destaques:** 5 jogos num **carrossel**. Ele troca sozinho a cada 5 segundos, tem as setas "Destaque anterior" e "Próximo destaque" e um indicador por slide, e pausa enquanto o mouse está sobre ele ou o foco está dentro dele.
+- **Destaques:** 5 jogos num **carrossel**. Ele troca sozinho a cada 5 segundos, tem as setas "Destaque anterior" e "Próximo destaque" e um indicador por slide, e pausa enquanto o mouse está sobre ele ou o foco está dentro dele. O botão "Pausar os destaques" para a troca automática até "Retomar os destaques"; quem pede movimento reduzido no sistema (`prefers-reduced-motion`) vê o carrossel já parado.
 - **Em promoção:** os jogos em promoção agora (no relógio da sessão; sem login, os 8), do menor para o maior preço.
 - **Mais bem avaliados:** os 6 com maior nota, com desempate por nome.
 

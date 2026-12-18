@@ -7,7 +7,7 @@ import { BugCatalog } from "../bugs/catalog";
 import { isActive } from "../bugs/active";
 import { draw, newSeed } from "../bugs/engine";
 import { authNow, MAX_OFFSET_SECONDS, now } from "../clock/clock";
-import { realNow } from "../common/real-now";
+import { REAL_NOW, type RealNow } from "../common/real-now";
 import { surpriseSchedule } from "../incidents/schedule";
 import { ENV } from "../config/env.module";
 import type { Env } from "../config/env";
@@ -39,6 +39,7 @@ export class SessionsService {
     @Inject(ENV) private readonly env: Env,
     @Inject(BUG_CATALOG) private readonly catalog: BugCatalog,
     @Inject(BUG_PACKS) private readonly packs: BugPacks,
+    @Inject(REAL_NOW) private readonly realNow: RealNow,
   ) {}
 
   /**
@@ -72,7 +73,7 @@ export class SessionsService {
 
     const agenda =
       sessionSeed !== null && (profile.kind === "chaos" || profile.kind === "incident")
-        ? surpriseSchedule(sessionSeed, profile.kind === "chaos" ? "chaos" : "unstable", realNow())
+        ? surpriseSchedule(sessionSeed, profile.kind === "chaos" ? "chaos" : "unstable", this.realNow())
         : [];
 
     return this.prisma.testSession.create({
@@ -191,11 +192,13 @@ export class SessionsService {
     area?: string,
     data: Record<string, unknown> = {},
   ): Promise<SessionEvent> {
+    // Uma leitura só da hora real: as duas horas do evento ficam exatamente a um deslocamento uma da outra.
+    const real = this.realNow();
     return this.prisma.sessionEvent.create({
       data: {
         sessionId: session.id,
-        at: now(session),
-        realAt: new Date(),
+        at: now(session, real),
+        realAt: real,
         kind,
         area: area ?? null,
         data: data as Prisma.InputJsonObject,

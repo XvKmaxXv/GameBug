@@ -80,7 +80,7 @@ function UserArea({ vertical }: { vertical: boolean }) {
   );
   if (vertical) {
     return (
-      <div className="flex flex-col gap-2 text-sm" aria-label={t.auth.menuUsuario}>
+      <div role="group" className="flex flex-col gap-2 text-sm" aria-label={t.auth.menuUsuario}>
         <Bell vertical />
         <CartBadge />
         <span className="flex items-center gap-2 px-3 py-2 text-slate-200">

@@ -2,7 +2,7 @@ import type { WishlistItem } from "@gamebug/shared";
 import { cleanup, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
-import { ligarVariacoes, logado, renderComAuth } from "@/catalog/test-utils";
+import { ligarVariacoes, logado, renderComAuth, variacoesProntas } from "@/catalog/test-utils";
 import { cart } from "@/commerce/test-cart";
 import { HANDLE_PLAIN, ROW_NEXT } from "@/presentation/ids";
 import { mockApi, problem, sentBody } from "@/test/api";
@@ -127,6 +127,27 @@ describe("WishlistPage", () => {
     expect(screen.getByTestId("desejo-pista-neon-posicao")).toHaveTextContent("2");
   });
 
+  test("dois arrastes rápidos: o segundo PUT só sai depois que o primeiro responde", async () => {
+    const respostas: (() => void)[] = [];
+    const f = abrir({ "PUT /wishlist/order": { status: 200, body: [] } });
+    const base = f.getMockImplementation()!;
+    f.mockImplementation(async (u: string, init: RequestInit = {}) => {
+      if (init.method === "PUT") await new Promise<void>((r) => respostas.push(r));
+      return base(u, init);
+    });
+    const user = userEvent.setup();
+    await moverComTeclado(user, "Pista Neon");
+    await waitFor(() => expect(chamadas(f, "PUT")).toHaveLength(1));
+    await moverComTeclado(user, "Pista Neon");
+    expect(nomes()).toEqual(["Estrela de Ferro", "Farol de Cobre", "Pista Neon"]);
+    expect(chamadas(f, "PUT")).toHaveLength(1);
+    respostas[0]!();
+    await waitFor(() => expect(chamadas(f, "PUT")).toHaveLength(2));
+    const ultimo = f.mock.calls.findLastIndex(([, init]) => init?.method === "PUT");
+    expect(sentBody(f, ultimo)).toEqual({ jogo_ids: [2, 7, 11] });
+    respostas[1]!();
+  });
+
   test("anuncia em pt-BR para leitores de tela", async () => {
     abrir({ "PUT /wishlist/order": { status: 200, body: [] } });
     const user = userEvent.setup();
@@ -211,7 +232,7 @@ describe("WishlistPage", () => {
     const f = abrir({ "DELETE /wishlist/2": { status: 204 }, "DELETE /wishlist/11": { status: 204 } });
     const user = userEvent.setup();
     await screen.findByTestId("lista-desejos");
-    await new Promise((r) => setTimeout(r, 50));
+    await variacoesProntas();
     await user.click(
       within(screen.getByTestId("desejo-pista-neon")).getByRole("button", { name: "Remover" }),
     );

@@ -4,7 +4,7 @@ import { act, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, describe, expect, test, vi } from "vitest";
 import { AuthContext, type AuthValue } from "@/auth/AuthProvider";
-import { ligarVariacoes, logado, ME_QA } from "@/catalog/test-utils";
+import { ligarVariacoes, logado, ME_QA, variacoesProntas } from "@/catalog/test-utils";
 import { LIVE_OFF, REPLAY_ALL } from "@/presentation/ids";
 import { mockApi } from "@/test/api";
 import { FakeEventSource } from "@/test/event-source";
@@ -168,8 +168,7 @@ describe("NotificationsProvider", () => {
     await waitFor(() => expect(listagens(fetchMock)).toBe(1));
     act(() => canal().emitOpen());
     act(() => canal().emit("notificacao", notificacao(4), "4"));
-    // A variação liga de forma assíncrona (hash das flags).
-    await new Promise((r) => setTimeout(r, 20));
+    await variacoesProntas();
     act(() => canal().emitError());
     act(() => canal().emitOpen());
     expect(await screen.findByText("Pedido GB-0001 confirmado")).toBeInTheDocument();
@@ -180,7 +179,7 @@ describe("NotificationsProvider", () => {
   test("com a variação LIVE_OFF, o toast aparece fora de qualquer aria-live", async () => {
     ligarVariacoes(LIVE_OFF);
     montar();
-    await new Promise((r) => setTimeout(r, 20));
+    await variacoesProntas();
     act(() => canal().emitOpen());
     act(() => canal().emit("notificacao", notificacao(5), "5"));
     expect(screen.getByText("Pedido GB-0005 confirmado")).toBeInTheDocument();
@@ -214,5 +213,27 @@ describe("NotificationsProvider", () => {
     expect(fetchMock.mock.calls.some(([url]) => url === "/api/auth/me")).toBe(true);
     expect(FakeEventSource.instances).toHaveLength(2);
     expect(canal().url).toBe("/api/notifications/stream?ultimo=7");
+  });
+
+  test("reaberto sem ?ultimo= (nenhum evento antes): a notificação criada com o canal fechado vira toast", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    let itens = [notificacao(1)];
+    mockApi({
+      "GET /notifications": () => ({ status: 200, body: lista(itens) }),
+      "GET /auth/me": { status: 200, body: ME_QA },
+    });
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(arvore(logado, client));
+    await act(() => vi.advanceTimersByTimeAsync(0));
+    expect(screen.getByText("não lidas: 1")).toBeInTheDocument();
+    act(() => canal().emitOpen());
+    act(() => canal().emitError(true));
+    itens = [notificacao(2), notificacao(1)];
+    await act(() => vi.advanceTimersByTimeAsync(5000));
+    expect(canal().url).toBe("/api/notifications/stream");
+    act(() => canal().emitOpen());
+    await act(() => vi.advanceTimersByTimeAsync(0));
+    expect(screen.getByText("Pedido GB-0002 confirmado")).toBeInTheDocument();
+    expect(screen.queryByText("Pedido GB-0001 confirmado")).toBeNull();
   });
 });

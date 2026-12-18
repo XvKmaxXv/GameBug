@@ -156,6 +156,26 @@ describe("GamesPage", () => {
     expect(screen.getByTestId("jogos-ordem")).toHaveValue("nota");
   });
 
+  test("valores inválidos na URL são ignorados e a lista aparece", async () => {
+    const f = api(30);
+    renderComAuth(
+      <GamesPage />,
+      {},
+      "/jogos?genero=ACAO&genero=rpg&plataforma=xbox&preco_max=500&busca=" + "a".repeat(81),
+    );
+    await waitFor(() => expect(cards()).toHaveLength(12));
+    for (const u of chamadasGames(f)) {
+      expect(u).not.toContain("genero=ACAO");
+      expect(u).not.toContain("plataforma=");
+      expect(u).not.toContain("preco_max=");
+      expect(u).not.toContain("busca=");
+    }
+    expect(chamadasGames(f).at(-1)).toContain("genero=rpg");
+    expect(screen.getByTestId("jogos-plataforma")).toHaveValue("");
+    expect(screen.getByRole("slider", { name: "Preço até" })).toHaveAttribute("aria-valuenow", "300");
+    expect(screen.queryByTestId("jogos-erro")).toBeNull();
+  });
+
   test("marcar gênero e escolher plataforma refazem a lista", async () => {
     const f = api(30);
     renderComAuth(<GamesPage />, {}, "/jogos");
@@ -222,6 +242,7 @@ describe("GamesPage", () => {
     renderComAuth(<GamesPage />, {}, "/jogos?preco_max=120");
     expect(await screen.findByText("Preço até R$ 120")).toBeInTheDocument();
     expect(screen.getByRole("slider", { name: "Preço até" })).toHaveAttribute("aria-valuenow", "120");
+    expect(screen.getByRole("slider", { name: "Preço até" })).toHaveAttribute("aria-valuetext", "R$ 120");
   });
 
   test("celular: botão Filtros abre o painel com os filtros", async () => {
@@ -234,5 +255,24 @@ describe("GamesPage", () => {
     expect(within(painel).getByText("Gênero")).toBeInTheDocument();
     await userEvent.click(within(painel).getByRole("button", { name: "Fechar" }));
     expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  test("celular: o painel prende o foco (Tab e Shift+Tab) e, ao fechar com Esc, o foco volta ao Filtros", async () => {
+    viewport(390);
+    api(30);
+    renderComAuth(<GamesPage />, {}, "/jogos");
+    const abrirBotao = screen.getByTestId("jogos-filtros-abrir");
+    await userEvent.click(abrirBotao);
+    const painel = screen.getByRole("dialog", { name: "Filtros" });
+    const fechar = within(painel).getByRole("button", { name: "Fechar" });
+    const limparBotao = within(painel).getByRole("button", { name: "Limpar filtros" });
+    expect(fechar).toHaveFocus();
+    await userEvent.tab({ shift: true });
+    expect(limparBotao).toHaveFocus();
+    await userEvent.tab();
+    expect(fechar).toHaveFocus();
+    await userEvent.keyboard("{Escape}");
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(abrirBotao).toHaveFocus();
   });
 });

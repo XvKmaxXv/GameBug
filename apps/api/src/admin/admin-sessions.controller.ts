@@ -17,6 +17,7 @@ import {
   adminSessionDetailSchema,
   adminSessionPageSchema,
   adminSessionsQuerySchema,
+  MOTIVO_ADMIN_DATAS_INVERTIDAS,
   MSG_ADMIN_DATAS_INVERTIDAS,
   MSG_ADMIN_SESSAO_NAO_ENCONTRADA,
 } from "@gamebug/shared";
@@ -126,11 +127,15 @@ export class AdminSessionsController {
     // Validação à mão (e não pelo DTO) para o `de` depois de `ate` ter o seu próprio `detail`.
     const parsed = adminSessionsQuerySchema.safeParse(query);
     if (!parsed.success) {
-      const errors = parsed.error.issues.map((i) => ({
+      const { issues } = parsed.error;
+      const errors = issues.map((i) => ({
         campo: i.path.join(".") || "(query)",
         mensagem: i.message,
       }));
-      const invertidas = errors.length === 1 && errors[0]!.mensagem === MSG_ADMIN_DATAS_INVERTIDAS;
+      const invertidas =
+        issues.length === 1 &&
+        issues[0]!.code === "custom" &&
+        issues[0]!.params?.motivo === MOTIVO_ADMIN_DATAS_INVERTIDAS;
       throw new ProblemException(
         HttpStatus.UNPROCESSABLE_ENTITY,
         invertidas ? MSG_ADMIN_DATAS_INVERTIDAS : "Os dados enviados são inválidos.",

@@ -1,5 +1,5 @@
 import { parseDay } from "@gamebug/shared";
-import { useEffect, useId, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { maskDate } from "@/commerce/masks";
 import { Calendar } from "@/components/Calendar";
 import { inputClass } from "@/components/Field";
@@ -37,6 +37,7 @@ export function DateField({ label, value, onChange, min, max, error, onBlur, tes
   const [texto, setTexto] = useState(value ? paraBr(value) : "");
   const [aberto, setAberto] = useState(false);
   const botao = useRef<HTMLButtonElement>(null);
+  const caixa = useRef<HTMLDivElement>(null);
 
   // Um valor vindo de fora (calendário, restauração) reescreve o texto; o que o usuário digita não é tocado.
   useEffect(() => {
@@ -50,10 +51,32 @@ export function DateField({ label, value, onChange, min, max, error, onBlur, tes
     onChange(lerBr(novo) ?? "");
   };
 
-  const fechar = () => {
+  const fechar = useCallback(() => {
     setAberto(false);
     botao.current?.focus();
-  };
+  }, []);
+
+  // O calendário é modal: com ele aberto, um clique fora não chega ao fundo, só fecha o calendário.
+  useEffect(() => {
+    if (!aberto) return;
+    const fora = (e: Event) => e.target instanceof Node && !caixa.current?.contains(e.target);
+    const segurar = (e: MouseEvent) => {
+      if (!fora(e)) return;
+      e.preventDefault();
+      e.stopPropagation();
+    };
+    const clicar = (e: MouseEvent) => {
+      if (!fora(e)) return;
+      segurar(e);
+      fechar();
+    };
+    document.addEventListener("mousedown", segurar, true);
+    document.addEventListener("click", clicar, true);
+    return () => {
+      document.removeEventListener("mousedown", segurar, true);
+      document.removeEventListener("click", clicar, true);
+    };
+  }, [aberto, fechar]);
 
   return (
     <div className="flex flex-col gap-1">
@@ -85,7 +108,7 @@ export function DateField({ label, value, onChange, min, max, error, onBlur, tes
           {t.aluguel.escolherData}
         </button>
         {aberto && (
-          <div className="absolute left-0 top-full z-10 mt-1">
+          <div ref={caixa} className="absolute left-0 top-full z-10 mt-1">
             <Calendar
               value={value}
               min={min}

@@ -8,6 +8,8 @@ interface SliderProps {
   step: number;
   /** Nome acessível do controle (vai no "thumb", que tem role="slider"). */
   label: string;
+  /** Texto lido pelo leitor de tela para o valor (ex.: "R$ 120"); sem ele, só o número. */
+  valueText?: (v: number) => string;
   onValueChange: (v: number) => void;
   /** Chamado ao soltar (mouse, toque ou teclado). */
   onValueCommit: (v: number) => void;
@@ -22,6 +24,7 @@ export function Slider({
   max,
   step,
   label,
+  valueText,
   onValueChange,
   onValueCommit,
   testId,
@@ -42,6 +45,7 @@ export function Slider({
       </SliderPrimitive.Track>
       <SliderPrimitive.Thumb
         aria-label={label}
+        aria-valuetext={valueText?.(value)}
         data-testid={testId}
         className="block h-5 w-5 rounded-full border-2 border-violet-400 bg-slate-950 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-violet-400"
       />

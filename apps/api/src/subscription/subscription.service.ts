@@ -44,6 +44,7 @@ import {
   cardOutcome,
   isCardExpiredOn,
 } from "../commerce/cards";
+import { compararNumero } from "../common/numero";
 import { ProblemException } from "../common/problem-details.filter";
 import { SLEEP, type Sleep } from "../common/sleep";
 import { ENV } from "../config/env.module";
@@ -81,6 +82,7 @@ export interface PlanAccess {
 export const ATRASO_ASSINAR_MS = 6000;
 
 const reais = (centavos: number) => centavos / 100;
+const CATCH_UP_TIMEOUT_MS = 30_000;
 const numeroCobranca = (seq: number) => `AS-${String(seq).padStart(4, "0")}`;
 const diaDoMes = (dia: string) => Number(dia.slice(8, 10));
 const final4 = (numero: string) => numero.replace(/ /g, "").slice(-4);
@@ -99,6 +101,17 @@ const JOGOS_DO_PLANO: Record<Plan, number> = {
   basico: GAMES.filter((g) => g.planos.includes("basico")).length,
   premium: GAMES.filter((g) => g.planos.includes("premium")).length,
 };
+
+/** Os 2 planos sem os campos da sessão: o que `GET /api/plans` devolve sem login. */
+export function planosBase(): PlanInfo[] {
+  return PLANS.map((id) => ({
+    id,
+    nome: PLAN_NAME[id],
+    preco: reais(PLAN_PRICE[id]),
+    jogos_inclusos: JOGOS_DO_PLANO[id],
+    teste_gratis_dias: TRIAL_DAYS,
+  }));
+}
 
 /** Assinatura na resposta da API. `agora` é `now(session)`. */
 export function toSubscription(row: SubscriptionRow, agora: Date): Subscription {
@@ -178,7 +191,10 @@ export class SubscriptionService implements OnModuleInit {
    * ou null se não havia assinatura não encerrada.
    */
   async catchUp(session: TestSession, db?: Prisma.TransactionClient): Promise<SubscriptionRow | null> {
-    if (!db) return this.prisma.$transaction((tx) => this.catchUp(session, tx));
+    // O avanço máximo do relógio (10 anos) dá até ~120 renovações, cerca de 0,5 s; o tempo maior que o padrão
+    // (5 s) é folga para uma máquina lenta, e não um P2028 (500) no meio do alcance.
+    if (!db)
+      return this.prisma.$transaction((tx) => this.catchUp(session, tx), { timeout: CATCH_UP_TIMEOUT_MS });
     const [travada] = await db.$queryRaw<{ id: string }[]>`
       SELECT id FROM subscriptions
       WHERE session_id = ${session.id}::uuid AND status <> 'encerrada'
@@ -207,7 +223,12 @@ export class SubscriptionService implements OnModuleInit {
       ) {
         row = await db.subscription.update({
           where: { id: row.id },
-          data: { status: "encerrada", encerradaEm: addDays(row.pendenteDesde, PENDING_DAYS) },
+          data: {
+            status: "encerrada",
+            encerradaEm: addDays(row.pendenteDesde, PENDING_DAYS),
+            pendenteDesde: null,
+            motivoRecusa: null,
+          },
         });
       } else {
         return row;
@@ -340,14 +361,7 @@ export class SubscriptionService implements OnModuleInit {
       const assinaturas = await this.prisma.subscription.count({ where: { sessionId: session.id } });
       extra = { teste_gratis_disponivel: assinaturas === 0, hoje: brasiliaDay(now(session)) };
     }
-    return PLANS.map((id) => ({
-      id,
-      nome: PLAN_NAME[id],
-      preco: reais(PLAN_PRICE[id]),
-      jogos_inclusos: JOGOS_DO_PLANO[id],
-      teste_gratis_dias: TRIAL_DAYS,
-      ...extra,
-    }));
+    return planosBase().map((p) => ({ ...p, ...extra }));
   }
 
   /** A assinatura atual: a não encerrada, ou a última encerrada. 404 se a sessão nunca assinou. */
@@ -523,7 +537,13 @@ export class SubscriptionService implements OnModuleInit {
       if (atual.status === "pendente") {
         return tx.subscription.update({
           where,
-          data: { status: "encerrada", encerradaEm: brasiliaDay(agora) },
+          // Sem os restos da pendência. A `proximaCobranca` fica: é dela que sai o `periodo_fim`.
+          data: {
+            status: "encerrada",
+            encerradaEm: brasiliaDay(agora),
+            pendenteDesde: null,
+            motivoRecusa: null,
+          },
         });
       }
       if (atual.status === "cancelada" || atual.status === "encerrada") {
@@ -648,8 +668,7 @@ export class SubscriptionService implements OnModuleInit {
     await this.catchUp(session);
     const rows = await this.prisma.subscriptionCharge.findMany({
       where: { sessionId: session.id },
-      orderBy: { numero: "desc" },
     });
-    return rows.map(toCharge);
+    return rows.sort((a, b) => compararNumero(b.numero, a.numero)).map(toCharge);
   }
 }

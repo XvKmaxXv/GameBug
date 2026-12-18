@@ -1,8 +1,9 @@
 import type { InboxMessage } from "@gamebug/shared";
 import { useEffect, useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
-import { apiFetch, apiPost } from "@/api/client";
+import { ApiError, apiFetch, apiPost, NetworkError } from "@/api/client";
 import { t } from "@/i18n/pt-BR";
+import { formatDateTimeSeconds } from "@/lib/dates";
 
 /**
  * Uma mensagem da caixa simulada. O corpo é mostrado como texto (nunca como HTML do servidor),
@@ -23,7 +24,17 @@ export function InboxMessagePage() {
         setMsg(m);
         if (!m.lido) await apiPost(`/inbox/${encodeURIComponent(id)}/read`).catch(() => undefined);
       })
-      .catch(() => ativo && setErro(t.inbox.naoEncontrado));
+      .catch(
+        (e: unknown) =>
+          ativo &&
+          setErro(
+            e instanceof NetworkError
+              ? t.conexao.semResposta
+              : e instanceof ApiError && e.status >= 500
+                ? t.erroGenerico
+                : t.inbox.naoEncontrado,
+          ),
+      );
     return () => {
       ativo = false;
     };
@@ -60,7 +71,7 @@ export function InboxMessagePage() {
         <dt className="text-slate-400">{t.inbox.para}</dt>
         <dd>{msg.para}</dd>
         <dt className="text-slate-400">{t.inbox.recebido}</dt>
-        <dd>{new Date(msg.enviado_em).toLocaleString("pt-BR")}</dd>
+        <dd>{formatDateTimeSeconds(msg.enviado_em)}</dd>
       </dl>
       {msg.codigo && (
         <p className="text-sm">

@@ -23,6 +23,7 @@ import { isActive } from "../bugs/active";
 import { promoEndsAt } from "../catalog/promo";
 import { now } from "../clock/clock";
 import { CommerceState } from "../commerce/initial-state";
+import { compararNumero } from "../common/numero";
 import { ProblemException } from "../common/problem-details.filter";
 import { REAL_NOW, type RealNow } from "../common/real-now";
 import { ENV } from "../config/env.module";
@@ -177,10 +178,9 @@ export class NotificationsService implements OnModuleInit, OnModuleDestroy {
     const sid = session.id;
 
     const rentals = await this.prisma.rental.findMany({ where: { sessionId: sid }, include: { game: true } });
-    const cobrancas = await this.prisma.subscriptionCharge.findMany({
-      where: { sessionId: sid },
-      orderBy: { numero: "asc" },
-    });
+    const cobrancas = (await this.prisma.subscriptionCharge.findMany({ where: { sessionId: sid } })).sort(
+      (a, b) => compararNumero(a.numero, b.numero),
+    );
     const pedidos = await this.prisma.order.findMany({
       where: { sessionId: sid, status: "pago" },
       orderBy: { createdAt: "asc" },
@@ -248,7 +248,8 @@ export class NotificationsService implements OnModuleInit, OnModuleDestroy {
     for (const m of manutencoes) {
       const status = this.incidents.status(m, real);
       if (status === "avisado") {
-        const n = Math.ceil((m.inicio.getTime() - real.getTime()) / 1000);
+        // Os segundos do aviso configurado (`aviso_segundos`), e não os que restam quando a sincronização roda.
+        const n = Math.round((m.inicio.getTime() - (m.avisoEm ?? real).getTime()) / 1000);
         drafts.push({
           chave: `manutencao:${m.id}:aviso`,
           tipo: "manutencao_programada",

@@ -1,4 +1,4 @@
-import type { GameSummary, Option } from "@gamebug/shared";
+import { GENRE_IDS, PLATFORM_IDS, type GameSummary, type Option } from "@gamebug/shared";
 import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { fetchGames, fetchGenres, fetchPlatforms, gamesQueryString, type GamesParams } from "@/catalog/api";
@@ -10,6 +10,7 @@ import { t } from "@/i18n/pt-BR";
 
 const TAMANHO = 12;
 const PRECO_MAXIMO = 300;
+const BUSCA_MAXIMO = 80;
 const ESPERA_BUSCA_MS = 300;
 const ORDENS = ["relevancia", "menor_preco", "maior_preco", "nota", "lancamento", "nome"] as const;
 type Ordem = (typeof ORDENS)[number];
@@ -26,17 +27,26 @@ interface Filtros {
   ordem: Ordem;
 }
 
+/**
+ * Lê os filtros da URL. Valores que a API recusaria (gênero ou plataforma inexistente, preço fora de
+ * 0 a 300, busca longa demais) são ignorados: a tela mostra a lista sem eles, em vez de um erro.
+ */
 function lerFiltros(sp: URLSearchParams): Filtros {
   const preco = sp.get("preco_max");
-  const precoNum = preco === null || preco === "" ? undefined : Number(preco);
+  const precoNum = preco === null || preco.trim() === "" ? undefined : Number(preco);
   const ordem = sp.get("ordem") ?? "relevancia";
   const plano = sp.get("plano") ?? "";
+  const plataforma = sp.get("plataforma") ?? "";
+  const busca = sp.get("busca") ?? "";
   return {
-    busca: sp.get("busca") ?? "",
-    genero: [...new Set(sp.getAll("genero"))],
-    plataforma: sp.get("plataforma") ?? "",
+    busca: busca.length <= BUSCA_MAXIMO ? busca : "",
+    genero: [...new Set(sp.getAll("genero"))].filter((g) => (GENRE_IDS as readonly string[]).includes(g)),
+    plataforma: (PLATFORM_IDS as readonly string[]).includes(plataforma) ? plataforma : "",
     plano: (PLANOS as readonly string[]).includes(plano) ? (plano as Plano) : "",
-    preco_max: precoNum !== undefined && Number.isFinite(precoNum) ? precoNum : undefined,
+    preco_max:
+      precoNum !== undefined && Number.isFinite(precoNum) && precoNum >= 0 && precoNum <= PRECO_MAXIMO
+        ? precoNum
+        : undefined,
     ordem: (ORDENS as readonly string[]).includes(ordem) ? (ordem as Ordem) : "relevancia",
   };
 }
@@ -249,6 +259,7 @@ function PainelDeFiltros({ filtros, generos, plataformas, alterar, limpar }: Pai
           max={PRECO_MAXIMO}
           step={10}
           label={t.jogos.precoAte}
+          valueText={t.jogos.precoValor}
           testId="jogos-preco"
           onValueChange={setPreco}
           onValueCommit={(v) => alterar({ preco_max: v === PRECO_MAXIMO ? undefined : v })}
@@ -262,6 +273,9 @@ function PainelDeFiltros({ filtros, generos, plataformas, alterar, limpar }: Pai
   );
 }
 
+const FOCAVEIS =
+  "button:not(:disabled), [href], input:not(:disabled), select:not(:disabled), textarea:not(:disabled), [tabindex]:not([tabindex='-1'])";
+
 /** Painel lateral dos filtros no celular. */
 function PainelLateral({
   aberto,
@@ -273,18 +287,46 @@ function PainelLateral({
   children: ReactNode;
 }) {
   const fecharRef = useRef<HTMLButtonElement>(null);
+  const caixa = useRef<HTMLDivElement>(null);
+  // Modal: o foco entra no "Fechar", fica preso no painel (Tab e Shift+Tab dão a volta), Esc fecha e
+  // o foco volta ao elemento que abriu.
   useEffect(() => {
     if (!aberto) return;
+    const origem = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     fecharRef.current?.focus();
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && fechar();
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        fechar();
+        return;
+      }
+      const painel = caixa.current;
+      if (e.key !== "Tab" || !painel) return;
+      const itens = Array.from(painel.querySelectorAll<HTMLElement>(FOCAVEIS));
+      const primeiro = itens[0];
+      const ultimo = itens[itens.length - 1];
+      if (!primeiro || !ultimo) return;
+      const atual = document.activeElement;
+      const dentro = painel.contains(atual);
+      if (e.shiftKey && (atual === primeiro || !dentro)) {
+        e.preventDefault();
+        ultimo.focus();
+      } else if (!e.shiftKey && (atual === ultimo || !dentro)) {
+        e.preventDefault();
+        primeiro.focus();
+      }
+    };
     document.addEventListener("keydown", onKey);
-    return () => document.removeEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("keydown", onKey);
+      origem?.focus();
+    };
   }, [aberto, fechar]);
   if (!aberto) return null;
   return (
     <div className="fixed inset-0 z-40 flex">
       <div aria-hidden="true" className="flex-1 bg-black/60" onClick={fechar} />
       <div
+        ref={caixa}
         role="dialog"
         aria-modal="true"
         aria-labelledby="painel-filtros-titulo"
@@ -365,7 +407,7 @@ export function GamesPage() {
             type="search"
             data-testid="jogos-busca"
             value={texto}
-            maxLength={80}
+            maxLength={BUSCA_MAXIMO}
             placeholder={t.jogos.buscaPlaceholder}
             onChange={(e) => setTexto(e.target.value)}
             className="h-10 rounded-md border border-slate-700 bg-slate-900 px-3 text-slate-100 placeholder:text-slate-500"

@@ -1,6 +1,6 @@
 import {
-  addDays,
   formatDayBr,
+  pendingLastDay,
   periodDays,
   PLAN_NAME,
   PLAN_PRICE,
@@ -13,7 +13,7 @@ import {
   type SubscriptionResult,
 } from "@gamebug/shared";
 import { useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { ApiError, NetworkError } from "@/api/client";
 import { problemOf } from "@/api/errors";
 import { formatBRL } from "@/catalog/Price";
@@ -48,6 +48,13 @@ export function MySubscription({ assinatura }: { assinatura: Subscription }) {
   const retry = useRetry(() => invalidateSubscriptionData(client));
 
   const { status, plano, proxima_cobranca: proxima } = assinatura;
+
+  // Com outro status (relógio, outra aba, tempo real), a ação que falhou já não vale: some o erro e a repetição.
+  const limparRetry = retry.limpar;
+  useEffect(() => {
+    setErro(undefined);
+    limparRetry();
+  }, [status, limparRetry]);
 
   /**
    * Roda uma ação; sucesso atualiza a assinatura e recarrega planos, cobranças e biblioteca. `refazer` é o
@@ -142,7 +149,7 @@ export function MySubscription({ assinatura }: { assinatura: Subscription }) {
         >
           {t.assinatura.avisoPendente(
             assinatura.motivo_recusa ?? "",
-            formatDayBr(addDays(assinatura.pendente_desde, 6)),
+            formatDayBr(pendingLastDay(assinatura.pendente_desde)),
           )}
         </p>
       )}
@@ -345,6 +352,7 @@ export function MySubscription({ assinatura }: { assinatura: Subscription }) {
               : t.assinatura.dialogoTexto(formatDayBr(assinatura.periodo_fim))
           }
           erro={erro ? erro.detail || erro.title : undefined}
+          repetir={<RetryButton retry={retry} disabled={ocupado} />}
           ocupado={ocupado}
           onConfirmar={() => void cancelar()}
           onFechar={() => {

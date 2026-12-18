@@ -72,6 +72,18 @@ describe("MaintenanceBanner", () => {
     expect(screen.queryByText(/Manutenção em/)).toBeNull();
   });
 
+  test("com a faixa na tela, a rolagem até um elemento para abaixo dela (scroll-padding-top)", () => {
+    vi.useFakeTimers({ toFake: ["setInterval", "clearInterval", "Date"], now: AGORA });
+    vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockReturnValue(36);
+    montar();
+    expect(document.documentElement.style.scrollPaddingTop).toBe("");
+    incidente(evento("avisado", 30));
+    expect(document.documentElement.style.scrollPaddingTop).toBe("36px");
+    incidente(evento("em_andamento", 0));
+    expect(document.documentElement.style.scrollPaddingTop).toBe("");
+    vi.restoreAllMocks();
+  });
+
   test("outros incidentes não mostram a faixa", () => {
     vi.useFakeTimers({ toFake: ["setInterval", "clearInterval", "Date"], now: AGORA });
     montar();

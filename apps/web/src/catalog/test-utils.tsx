@@ -1,10 +1,11 @@
 import { createHash } from "node:crypto";
+import { setImmediate as proximoCiclo } from "node:timers/promises";
 import type { GameSummary } from "@gamebug/shared";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render } from "@testing-library/react";
+import { act, render } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { MemoryRouter } from "react-router-dom";
-import { vi } from "vitest";
+import { afterEach, type MockInstance, vi } from "vitest";
 import { AuthContext, type AuthValue } from "@/auth/AuthProvider";
 import { saveFlags } from "@/presentation/flags";
 
@@ -25,10 +26,45 @@ export const ME_QA = {
   },
 };
 
+/** O hash que a tela calcula para saber se uma variação está ligada (espiado depois do `ligarVariacoes`). */
+let hashes: MockInstance<SubtleCrypto["digest"]> | null = null;
+/** Quantos hashes já tinham sido pedidos no último `ligarVariacoes`: só os seguintes contam. */
+let desde = 0;
+afterEach(() => {
+  hashes?.mockRestore();
+  hashes = null;
+});
+
+const novosHashes = () => (hashes?.mock.results ?? []).slice(desde);
+
 /** Liga, no localStorage, as variações de apresentação informadas (como o servidor faria). */
 export function ligarVariacoes(...ids: string[]) {
   const token = (id: string) => createHash("sha256").update(`n1:${id}`).digest("hex").slice(0, 16);
   saveFlags({ nonce: "n1", tokens: [...ids.map(token), "ffffffffffffffff"] });
+  hashes ??= vi.spyOn(crypto.subtle, "digest");
+  desde = hashes.mock.calls.length;
+}
+
+/**
+ * Espera as variações ligadas pelo `ligarVariacoes` chegarem à tela: a leitura é assíncrona (hash das
+ * flags). Espera a tela pedir o hash, todos os hashes pedidos terminarem e mais um ciclo do Node (que os
+ * relógios falsos não tocam), para os `setState` que vêm depois rodarem.
+ */
+export async function variacoesProntas(): Promise<void> {
+  await act(async () => {
+    for (let i = 0; i < 100 && novosHashes().length === 0; i++) await proximoCiclo();
+    if (novosHashes().length === 0) throw new Error("A tela não leu nenhuma variação.");
+    await Promise.allSettled(novosHashes().map((r) => r.value as unknown));
+    await proximoCiclo();
+  });
+}
+
+/** Dá à tela alguns ciclos para ler variações e confere que ela não leu nenhuma (visitante, por exemplo). */
+export async function nenhumaVariacaoLida(): Promise<void> {
+  await act(async () => {
+    for (let i = 0; i < 10; i++) await proximoCiclo();
+  });
+  if (novosHashes().length > 0) throw new Error("A tela leu uma variação.");
 }
 
 export function renderComAuth(ui: ReactNode, auth: Partial<AuthValue> = {}, path = "/") {

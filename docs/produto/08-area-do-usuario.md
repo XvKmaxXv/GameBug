@@ -36,7 +36,7 @@ Tudo é da caixa de areia da sessão. O reset (`POST /api/test/reset`) apaga o p
 | Campo            | Regra                                                                                                                                                                                  |
 | ---------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Nome de exibição | Obrigatório, de **2 a 40** caracteres depois de tirar os espaços das pontas. Começa igual ao nome de usuário (usuário de teste) ou aos **40 primeiros** caracteres do nome do cadastro |
-| Bio              | Opcional, até **160** caracteres, com contador "N/160"                                                                                                                                 |
+| Bio              | Opcional, até **160** caracteres, com contador "N/160", sem os espaços das pontas                                                                                                      |
 | Usuário / e-mail | Só leitura. Usuário de teste mostra o nome de usuário; conta do cadastro mostra o e-mail                                                                                               |
 
 - Botão "Salvar". Sucesso: aviso "Perfil atualizado." Erro: mensagem no campo.
@@ -57,7 +57,7 @@ A quarta preferência, `perfil_publico` (padrão desligada), é a do cartão do 
 
 - "Enviar foto" abre o seletor de arquivo (`accept="image/png,image/jpeg,image/webp"`, com rótulo).
 - Aceita **PNG, JPEG ou WebP**, reconhecidos pela **assinatura do conteúdo** (não pela extensão nem pelo tipo informado), de até **1 MB** (1.048.576 bytes). O tamanho é conferido antes do tipo.
-- **Teto do envio: 10 MB** (10.485.760 bytes). Acima disso, a API responde **413**. O nginx do Docker aceita corpos de até 11 MB, para o 413 vir da API.
+- **Teto do envio: 10 MB** (10.485.760 bytes). Acima disso, a API responde **413**. O nginx do Docker aceita corpos de até 11 MB, para o 413 vir da API; acima disso, ele mesmo responde o 413 com a mesma mensagem, em Problem Details.
 - Durante o envio, a tela mostra uma prévia e "Enviando...". Sucesso: a foto aparece no perfil e no menu do usuário.
 - "Remover foto" volta às iniciais do nome de exibição.
 
@@ -109,47 +109,48 @@ A quarta preferência, `perfil_publico` (padrão desligada), é a do cartão do 
 
 ## API
 
-Tags "Perfil" e "Lista de desejos" no Swagger.
+Tags "Perfil" e "Lista de desejos" no Swagger. Toda rota daqui exige login (401 sem ele) e pode responder 429 (limite de requisições). A coluna "Erros" lista os outros status de cada rota; as mensagens estão na tabela seguinte.
 
-| Rota                              | O que faz                                                                                                                                                                                                                                                                   |
-| --------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `GET /api/profile`                | `{ usuario, email, nome_exibicao, bio, tem_avatar, membro_desde, preferencias: { ofertas_email, avisos, esconder_18, perfil_publico }, contagem: { biblioteca, lista_desejos, pedidos } }`. `usuario` é o nome de usuário (teste) ou `null`; `email` é o da conta ou `null` |
-| `PATCH /api/profile`              | `{ nome_exibicao?, bio?, preferencias?: { ...parcial } }` → 200 com o perfil                                                                                                                                                                                                |
-| `POST /api/profile/avatar`        | `multipart/form-data`, campo `arquivo` → 200 com o perfil                                                                                                                                                                                                                   |
-| `GET /api/profile/avatar`         | A imagem, com o `Content-Type` certo e `Cache-Control: no-store`                                                                                                                                                                                                            |
-| `DELETE /api/profile/avatar`      | 204 (também sem foto)                                                                                                                                                                                                                                                       |
-| `GET /api/profile/history`        | `?pagina=1&ordem=data\|valor&direcao=desc\|asc` → `{ itens, pagina, por_pagina: 10, total, total_paginas }`                                                                                                                                                                 |
-| `GET /api/wishlist`               | Itens em ordem: `{ jogo_id, slug, nome, posicao, preco, preco_original, em_promocao, adicionado_em }` (sem capa: ela é desenhada pelo `slug`)                                                                                                                               |
-| `POST /api/wishlist`              | `{ jogo_id }` → 201 com o item                                                                                                                                                                                                                                              |
-| `DELETE /api/wishlist/{jogo_id}`  | 204                                                                                                                                                                                                                                                                         |
-| `PUT /api/wishlist/order`         | `{ jogo_ids: [...] }` com exatamente os jogos da lista → 200 com a lista                                                                                                                                                                                                    |
-| `GET /api/games`, `GET /api/home` | Respeitam `esconder_18` (com login)                                                                                                                                                                                                                                         |
-| `GET /api/games/{id}`             | Ganha `na_lista_desejos`                                                                                                                                                                                                                                                    |
-| `GET /api/auth/me`                | `usuario` ganha `nome_exibicao` e `tem_avatar`                                                                                                                                                                                                                              |
+| Rota                              | O que faz                                                                                                                                                                                                                                                                   | Erros                              |
+| --------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------- |
+| `GET /api/profile`                | `{ usuario, email, nome_exibicao, bio, tem_avatar, membro_desde, preferencias: { ofertas_email, avisos, esconder_18, perfil_publico }, contagem: { biblioteca, lista_desejos, pedidos } }`. `usuario` é o nome de usuário (teste) ou `null`; `email` é o da conta ou `null` | —                                  |
+| `PATCH /api/profile`              | `{ nome_exibicao?, bio?, preferencias?: { ...parcial } }` → 200 com o perfil                                                                                                                                                                                                | 422                                |
+| `POST /api/profile/avatar`        | `multipart/form-data`, campo `arquivo` → 200 com o perfil                                                                                                                                                                                                                   | 413, 422                           |
+| `GET /api/profile/avatar`         | A imagem, com o `Content-Type` certo e `Cache-Control: no-store`                                                                                                                                                                                                            | 404 (sem foto)                     |
+| `DELETE /api/profile/avatar`      | 204 (também sem foto)                                                                                                                                                                                                                                                       | —                                  |
+| `GET /api/profile/history`        | `?pagina=1&ordem=data\|valor&direcao=desc\|asc` → `{ itens, pagina, por_pagina: 10, total, total_paginas }`                                                                                                                                                                 | 422 (`pagina`, `ordem`, `direcao`) |
+| `GET /api/wishlist`               | Itens em ordem: `{ jogo_id, slug, nome, posicao, preco, preco_original, em_promocao, adicionado_em }` (sem capa: ela é desenhada pelo `slug`)                                                                                                                               | —                                  |
+| `POST /api/wishlist`              | `{ jogo_id }` → 201 com o item                                                                                                                                                                                                                                              | 404, 409, 422                      |
+| `DELETE /api/wishlist/{jogo_id}`  | 204                                                                                                                                                                                                                                                                         | 404, 422 (id inválido)             |
+| `PUT /api/wishlist/order`         | `{ jogo_ids: [...] }` com exatamente os jogos da lista → 200 com a lista                                                                                                                                                                                                    | 422                                |
+| `GET /api/games`, `GET /api/home` | Respeitam `esconder_18` (com login)                                                                                                                                                                                                                                         | —                                  |
+| `GET /api/games/{id}`             | Ganha `na_lista_desejos`                                                                                                                                                                                                                                                    | —                                  |
+| `GET /api/auth/me`                | `usuario` ganha `nome_exibicao` e `tem_avatar`                                                                                                                                                                                                                              | —                                  |
 
 - Item do histórico: `{ data, tipo, numero, descricao, valor, status }`, com `tipo` `pedido`, `assinatura` ou `lista_desejos`. `numero`, `valor` e `status` são `null` quando não se aplicam. Os status vêm como códigos: `pago`, `aguardando_pagamento`, `recusado`, `expirado` (pedidos) e `aprovada`, `recusada` (assinatura); a tela os traduz.
 - `pagina` acima da última → 200 com `itens: []`. `pagina` menor que 1 ou não inteira → 422.
 
 ### Mensagens e status de erro
 
-| Situação                                 | Status | Campo                  | Mensagem                                                  |
-| ---------------------------------------- | ------ | ---------------------- | --------------------------------------------------------- |
-| Nome de exibição fora de 2–40            | 422    | `nome_exibicao`        | "O nome de exibição precisa ter de 2 a 40 caracteres."    |
-| Bio acima de 160                         | 422    | `bio`                  | "A bio pode ter no máximo 160 caracteres."                |
-| Preferência não booleana                 | 422    | `preferencias.<chave>` | "A preferência precisa ser true ou false."                |
-| Sem arquivo                              | 422    | `arquivo`              | "Escolha uma imagem."                                     |
-| Arquivo acima de 1 MB                    | 422    | `arquivo`              | "A imagem deve ter no máximo 1 MB."                       |
-| Arquivo que não é PNG/JPEG/WebP          | 422    | `arquivo`              | "Envie uma imagem PNG, JPEG ou WebP."                     |
-| Corpo acima de 10 MB                     | 413    | —                      | "O arquivo passa do limite de envio (10 MB)."             |
-| `GET /api/profile/avatar` sem foto       | 404    | —                      | "Você não tem foto de perfil."                            |
-| Jogo já comprado, ao adicionar à lista   | 409    | —                      | "Você já tem este jogo."                                  |
-| Jogo já na lista                         | 409    | —                      | "Este jogo já está na sua lista de desejos."              |
-| Lista cheia                              | 409    | —                      | "Sua lista de desejos está cheia (30 jogos)."             |
-| Jogo inexistente                         | 404    | —                      | "Jogo não encontrado."                                    |
-| `DELETE` de jogo fora da lista           | 404    | —                      | "Este jogo não está na sua lista de desejos."             |
-| `PUT /order` com outro conjunto de jogos | 422    | `jogo_ids`             | "A lista enviada não corresponde à sua lista de desejos." |
-| `ordem` do histórico inválida            | 422    | `ordem`                | "Ordem inválida: use data ou valor."                      |
-| `direcao` do histórico inválida          | 422    | `direcao`              | "Direção inválida: use desc ou asc."                      |
+| Situação                                                 | Status | Campo                  | Mensagem                                                            |
+| -------------------------------------------------------- | ------ | ---------------------- | ------------------------------------------------------------------- |
+| Nome de exibição fora de 2–40                            | 422    | `nome_exibicao`        | "O nome de exibição precisa ter de 2 a 40 caracteres."              |
+| Bio acima de 160                                         | 422    | `bio`                  | "A bio pode ter no máximo 160 caracteres."                          |
+| Preferência não booleana                                 | 422    | `preferencias.<chave>` | "A preferência precisa ser true ou false."                          |
+| `preferencias` que não é objeto                          | 422    | `preferencias`         | "As preferências precisam ser um objeto com valores true ou false." |
+| Sem arquivo                                              | 422    | `arquivo`              | "Escolha uma imagem."                                               |
+| Arquivo acima de 1 MB                                    | 422    | `arquivo`              | "A imagem deve ter no máximo 1 MB."                                 |
+| Arquivo que não é PNG/JPEG/WebP                          | 422    | `arquivo`              | "Envie uma imagem PNG, JPEG ou WebP."                               |
+| Corpo acima de 10 MB                                     | 413    | —                      | "O arquivo passa do limite de envio (10 MB)."                       |
+| `GET /api/profile/avatar` sem foto                       | 404    | —                      | "Você não tem foto de perfil."                                      | 404 (sem foto) |
+| Jogo já comprado, ao adicionar à lista                   | 409    | —                      | "Você já tem este jogo."                                            |
+| Jogo já na lista                                         | 409    | —                      | "Este jogo já está na sua lista de desejos."                        |
+| Lista cheia                                              | 409    | —                      | "Sua lista de desejos está cheia (30 jogos)."                       |
+| Jogo inexistente                                         | 404    | —                      | "Jogo não encontrado."                                              |
+| `DELETE` de jogo fora da lista                           | 404    | —                      | "Este jogo não está na sua lista de desejos."                       |
+| `PUT /order` com outro conjunto de jogos (ou mais de 30) | 422    | `jogo_ids`             | "A lista enviada não corresponde à sua lista de desejos."           |
+| `ordem` do histórico inválida                            | 422    | `ordem`                | "Ordem inválida: use data ou valor."                                |
+| `direcao` do histórico inválida                          | 422    | `direcao`              | "Direção inválida: use desc ou asc."                                |
 
 Nos 422, o `detail` é "Os dados enviados são inválidos." e a mensagem fixa da tabela vem em `errors[].mensagem`, com o `campo`. `jogo_id` não inteiro → 422 "jogo_id precisa ser um número inteiro". Sem login → 401.
 

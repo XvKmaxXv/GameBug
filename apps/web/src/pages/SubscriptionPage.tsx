@@ -117,7 +117,12 @@ export function SubscriptionPage() {
       <h1 className="text-3xl font-bold text-white">{t.assinatura.titulo}</h1>
       <p className="text-slate-300">{t.assinatura.intro}</p>
       {atual && <MySubscription assinatura={atual} />}
-      {logado && assinatura.data && cobrancas.data && <ChargesTable cobrancas={cobrancas.data} />}
+      {logado && assinatura.data && (cobrancas.data || cobrancas.isError) && (
+        <ChargesTable
+          cobrancas={cobrancas.data}
+          onTentarNovamente={cobrancas.isError ? () => void cobrancas.refetch() : undefined}
+        />
+      )}
       <PlanCards
         planos={planos.data}
         logado={logado}

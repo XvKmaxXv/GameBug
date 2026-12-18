@@ -57,3 +57,8 @@ export function planIncludes(plano: Plan, planosDoJogo: readonly Plan[]): boolea
 export function trialEnd(hoje: string): string {
   return addDays(hoje, TRIAL_DAYS - 1);
 }
+
+/** Último dia para regularizar uma assinatura pendente desde `pendenteDesde` (ele e os 6 seguintes). */
+export function pendingLastDay(pendenteDesde: string): string {
+  return addDays(pendenteDesde, PENDING_DAYS - 1);
+}

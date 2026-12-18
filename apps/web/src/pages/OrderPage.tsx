@@ -1,4 +1,4 @@
-import { formatDayBr } from "@gamebug/shared";
+import { formatDayBr, type Order } from "@gamebug/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { Link, useLocation, useParams } from "react-router-dom";
@@ -15,6 +15,8 @@ import {
   RENTALS_KEY,
 } from "@/commerce/api";
 import { Button } from "@/components/ui/button";
+import { RetryButton } from "@/incidents/RetryButton";
+import { useRetry } from "@/incidents/useRetry";
 import { t } from "@/i18n/pt-BR";
 import { formatDateTime } from "@/lib/dates";
 import { WISHLIST_KEY } from "@/wishlist/api";
@@ -31,11 +33,14 @@ export function OrderPage() {
     enabled: status === "logado",
     retry: (n, e) => !(e instanceof ApiError && e.status === 404) && n < 1,
   });
-  const [copiado, setCopiado] = useState(false);
+  const [copia, setCopia] = useState<"ok" | "falhou" | null>(null);
   const [erroSimular, setErroSimular] = useState<string | null>(null);
+  // "Tentar de novo" relê o pedido antes de repetir: um Pix que já foi pago não é confirmado de novo.
+  const retry = useRetry(() => client.invalidateQueries({ queryKey: key }));
 
   const simular = useMutation({
     mutationFn: () => confirmPix(id),
+    onMutate: () => retry.limpar(),
     onSuccess: (pedido) => {
       setErroSimular(null);
       client.setQueryData(key, pedido);
@@ -47,6 +52,14 @@ export function OrderPage() {
     },
     onError: (e) => {
       setErroSimular(errorMessage(e));
+      retry.falhou(e, async () => {
+        if (client.getQueryData<Order>(key)?.status !== "aguardando_pagamento") {
+          setErroSimular(null);
+          retry.limpar();
+          return;
+        }
+        await simular.mutateAsync().catch(() => {});
+      });
       // O pedido pode ter mudado (ex.: o Pix expirou): recarrega o detalhe e a lista.
       void client.invalidateQueries({ queryKey: ORDERS_KEY });
     },
@@ -90,9 +103,10 @@ export function OrderPage() {
     if (!pix) return;
     try {
       await navigator.clipboard.writeText(pix.codigo);
-      setCopiado(true);
+      setCopia("ok");
     } catch {
-      setCopiado(false);
+      // Sem permissão ou sem a API (página fora de HTTPS): a pessoa copia o código à mão.
+      setCopia("falhou");
     }
   };
 
@@ -181,6 +195,7 @@ export function OrderPage() {
           {erroSimular}
         </p>
       )}
+      {erroSimular && <RetryButton retry={retry} disabled={simular.isPending} />}
       {pix && data.status === "aguardando_pagamento" && (
         <section className="flex flex-col gap-3 rounded-lg border border-slate-800 p-4">
           <h2 className="text-lg font-semibold text-white">{t.pedidos.pixCodigo}</h2>
@@ -197,9 +212,14 @@ export function OrderPage() {
             >
               {t.pedidos.copiar}
             </Button>
-            {copiado && (
+            {copia === "ok" && (
               <span role="status" className="text-sm text-emerald-300">
                 {t.pedidos.copiado}
+              </span>
+            )}
+            {copia === "falhou" && (
+              <span role="alert" className="text-sm text-red-300">
+                {t.pedidos.copiaFalhou}
               </span>
             )}
             <Button

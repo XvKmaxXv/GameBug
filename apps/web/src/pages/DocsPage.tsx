@@ -1,6 +1,6 @@
 import Markdown from "react-markdown";
 import remarkGfm from "remark-gfm";
-import { NavLink, useParams } from "react-router-dom";
+import { Navigate, NavLink, useParams } from "react-router-dom";
 import { DOC_PAGES } from "@/docs/content";
 import { t } from "@/i18n/pt-BR";
 import { cn } from "@/lib/utils";
@@ -11,6 +11,8 @@ export function DocsPage() {
   const page = slug ? DOC_PAGES.find((p) => p.slug === slug) : DOC_PAGES[0];
 
   if (!page) return <NotFoundPage />;
+  // A introdução mora em /docs (é para lá que o índice aponta): o endereço com o slug dela não duplica a página.
+  if (slug && slug === DOC_PAGES[0]?.slug) return <Navigate to="/docs" replace />;
 
   return (
     <div className="grid gap-8 md:grid-cols-[14rem_1fr]">

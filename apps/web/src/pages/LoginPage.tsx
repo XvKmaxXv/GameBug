@@ -5,6 +5,7 @@ import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { z } from "zod";
 import { ApiError } from "@/api/client";
 import { useAuth } from "@/auth/AuthProvider";
+import { inputClass } from "@/components/Field";
 import { Button } from "@/components/ui/button";
 import { t } from "@/i18n/pt-BR";
 import { SessionNotice } from "@/presentation/SessionNotice";
@@ -33,13 +34,20 @@ const formSchema = z.object({
 });
 type Form = z.infer<typeof formSchema>;
 
-/** Só caminhos do próprio site: "/x", nunca "//outro-site" ou "https://...". */
+/**
+ * Só caminhos do próprio site: "/x", nunca "//outro-site" ou "https://...". A origem é conferida pelo parser
+ * de URL, porque o navegador lê "/\outro-site" e "/<tab>/outro-site" como "//outro-site".
+ */
 function destinoSeguro(volta: string | null): string {
-  return volta && volta.startsWith("/") && !volta.startsWith("//") ? volta : "/";
+  if (!volta?.startsWith("/")) return "/";
+  let url: URL;
+  try {
+    url = new URL(volta, window.location.origin);
+  } catch {
+    return "/"; // Endereço que nem é URL ("//[", "/\exa mple.com"): também não é do site.
+  }
+  return url.origin === window.location.origin ? `${url.pathname}${url.search}${url.hash}` : "/";
 }
-
-export const inputClass =
-  "w-full rounded-md border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-slate-100 focus:border-violet-400 focus:outline-none";
 
 export function LoginPage() {
   const { login } = useAuth();

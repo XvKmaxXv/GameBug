@@ -298,13 +298,13 @@ export class CartController {
     },
   })
   @ApiUnprocessableEntityResponse({
-    description: "`dias` ou `inicio` inválidos, ou corpo sem nenhum dos dois (campo `(corpo)`).",
+    description: "`dias` ou `inicio` inválidos, ou corpo sem nenhum dos dois (campo `dias`).",
     type: ProblemDetailsDto,
     examples: {
       dias: invalidoCampo("dias", "Escolha 3, 7 ou 14 dias."),
       inicioPassado: invalidoCampo("inicio", INICIO_NO_PASSADO),
       inicioLonge: invalidoCampo("inicio", INICIO_LONGE),
-      vazio: invalidoCampo("(corpo)", "Informe dias ou inicio."),
+      vazio: invalidoCampo("dias", "Informe dias ou inicio."),
       idInvalido: VALIDACAO,
     },
   })

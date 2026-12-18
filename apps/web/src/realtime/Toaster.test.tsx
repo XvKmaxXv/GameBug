@@ -51,6 +51,17 @@ describe("Toaster", () => {
     expect(screen.getAllByRole("button", { name: "Fechar" })).toHaveLength(3);
   });
 
+  test("o toast tirado pelo limite leva junto o seu timer", () => {
+    vi.useFakeTimers();
+    montar();
+    const antes = vi.getTimerCount();
+    act(() => {
+      for (const n of [1, 2, 3, 4, 5]) toast({ titulo: `Toast ${n}` });
+    });
+    expect(screen.queryByText("Toast 2")).toBeNull();
+    expect(vi.getTimerCount() - antes).toBe(3);
+  });
+
   test('"Fechar" tira o toast antes do tempo', () => {
     montar();
     act(() => toast({ titulo: "Seu aluguel vence amanhã" }));

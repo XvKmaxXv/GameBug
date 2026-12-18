@@ -66,18 +66,13 @@ export class ProfileService {
       ...(pref.esconder_18 !== undefined ? { esconder18: pref.esconder_18 } : {}),
       ...(pref.perfil_publico !== undefined ? { perfilPublico: pref.perfil_publico } : {}),
     };
-    // A linha nasce com os padrões (corrida entre dois criadores é inofensiva) e o UPDATE toca só o enviado.
-    await this.prisma.sessionProfile.createMany({
-      data: {
-        sessionId: session.id,
-        nomeExibicao: await this.state.defaultDisplayName(session),
-        updatedAt: now(session),
-      },
-      skipDuplicates: true,
-    });
-    await this.prisma.sessionProfile.update({
+    // Um só comando (INSERT ... ON CONFLICT DO UPDATE): a linha nasce com os padrões mais o enviado, ou o
+    // UPDATE toca só o enviado. Um reset no meio não deixa um UPDATE sem linha (500).
+    const nomePadrao = await this.state.defaultDisplayName(session);
+    await this.prisma.sessionProfile.upsert({
       where: { sessionId: session.id },
-      data: { ...campos, updatedAt: now(session) },
+      create: { sessionId: session.id, nomeExibicao: nomePadrao, ...campos, updatedAt: now(session) },
+      update: { ...campos, updatedAt: now(session) },
     });
     const gravado = await this.state.values(session);
     return this.build(session, perdeOfertas ? { ...gravado, ofertasEmail: pref.ofertas_email! } : gravado);

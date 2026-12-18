@@ -11,14 +11,12 @@ import type { Request } from "express";
 import { createZodDto } from "nestjs-zod";
 import { ProblemDetailsDto, UNAUTHORIZED_EXAMPLE } from "../common/problem-details.dto";
 import { OptionalSessionGuard } from "../sessions/optional-session.guard";
-import { SubscriptionService } from "./subscription.service";
+import { planosBase, SubscriptionService } from "./subscription.service";
 
 class PlanDto extends createZodDto(planSchema) {}
 
-const PLANOS: PlanInfo[] = [
-  { id: "basico", nome: "Básico", preco: 29.9, jogos_inclusos: 10, teste_gratis_dias: 7 },
-  { id: "premium", nome: "Premium", preco: 49.9, jogos_inclusos: 20, teste_gratis_dias: 7 },
-];
+/** Exemplo do Swagger tirado dos mesmos dados da rota (preços e jogos inclusos do catálogo). */
+const PLANOS = planosBase();
 
 @ApiTags("Assinatura")
 @ApiBearerAuth("bearer")

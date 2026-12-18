@@ -52,7 +52,8 @@ No cabeçalho (desktop e menu do celular), para quem está logado:
 - clicar numa notificação marca como lida e, se ela tem link, navega até ele;
 - "Marcar todas como lidas" zera o contador;
 - painel vazio: "Nenhuma notificação por enquanto.";
-- Esc ou clique fora fecha o painel, e o foco volta ao sino.
+- Esc ou clique fora fecha o painel, e o foco volta ao sino. Esc dentro de outro diálogo (o do cancelamento, por exemplo) não fecha o painel;
+- a cada abertura, o painel relê a sessão (`GET /api/auth/me`), para o "há N minutos" seguir o relógio da sessão mesmo depois de um avanço pela API.
 
 ### Toasts
 
@@ -60,13 +61,16 @@ No cabeçalho (desktop e menu do celular), para quem está logado:
 - Some sozinho em **6 segundos**. O botão "Fechar" tira antes.
 - No máximo **3** ao mesmo tempo: o mais antigo sai primeiro.
 - Os toasts ficam numa região `aria-live="polite"` (manutenção: `assertive`). O contador do sino tem texto acessível (por exemplo, "3 não lidas").
-- Ao reconectar o canal, a tela não repete toasts de notificações que já mostrou.
+- Ao reconectar o canal, a tela não repete toasts de notificações que já mostrou. As que nasceram com o canal fechado viram toast na volta.
 - Notificações que chegam pela listagem (ao abrir a página) não viram toast.
 
 ### Canal na tela
 
 - Abre ao logar e fecha ao sair.
 - Quando cai, o navegador reconecta sozinho. A cada reconexão, a tela relista as notificações, para o contador ficar certo.
+- Se a reconexão é recusada (503 ou 401), a tela espera 5 s, confere a sessão (`GET /api/auth/me`) e reabre o canal. Por isso uma página parada, sem nenhum clique:
+  - percebe o "fora do ar" em cerca de **8 a 12 s** e mostra o aviso de página inteira;
+  - com a sessão expirada, vai para `/login?expirou=1` em cerca de **10 s**.
 
 ## Incidentes
 

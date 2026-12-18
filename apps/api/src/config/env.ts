@@ -5,13 +5,16 @@ const booleanFromString = z
   .default("true")
   .transform((v) => v === "true");
 
+/** Só dígitos decimais: `Number()` aceitaria também "", "0x10" e "1e3". */
+const DECIMAL = /^\d+$/;
+
 const intFromString = (min: number, fallback: number) =>
   z
     .string()
     .default(String(fallback))
     .transform((v, ctx) => {
-      const n = Number(v);
-      if (!Number.isInteger(n) || n < min) {
+      const n = DECIMAL.test(v) ? Number(v) : NaN;
+      if (!Number.isSafeInteger(n) || n < min) {
         ctx.addIssue({ code: z.ZodIssueCode.custom, message: `inteiro maior ou igual a ${min}` });
         return z.NEVER;
       }
@@ -52,7 +55,11 @@ export const envSchema = z
     TRUST_PROXY_HOPS: intFromString(0, 1),
     /** Limite de requisições por IP por minuto. 0 = desligado. */
     RATE_LIMIT_PER_MINUTE: intFromString(0, 0),
-    /** Limite por IP por minuto das rotas de login e cadastro. 0 = desligado. */
+    /**
+     * Limite por IP por minuto das rotas com `@LimiteLogin()`: `/api/auth/login`, `/api/auth/register`,
+     * `/api/auth/confirm`, `/api/auth/confirm/resend`, `/api/auth/password/forgot` e
+     * `/api/auth/password/reset`. 0 = desligado.
+     */
     RATE_LIMIT_LOGIN_PER_MINUTE: intFromString(0, 0),
   })
   .superRefine((env, ctx) => {

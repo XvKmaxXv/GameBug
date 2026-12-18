@@ -106,9 +106,15 @@ const jogoId = z
   .int("jogo_id precisa ser um número inteiro");
 
 const diasMsg = "Escolha 3, 7 ou 14 dias.";
+/**
+ * Descrição de `dias` nos corpos de pedido. A API a usa como marca para pôr o enum 3/7/14 no OpenAPI
+ * (o gerador do nestjs-zod não sabe tirar o enum do refine).
+ */
+export const DIAS_ALUGUEL_DESCRICAO = "Dias do aluguel: 3, 7 ou 14.";
 const diasSchema = z
   .number({ required_error: diasMsg, invalid_type_error: diasMsg })
-  .refine((v) => (RENTAL_DAYS as readonly number[]).includes(v), diasMsg);
+  .refine((v) => (RENTAL_DAYS as readonly number[]).includes(v), diasMsg)
+  .describe(DIAS_ALUGUEL_DESCRICAO);
 const inicioSchema = z
   .string({ required_error: "Data inválida.", invalid_type_error: "Data inválida." })
   .refine((v) => parseDay(v) !== null, "Data inválida.");
@@ -133,7 +139,11 @@ export type AddCartItem = z.infer<typeof addCartItemSchema>;
 
 export const patchCartItemSchema = z
   .object({ dias: diasSchema.optional(), inicio: inicioSchema.optional() })
-  .refine((v) => v.dias !== undefined || v.inicio !== undefined, "Informe dias ou inicio.");
+  // O erro vai no campo `dias`, para não sair com o campo vazio "(corpo)".
+  .refine((v) => v.dias !== undefined || v.inicio !== undefined, {
+    message: "Informe dias ou inicio.",
+    path: ["dias"],
+  });
 export type PatchCartItem = z.infer<typeof patchCartItemSchema>;
 
 export const renewSchema = z.object({ dias: diasSchema });

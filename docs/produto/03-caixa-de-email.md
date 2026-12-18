@@ -39,4 +39,4 @@ A caixa é **por destinatário**. Para suítes paralelas não pegarem e-mails um
 
 - Os três últimos acompanham as notificações de [Notificações e incidentes](09-notificacoes-e-incidentes). Usuários de teste não têm e-mail, então não os recebem.
 - O remetente é sempre `GameBug <nao-responda@gamebug.test>`.
-- A data de cada e-mail segue o relógio da conta destinatária. Nos e-mails do pedido, o destinatário é o e-mail digitado no checkout e a data segue o relógio da sessão.
+- A data de cada e-mail segue o relógio da conta destinatária. Nos e-mails do pedido, o destinatário é o e-mail digitado no checkout e a data segue o relógio da sessão. A lista segue a ordem de chegada, e não essa data: um e-mail enviado depois de voltar o relógio fica no topo.

@@ -2,6 +2,7 @@ import type { INestApplication } from "@nestjs/common";
 import request from "supertest";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { CleanupService } from "../../src/accounts/cleanup.service";
+import { ENV } from "../../src/config/env.module";
 import { PrismaService } from "../../src/prisma/prisma.service";
 import { createTestApp } from "../helpers/create-test-app";
 import { truncateAll } from "../helpers/db";
@@ -95,13 +96,58 @@ describe("limpeza de contas pendentes e e-mails antigos", () => {
     await prisma.cartItem.create({
       data: { sessionId: velha.id, gameId: 3, addedAt: agora },
     });
+    // A sessão de 6 dias também tem dados: eles precisam sobreviver.
+    await prisma.cartItem.create({ data: { sessionId: nova.id, gameId: 5, addedAt: agora } });
+    await prisma.wishlistItem.create({
+      data: { sessionId: nova.id, gameId: 8, posicao: 1, adicionadoEm: agora },
+    });
 
     const r = await app.get(CleanupService).run(agora);
 
     expect(r.sessoes).toBe(2);
     expect((await prisma.testSession.findMany()).map((s) => s.id)).toEqual([nova.id]);
     expect(await prisma.account.count({ where: { id: conta.id } })).toBe(1);
-    expect(await prisma.cartItem.count()).toBe(0);
+    expect((await prisma.cartItem.findMany()).map((i) => [i.sessionId, i.gameId])).toEqual([[nova.id, 5]]);
+    expect((await prisma.wishlistItem.findMany()).map((i) => [i.sessionId, i.gameId])).toEqual([
+      [nova.id, 8],
+    ]);
     expect(await prisma.order.count()).toBe(0);
+  });
+
+  it("tokens de renovação: usados há mais de 1 dia e os de sessão vencida há mais de 1 dia somem", async () => {
+    const agora = new Date();
+    const env = app.get<{ SESSION_MAX_HOURS: number }>(ENV);
+    const sessao = (startedAt: Date) =>
+      prisma.testSession.create({
+        data: {
+          username: "qa_user",
+          activeBugs: [],
+          nonce: "0123456789abcdef",
+          lastSeenAt: agora,
+          startedAt,
+        },
+      });
+    const viva = await sessao(agora);
+    // Vencida (duração máxima) há 1 dia e 1 minuto; a outra, há só 23 horas.
+    const vencida = await sessao(new Date(agora.getTime() - env.SESSION_MAX_HOURS * 3600_000 - DIA - 60_000));
+    const vencidaHaPouco = await sessao(
+      new Date(agora.getTime() - env.SESSION_MAX_HOURS * 3600_000 - 23 * 3600_000),
+    );
+    const token = (nome: string, sessionId: string, usedAt: Date | null) =>
+      prisma.refreshToken.create({ data: { sessionId, tokenHash: nome, usedAt } });
+    await token("usado-ha-2-dias", viva.id, new Date(agora.getTime() - 2 * DIA));
+    await token("usado-ha-1-hora", viva.id, new Date(agora.getTime() - 3600_000));
+    await token("atual", viva.id, null);
+    await token("da-vencida", vencida.id, null);
+    await token("da-vencida-ha-pouco", vencidaHaPouco.id, null);
+
+    const r = await app.get(CleanupService).run(agora);
+
+    expect(r.tokens).toBe(2);
+    expect((await prisma.refreshToken.findMany()).map((t) => t.tokenHash).sort()).toEqual([
+      "atual",
+      "da-vencida-ha-pouco",
+      "usado-ha-1-hora",
+    ]);
   });
 });

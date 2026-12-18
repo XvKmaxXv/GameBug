@@ -1,4 +1,4 @@
-import { render, screen, within } from "@testing-library/react";
+import { cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { afterEach, describe, expect, test, vi } from "vitest";
@@ -76,6 +76,19 @@ describe("caixa de e-mail", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent("Informe um e-mail válido.");
   });
 
+  test("sem resposta do servidor: o texto de conexão, na lista e na mensagem", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(() => Promise.reject(new TypeError("Failed to fetch"))),
+    );
+    const semResposta = "Não foi possível falar com o servidor. Verifique sua conexão e tente de novo.";
+    renderAt("/inbox?to=ana%40exemplo.test");
+    expect(await screen.findByRole("alert")).toHaveTextContent(semResposta);
+    cleanup();
+    renderAt(`/inbox/${MSG.id}`);
+    expect(await screen.findByRole("alert")).toHaveTextContent(semResposta);
+  });
+
   test("abre, marca como lida e mostra o código e os links, sem executar HTML", async () => {
     const api = mockApi({
       [`GET /inbox/${MSG.id}`]: { status: 200, body: MSG },
@@ -97,5 +110,25 @@ describe("caixa de e-mail", () => {
     mockApi({});
     renderAt("/inbox/nao-existe");
     expect(await screen.findByRole("alert")).toHaveTextContent("E-mail não encontrado.");
+  });
+
+  test("datas em Brasília, mesmo com o navegador noutro fuso (perto da meia-noite UTC)", async () => {
+    const fuso = process.env.TZ;
+    process.env.TZ = "UTC";
+    try {
+      const msg = { ...MSG, enviado_em: "2026-01-10T01:30:00.000Z" };
+      mockApi({
+        "GET /inbox?to=ana%40exemplo.test": { status: 200, body: [msg] },
+        [`GET /inbox/${MSG.id}`]: { status: 200, body: msg },
+        [`POST /inbox/${MSG.id}/read`]: { status: 204 },
+      });
+      renderAt("/inbox?to=ana%40exemplo.test");
+      expect(await screen.findByRole("table")).toHaveTextContent("09/01/2026, 22:30:00");
+      await userEvent.click(screen.getByRole("link", { name: MSG.assunto }));
+      expect(await screen.findByText("09/01/2026, 22:30:00")).toBeInTheDocument();
+    } finally {
+      if (fuso === undefined) delete process.env.TZ;
+      else process.env.TZ = fuso;
+    }
   });
 });
