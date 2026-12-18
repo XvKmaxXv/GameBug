@@ -2,7 +2,7 @@ import type { HistoryItem, HistoryPage } from "@gamebug/shared";
 import { cleanup, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
-import { ligarVariacoes, logado, renderComAuth } from "@/catalog/test-utils";
+import { ligarVariacoes, logado, renderComAuth, variacoesProntas } from "@/catalog/test-utils";
 import { TABLE_WIDE } from "@/presentation/ids";
 import { mockApi } from "@/test/api";
 import { HistoryTable } from "./HistoryTable";
@@ -150,12 +150,24 @@ describe("HistoryTable", () => {
     await waitFor(() => expect(urls(f)).toContain("/api/profile/history?pagina=1&ordem=valor&direcao=asc"));
   });
 
-  test("390 px com TABLE_WIDE: continua tabela, sem combobox", async () => {
+  test("390 px com TABLE_WIDE: continua tabela larga (720 px), sem rolagem própria e sem combobox", async () => {
     viewport(390);
     ligarVariacoes(TABLE_WIDE);
     abrir({ [URL1]: { status: 200, body: pagina() } });
     await screen.findByText("GB-0003");
-    await waitFor(() => expect(screen.getByRole("table")).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByRole("table")).toHaveClass("min-w-[720px]"));
+    // Sem o contêiner com rolagem: a tabela estoura a página.
+    expect(screen.getByRole("table").parentElement).not.toHaveClass("overflow-x-auto");
     expect(screen.queryByRole("combobox")).toBeNull();
+  });
+
+  test("desktop com TABLE_WIDE: a tabela fica normal, dentro do contêiner com rolagem", async () => {
+    viewport(1280);
+    ligarVariacoes(TABLE_WIDE);
+    abrir({ [URL1]: { status: 200, body: pagina() } });
+    await screen.findByText("GB-0003");
+    await variacoesProntas();
+    expect(screen.getByRole("table")).not.toHaveClass("min-w-[720px]");
+    expect(screen.getByRole("table").parentElement).toHaveClass("overflow-x-auto");
   });
 });
