@@ -5,7 +5,7 @@ import { PrismaService } from "../prisma/prisma.service";
 import type { Area } from "./areas";
 
 /** Teto do memo: passou disso, esvazia. É só um atalho; a unicidade vem do banco. */
-const MAX_GRAVADAS = 10_000;
+export const MAX_GRAVADAS = 10_000;
 
 /** Grava a primeira vez que cada sessão exercita cada área (um evento `area` por sessão e área). */
 @Injectable()
@@ -18,7 +18,9 @@ export class AreasService {
   async record(session: TestSession, area: Area): Promise<void> {
     const memo = `${session.id}:${area}`;
     if (this.gravadas.has(memo)) return;
-    // A chave única (sessão, chave) faz das requisições simultâneas um evento só.
+    // A chave única (sessão, chave) faz das requisições simultâneas um evento só. Uma leitura só da hora
+    // real: as duas horas do evento ficam exatamente a um deslocamento uma da outra.
+    const real = new Date();
     await this.prisma.sessionEvent.createMany({
       data: [
         {
@@ -26,8 +28,8 @@ export class AreasService {
           kind: "area",
           area,
           chave: `area:${area}`,
-          at: now(session),
-          realAt: new Date(),
+          at: now(session, real),
+          realAt: real,
         },
       ],
       skipDuplicates: true,
