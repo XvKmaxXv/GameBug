@@ -62,6 +62,32 @@ describe("limite de requisições por IP", () => {
       expect(admin.status, admin.text).toBe(401);
     });
 
+    it("o login conta também no limite geral", async () => {
+      const ip = "10.0.0.4";
+      for (let i = 0; i < 5; i++) {
+        const r = await de(server, ip).post("/api/auth/login").send({ usuario: "qa_user", senha: "errada" });
+        expect(r.status, r.text).toBe(401);
+      }
+      limitado(await de(server, ip).get("/api/games"));
+    });
+
+    it("as rotas do admin, com o cookie, ficam fora do limite e não gastam o contador do IP", async () => {
+      const ip = "10.0.0.5";
+      const login = await de(server, ip)
+        .post("/api/admin/login")
+        .send({ usuario: "admin", senha: "admin-teste" });
+      expect(login.status, login.text).toBe(200);
+      const cookie = ((login.headers["set-cookie"] as unknown as string[]) ?? [])
+        .find((c) => c.startsWith("gb_admin="))!
+        .split(";")[0]!;
+      for (let i = 0; i < 8; i++) {
+        const r = await de(server, ip).get("/api/admin/sessions").set("Cookie", cookie);
+        expect(r.status, r.text).toBe(200);
+      }
+      for (let i = 0; i < 5; i++) expect((await de(server, ip).get("/api/games")).status).toBe(200);
+      limitado(await de(server, ip).get("/api/games"));
+    });
+
     it("cada IP tem o próprio contador", async () => {
       for (let i = 0; i < 5; i++) expect((await de(server, "10.0.0.2").get("/api/games")).status).toBe(200);
       limitado(await de(server, "10.0.0.2").get("/api/games"));
