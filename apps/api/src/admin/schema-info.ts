@@ -17,7 +17,8 @@ export function connectionInfo(databaseUrl: string): AdminSchema["conexao"] {
 type ColumnRow = { tabela: string; nome: string; tipo: string; nulo: boolean; padrao: string | null };
 
 /**
- * Tabelas do schema `public` (menos `_prisma_migrations`), por nome, com as colunas na ordem da tabela.
+ * Tabelas do schema `public` (menos `_prisma_migrations`), por nome (collation "C": byte a byte, igual em
+ * qualquer banco, como o `sort()` do JavaScript), com as colunas na ordem da tabela.
  * Tipo, nulo e padrão vêm do `pg_catalog`; as descrições, dos comentários `///` do schema.prisma.
  */
 export async function schemaTables(prisma: PrismaClient): Promise<AdminSchema["tabelas"]> {
@@ -32,7 +33,7 @@ export async function schemaTables(prisma: PrismaClient): Promise<AdminSchema["t
       JOIN pg_catalog.pg_attribute a ON a.attrelid = c.oid AND a.attnum > 0 AND NOT a.attisdropped
       LEFT JOIN pg_catalog.pg_attrdef d ON d.adrelid = c.oid AND d.adnum = a.attnum
      WHERE n.nspname = 'public' AND c.relkind = 'r' AND c.relname <> '_prisma_migrations'
-     ORDER BY c.relname, a.attnum`;
+     ORDER BY c.relname COLLATE "C", a.attnum`;
 
   const docs = new Map(
     Prisma.dmmf.datamodel.models.map((m) => [
