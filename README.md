@@ -82,6 +82,7 @@ O que está protegido e os riscos aceitos: [Segurança do GameBug](docs/seguranc
 - [Documento de design](docs/superpowers/specs/2026-11-28-site-jogos-qa-design.md)
 - [Plano da Etapa 0](docs/superpowers/plans/2026-11-28-etapa-0-fundacao.md)
 - [Documentação oficial do produto](docs/produto/)
+- [Contratação de QA e requisitos do GameBug](docs/qa/requisitos-gamebug.md): o que o QA valida, o que esperar e onde conferir
 
 ## Comandos
 
