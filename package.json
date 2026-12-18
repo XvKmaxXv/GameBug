@@ -28,5 +28,11 @@
     "typescript": "~5.9.3",
     "typescript-eslint": "^8.46.0"
   },
-  "type": "module"
+  "type": "module",
+  "pnpm": {
+    "overrides": {
+      "effect@<3.22.1": "^3.22.1",
+      "deepmerge-ts@<8": "^8.0.0"
+    }
+  }
 }
