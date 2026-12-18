@@ -1,6 +1,6 @@
 import { act, cleanup, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { Route, Routes } from "react-router-dom";
+import { Route, Routes, useNavigate } from "react-router-dom";
 import { afterEach, describe, expect, test, vi } from "vitest";
 import { ligarVariacoes, logado, renderComAuth } from "@/catalog/test-utils";
 import { FRAME_SHIFT } from "@/presentation/ids";
@@ -94,6 +94,78 @@ describe("PlayPage", () => {
       await vi.advanceTimersByTimeAsync(65_000);
     });
     expect(screen.getByText("Tempo de jogo: 01:05")).toBeInTheDocument();
+  });
+
+  test("trocar de jogo pela URL zera pontos e tempo e pede o play do novo", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const fetchMock = mockApi({
+      "GET /games/noite-sem-lua": {
+        status: 200,
+        body: { id: 5, slug: "noite-sem-lua", nome: "Noite sem Lua" },
+      },
+      "GET /games/arena-de-gelo": {
+        status: 200,
+        body: { id: 1, slug: "arena-de-gelo", nome: "Arena de Gelo" },
+      },
+      "POST /library/5/play": {
+        status: 200,
+        body: { jogo: "Noite sem Lua", iniciado_em: "2026-12-06T12:00:00.000Z" },
+      },
+      "POST /library/1/play": {
+        status: 200,
+        body: { jogo: "Arena de Gelo", iniciado_em: "2026-12-06T12:00:00.000Z" },
+      },
+      "GET /library": { status: 200, body: lib(QA) },
+    });
+    function Ir() {
+      const navigate = useNavigate();
+      return (
+        <button type="button" onClick={() => navigate("/jogar/arena-de-gelo")}>
+          Ir para Arena
+        </button>
+      );
+    }
+    renderComAuth(
+      <>
+        <Ir />
+        <Routes>
+          <Route path="/jogar/:slug" element={<PlayPage />} />
+        </Routes>
+      </>,
+      logado,
+      "/jogar/noite-sem-lua",
+    );
+    const frame = await screen.findByTitle<HTMLIFrameElement>("Jogo: Noite sem Lua");
+    mensagem(frame, window.location.origin, { tipo: "pontuacao", pontos: 3 });
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(10_000);
+    });
+    await userEvent.click(screen.getByRole("button", { name: "Ir para Arena" }));
+    expect(await screen.findByRole("heading", { level: 1, name: "Arena de Gelo" })).toBeInTheDocument();
+    expect(screen.queryByTitle("Jogo: Noite sem Lua")).toBeNull();
+    await screen.findByTitle("Jogo: Arena de Gelo");
+    expect(screen.getByText("Pontuação: 0")).toBeInTheDocument();
+    expect(screen.getByText("Tempo de jogo: 00:00")).toBeInTheDocument();
+    expect(fetchMock.mock.calls.filter(([u]) => u === "/api/library/1/play")).toHaveLength(1);
+  });
+
+  test("o tempo de jogo só começa quando o jogo abre", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    let liberar: () => void = () => {};
+    const fetchMock = api();
+    const base = fetchMock.getMockImplementation()!;
+    fetchMock.mockImplementation(async (u: string, init: RequestInit = {}) => {
+      if (u === "/api/library/5/play") await new Promise<void>((r) => (liberar = r));
+      return base(u, init);
+    });
+    abrir();
+    await screen.findByRole("heading", { level: 1, name: "Noite sem Lua" });
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(30_000);
+    });
+    act(() => liberar());
+    await screen.findByTitle("Jogo: Noite sem Lua");
+    expect(screen.getByText("Tempo de jogo: 00:00")).toBeInTheDocument();
   });
 
   test("play 403: alerta, link para a biblioteca e nenhum iframe", async () => {
