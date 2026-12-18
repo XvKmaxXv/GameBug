@@ -104,4 +104,30 @@ describe("checkoutRequestSchema", () => {
     expect(nome("A".repeat(51))).toContain("pagamento.nome");
     expect(nome("A".repeat(50))).toEqual([]);
   });
+  it("validade só no formato MM/AA, com mês de 01 a 12 (o vencimento fica no servidor)", () => {
+    const erros = (validade: string) => {
+      const r = checkoutRequestSchema.safeParse({ ...base, pagamento: { ...base.pagamento, validade } });
+      return r.success ? [] : r.error.issues.filter((i) => i.path.join(".") === "pagamento.validade");
+    };
+    for (const v of ["01/30", "12/30", "01/00"]) expect(erros(v), v).toEqual([]);
+    for (const v of ["13/30", "00/30", "1/30", "12/2030", "1230", "12-30", "", "ab/cd"]) {
+      expect(
+        erros(v).map((i) => i.message),
+        v,
+      ).toEqual(["Validade inválida. Use MM/AA."]);
+    }
+  });
+  it("CVV com exatamente 3 dígitos", () => {
+    const erros = (cvv: string) => {
+      const r = checkoutRequestSchema.safeParse({ ...base, pagamento: { ...base.pagamento, cvv } });
+      return r.success ? [] : r.error.issues.filter((i) => i.path.join(".") === "pagamento.cvv");
+    };
+    expect(erros("000")).toEqual([]);
+    for (const v of ["12", "1234", "12a", " 123", ""]) {
+      expect(
+        erros(v).map((i) => i.message),
+        v,
+      ).toEqual(["CVV inválido. Use 3 dígitos."]);
+    }
+  });
 });
