@@ -1,4 +1,4 @@
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
 import { afterEach, describe, expect, test, vi } from "vitest";
@@ -36,8 +36,13 @@ function Protegida() {
 
 function Onde() {
   const l = useLocation();
-  return <p data-testid="onde">{`${l.pathname}${l.search}`}</p>;
+  const { status } = useAuth();
+  return <p data-testid="onde" data-auth={status}>{`${l.pathname}${l.search}`}</p>;
 }
+
+/** Espera o AuthProvider terminar de carregar a sessão (o aviso de expirada, se vier, sai antes disso). */
+const carregou = () =>
+  waitFor(() => expect(screen.getByTestId("onde")).not.toHaveAttribute("data-auth", "carregando"));
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -162,7 +167,7 @@ describe("AuthProvider", () => {
         </AuthProvider>
       </MemoryRouter>,
     );
-    await new Promise((r) => setTimeout(r, 50));
+    await carregou();
     expect(screen.getByTestId("onde")).toHaveTextContent("/jogos");
     expect(loadFlags()).not.toBeNull();
     localStorage.clear();
@@ -222,7 +227,7 @@ describe("AuthProvider", () => {
       "POST /auth/refresh": { status: 401, body: PROBLEMA },
     });
     renderLogin();
-    await new Promise((r) => setTimeout(r, 50));
+    await carregou();
     expect(screen.getByTestId("onde")).toHaveTextContent(/^\/login$/);
     localStorage.clear();
   });
@@ -248,7 +253,7 @@ describe("AuthProvider", () => {
           </AuthProvider>
         </MemoryRouter>,
       );
-      await new Promise((r) => setTimeout(r, 50));
+      await carregou();
       expect(screen.getByTestId("onde")).toHaveTextContent(new RegExp(`^${rota}$`));
       localStorage.clear();
     },
@@ -261,7 +266,7 @@ describe("AuthProvider", () => {
       "POST /auth/refresh": { status: 401, body: PROBLEMA },
     });
     renderLogin();
-    await new Promise((r) => setTimeout(r, 50));
+    await carregou();
     expect(screen.getByTestId("onde")).toHaveTextContent(/^\/login$/);
   });
 
@@ -276,7 +281,7 @@ describe("AuthProvider", () => {
       "POST /auth/refresh": { status: 401, body: PROBLEMA },
     });
     renderLogin();
-    await new Promise((r) => setTimeout(r, 50));
+    await carregou();
     expect(screen.getByTestId("onde")).toHaveTextContent(/^\/login$/);
   });
 
@@ -288,7 +293,7 @@ describe("AuthProvider", () => {
       "POST /auth/refresh": { status: 401, body: PROBLEMA },
     });
     const login = renderLogin();
-    await new Promise((r) => setTimeout(r, 50));
+    await carregou();
     login.unmount();
     render(
       <MemoryRouter
@@ -302,7 +307,7 @@ describe("AuthProvider", () => {
         </AuthProvider>
       </MemoryRouter>,
     );
-    await new Promise((r) => setTimeout(r, 50));
+    await carregou();
     expect(screen.getByTestId("onde")).toHaveTextContent(/^\/jogos$/);
     localStorage.clear();
   });
