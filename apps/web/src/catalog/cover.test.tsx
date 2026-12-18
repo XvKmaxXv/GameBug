@@ -1,6 +1,51 @@
 import { render, screen } from "@testing-library/react";
 import { describe, expect, test } from "vitest";
+import { TEMAS } from "./arte";
 import { coverRecipe, GameCover } from "./cover";
+
+// Os 40 jogos do catálogo (apps/api/src/catalog/data/games.ts).
+const SLUGS = [
+  "cavaleiros-da-aurora",
+  "estrela-de-ferro",
+  "vale-dos-ecos",
+  "rally-das-dunas",
+  "cidadela-sombria",
+  "copa-das-nuvens",
+  "reino-de-quartzo",
+  "labirinto-de-vidro",
+  "fronteira-carmesim",
+  "cronicas-de-ambar",
+  "pista-neon",
+  "ultimo-farol",
+  "imperio-das-areias",
+  "quebra-cuca-estelar",
+  "tempestade-de-aco",
+  "jardim-das-runas",
+  "arena-de-gelo",
+  "navegantes-do-abismo",
+  "colmeia-mecanica",
+  "noite-sem-lua",
+  "drift-urbano",
+  "lenda-do-lobo-branco",
+  "torres-de-cristal",
+  "eco-do-oceano",
+  "cesta-relampago",
+  "mascara-de-cinzas",
+  "piloto-das-estrelas",
+  "senhores-do-vento",
+  "pequeno-alquimista",
+  "ruinas-do-norte",
+  "kart-dos-ventos",
+  "casa-dos-espelhos",
+  "legiao-das-mares",
+  "tenis-galactico",
+  "coracao-de-golem",
+  "fuga-do-laboratorio",
+  "asas-de-papel",
+  "sombras-de-ebano",
+  "conquista-celeste",
+  "turbo-cometa",
+];
 
 describe("capas", () => {
   test("mesma receita para o mesmo slug, diferente entre slugs", () => {
@@ -35,5 +80,20 @@ describe("capas", () => {
     svgs.forEach((svg, i) => {
       expect(svg.querySelector("rect")!.getAttribute("fill")).toBe(`url(#${ids[i]})`);
     });
+  });
+
+  test("cada jogo do catálogo tem capa ilustrada própria, com as 4 imagens diferentes", () => {
+    expect(Object.keys(TEMAS).sort()).toEqual([...SLUGS].sort());
+    for (const slug of SLUGS) {
+      const htmls = ([0, 1, 2, 3] as const).map((v) => {
+        const { container, unmount } = render(<GameCover slug={slug} nome={slug} variante={v} />);
+        const svg = container.querySelector("svg");
+        expect(svg?.getAttribute("data-capa")).toBe(slug);
+        const html = svg?.innerHTML.replace(/id="[^"]+"|url\(#[^)]+\)/g, "") ?? "";
+        unmount();
+        return html;
+      });
+      expect(new Set(htmls).size).toBe(4);
+    }
   });
 });
