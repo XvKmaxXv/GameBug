@@ -215,4 +215,26 @@ describe("NotificationsProvider", () => {
     expect(FakeEventSource.instances).toHaveLength(2);
     expect(canal().url).toBe("/api/notifications/stream?ultimo=7");
   });
+
+  test("reaberto sem ?ultimo= (nenhum evento antes): a notificação criada com o canal fechado vira toast", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    let itens = [notificacao(1)];
+    mockApi({
+      "GET /notifications": () => ({ status: 200, body: lista(itens) }),
+      "GET /auth/me": { status: 200, body: ME_QA },
+    });
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(arvore(logado, client));
+    await act(() => vi.advanceTimersByTimeAsync(0));
+    expect(screen.getByText("não lidas: 1")).toBeInTheDocument();
+    act(() => canal().emitOpen());
+    act(() => canal().emitError(true));
+    itens = [notificacao(2), notificacao(1)];
+    await act(() => vi.advanceTimersByTimeAsync(5000));
+    expect(canal().url).toBe("/api/notifications/stream");
+    act(() => canal().emitOpen());
+    await act(() => vi.advanceTimersByTimeAsync(0));
+    expect(screen.getByText("Pedido GB-0002 confirmado")).toBeInTheDocument();
+    expect(screen.queryByText("Pedido GB-0001 confirmado")).toBeNull();
+  });
 });
