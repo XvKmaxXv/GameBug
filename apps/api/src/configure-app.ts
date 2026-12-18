@@ -190,6 +190,7 @@ export function configureApp(app: INestApplication): void {
   app.use(
     "/api/redoc",
     helmet({
+      hsts: false,
       contentSecurityPolicy: {
         directives: {
           scriptSrc: ["'self'", "https://cdn.redoc.ly"],
@@ -208,7 +209,9 @@ export function configureApp(app: INestApplication): void {
     }
     next();
   });
-  app.use(helmet());
+  // Sem HSTS aqui: quem manda é o Caddy do modo publicação, só no domínio público (nunca em localhost,
+  // onde o HSTS grudaria no nome e quebraria o modo local em http).
+  app.use(helmet({ hsts: false }));
   app.use(cookieParser());
 
   app.enableCors({ origin: env.CORS_ORIGINS.length > 0 ? env.CORS_ORIGINS : false, credentials: true });

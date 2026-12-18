@@ -52,6 +52,17 @@ if ! grep -q "GameBug" <<<"$home"; then
   echo "FALHOU: / não contém GameBug"
   exit 1
 fi
+
+# HSTS no domínio publicado (em localhost o Caddy não manda, de propósito).
+case "$BASE" in
+  https://localhost | https://localhost:*) ;;
+  *)
+    if ! req -o /dev/null -D - "${BASE}/" | grep -qi '^strict-transport-security: max-age=31536000'; then
+      echo "FALHOU: / sem Strict-Transport-Security"
+      exit 1
+    fi
+    ;;
+esac
 echo "ok: página inicial"
 
 # Login do qa_user e /api/auth/me com o token.
