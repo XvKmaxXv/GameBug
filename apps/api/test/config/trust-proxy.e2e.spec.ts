@@ -40,6 +40,22 @@ describe("trust proxy", () => {
     expect(r.body).toEqual({ ip: "9.9.9.9", secure: true });
   });
 
+  it("1 salto com X-Forwarded-Proto em lista: o Express usa o primeiro valor (o nginx só repassa `https` exato)", async () => {
+    // A API confia no salto da frente para o protocolo. Uma lista forjada pelo cliente ("https, http") não
+    // chega até aqui no Docker: o nginx troca qualquer valor que não seja `https` exato pelo $scheme.
+    const app = await subir("1");
+    const r = await request(app.getHttpServer())
+      .get("/api/teste-proxy")
+      .set("X-Forwarded-For", "9.9.9.9")
+      .set("X-Forwarded-Proto", "https, http");
+    expect(r.body).toEqual({ ip: "9.9.9.9", secure: true });
+    const http = await request(app.getHttpServer())
+      .get("/api/teste-proxy")
+      .set("X-Forwarded-For", "9.9.9.9")
+      .set("X-Forwarded-Proto", "http, https");
+    expect(http.body.secure).toBe(false);
+  });
+
   it("0 saltos: cabeçalhos do cliente são ignorados", async () => {
     const app = await subir("0");
     const r = await request(app.getHttpServer())
