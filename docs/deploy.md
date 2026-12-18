@@ -186,7 +186,7 @@ Abra o arquivo para editar (`nano .env`; salve com Ctrl+O, Enter, e saia com Ctr
 
 | Variável            | O que colocar                                                                                               |
 | ------------------- | ----------------------------------------------------------------------------------------------------------- |
-| `DOMAIN`            | O nome do passo 2, **sem** `https://` (ex.: `gamebug.meusite.com.br`)                                       |
+| `DOMAIN`            | O nome do passo 2, **sem** `https://` (ex.: `gamebug.meusite.com.br`). Os links dos e-mails usam este nome  |
 | `ACME_EMAIL`        | Seu e-mail, para avisos do certificado (opcional)                                                           |
 | `POSTGRES_PASSWORD` | Um valor aleatório (o primeiro `openssl`)                                                                   |
 | `DATABASE_URL`      | `postgresql://gamebug:<a mesma senha>@db:5432/gamebug`. **A senha tem que ser igual à `POSTGRES_PASSWORD`** |

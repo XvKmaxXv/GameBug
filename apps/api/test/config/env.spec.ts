@@ -88,7 +88,7 @@ describe("loadEnv", () => {
   });
 
   it("production recusa segredos de exemplo", () => {
-    const prod = { ...base, APP_ENV: "production" };
+    const prod = { ...base, APP_ENV: "production", PUBLIC_ORIGIN: "https://gamebug.example" };
     expect(() =>
       loadEnv({ ...prod, SECRET_KEY: "TROQUE-esta-chave-por-uma-aleatoria-de-32-ou-mais" }),
     ).toThrow(/SECRET_KEY: valor de exemplo; troque antes de publicar/);
@@ -98,7 +98,7 @@ describe("loadEnv", () => {
   });
 
   it("production recusa a senha padrão do banco", () => {
-    const prod = { ...base, APP_ENV: "production" };
+    const prod = { ...base, APP_ENV: "production", PUBLIC_ORIGIN: "https://gamebug.example" };
     expect(() => loadEnv({ ...prod, DATABASE_URL: "postgresql://gamebug:gamebug@db:5432/gamebug" })).toThrow(
       /DATABASE_URL: valor de exemplo; troque antes de publicar/,
     );
@@ -108,7 +108,7 @@ describe("loadEnv", () => {
   });
 
   it("production recusa a senha de exemplo TROQUE do banco", () => {
-    const prod = { ...base, APP_ENV: "production" };
+    const prod = { ...base, APP_ENV: "production", PUBLIC_ORIGIN: "https://gamebug.example" };
     expect(() =>
       loadEnv({ ...prod, DATABASE_URL: "postgresql://gamebug:TROQUE-senha-do-banco@db:5432/gamebug" }),
     ).toThrow(/DATABASE_URL: valor de exemplo; troque antes de publicar/);
@@ -132,5 +132,33 @@ describe("loadEnv", () => {
         ADMIN_PASSWORD: "TROQUE-admin",
       }),
     ).not.toThrow();
+  });
+});
+
+describe("PUBLIC_ORIGIN", () => {
+  const prod = {
+    ...base,
+    APP_ENV: "production",
+    DATABASE_URL: "postgresql://gamebug:s3nh4-forte@db:5432/gamebug",
+  };
+
+  it("vira só a origem (sem barra, caminho ou porta padrão)", () => {
+    expect(loadEnv({ ...base, PUBLIC_ORIGIN: "https://gamebug.example:443/" }).PUBLIC_ORIGIN).toBe(
+      "https://gamebug.example",
+    );
+    expect(loadEnv({ ...base, PUBLIC_ORIGIN: "http://localhost:8180" }).PUBLIC_ORIGIN).toBe(
+      "http://localhost:8180",
+    );
+    expect(loadEnv(base).PUBLIC_ORIGIN).toBeUndefined();
+  });
+
+  it("recusa o que não é http(s)", () => {
+    expect(() => loadEnv({ ...base, PUBLIC_ORIGIN: "javascript:alert(1)" })).toThrow(/PUBLIC_ORIGIN/);
+    expect(() => loadEnv({ ...base, PUBLIC_ORIGIN: "gamebug.example" })).toThrow(/PUBLIC_ORIGIN/);
+  });
+
+  it("production exige PUBLIC_ORIGIN", () => {
+    expect(() => loadEnv(prod)).toThrow(/PUBLIC_ORIGIN: obrigatória em production/);
+    expect(() => loadEnv({ ...prod, PUBLIC_ORIGIN: "https://gamebug.example" })).not.toThrow();
   });
 });

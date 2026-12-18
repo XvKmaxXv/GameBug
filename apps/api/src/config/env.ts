@@ -61,9 +61,32 @@ export const envSchema = z
      * `/api/auth/password/reset`. 0 = desligado.
      */
     RATE_LIMIT_LOGIN_PER_MINUTE: intFromString(0, 0),
+    /**
+     * Endereço público do site (ex.: https://gamebug.com.br), usado nos links dos e-mails. Sem ele, o link
+     * sai do Origin/Host da requisição, que qualquer cliente forja. Obrigatória em production.
+     */
+    PUBLIC_ORIGIN: z
+      .string()
+      .optional()
+      .transform((v, ctx) => {
+        if (v === undefined || v === "") return undefined;
+        const url = URL.canParse(v) ? new URL(v) : null;
+        if (!url || (url.protocol !== "http:" && url.protocol !== "https:")) {
+          ctx.addIssue({ code: z.ZodIssueCode.custom, message: "use uma URL http:// ou https://" });
+          return z.NEVER;
+        }
+        return url.origin;
+      }),
   })
   .superRefine((env, ctx) => {
     if (env.APP_ENV !== "production") return;
+    if (!env.PUBLIC_ORIGIN) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["PUBLIC_ORIGIN"],
+        message: "obrigatória em production",
+      });
+    }
     for (const key of ["SECRET_KEY", "ADMIN_PASSWORD"] as const) {
       if (EXEMPLO.test(env[key])) {
         ctx.addIssue({ code: z.ZodIssueCode.custom, path: [key], message: MENSAGEM_EXEMPLO });

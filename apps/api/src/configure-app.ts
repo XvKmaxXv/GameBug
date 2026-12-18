@@ -13,6 +13,7 @@ import { AdminModule } from "./admin/admin.module";
 import { AppModule } from "./app.module";
 import { ProblemDetailsFilter } from "./common/problem-details.filter";
 import { sendProblem } from "./common/problem-response";
+import { PUBLIC_ORIGIN_SETTING } from "./common/public-origin";
 import { mensagensPtBr } from "./common/zod-pt-br";
 import { ENV } from "./config/env.module";
 import type { Env } from "./config/env";
@@ -182,6 +183,8 @@ export function configureApp(app: INestApplication): void {
   http.disable("x-powered-by");
   // IP e protocolo reais: só os N últimos saltos de X-Forwarded-* são confiáveis (0 = ignora os cabeçalhos).
   http.set("trust proxy", env.TRUST_PROXY_HOPS);
+  // Origem dos links dos e-mails: a configurada, nunca a do cliente (ver publicOrigin).
+  http.set(PUBLIC_ORIGIN_SETTING, env.PUBLIC_ORIGIN);
 
   // ReDoc: página própria, com CSP que libera só o script do ReDoc (CDN) e os workers dele.
   app.use(
