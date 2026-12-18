@@ -86,6 +86,26 @@ describe("DateField", () => {
     expect(botao).toHaveFocus();
   });
 
+  test("com o calendário aberto, o fundo não recebe cliques; clicar fora fecha e devolve o foco", async () => {
+    const fora = vi.fn();
+    renderComAuth(
+      <>
+        <Campo />
+        <button type="button" onClick={fora}>
+          Fora
+        </button>
+      </>,
+    );
+    const botao = screen.getByRole("button", { name: "Escolher data" });
+    await abrirCalendario();
+    await userEvent.click(screen.getByRole("button", { name: "Fora" }));
+    expect(fora).not.toHaveBeenCalled();
+    expect(screen.queryByRole("dialog", { name: "Calendário" })).toBeNull();
+    expect(botao).toHaveFocus();
+    await userEvent.click(screen.getByRole("button", { name: "Fora" }));
+    expect(fora).toHaveBeenCalledTimes(1);
+  });
+
   test("dias fora da faixa desativados e anunciados", async () => {
     const onChange = vi.fn();
     renderComAuth(<Campo onChange={onChange} />);
