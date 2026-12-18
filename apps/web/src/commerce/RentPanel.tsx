@@ -1,6 +1,6 @@
 import { addDays, brasiliaDay, formatDayBr, type Cart, type GameDetail } from "@gamebug/shared";
 import { useQueryClient } from "@tanstack/react-query";
-import { useId, useState } from "react";
+import { useId, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { fieldErrors, errorMessage } from "@/api/errors";
 import { formatBRL } from "@/catalog/Price";
@@ -45,6 +45,7 @@ function Corpo({ jogo, hoje }: { jogo: GameDetail; hoje: string }) {
   const [geral, setGeral] = useState<string>();
   const client = useQueryClient();
   const retry = useRetry();
+  const enviarAtual = useRef<() => Promise<void>>(async () => {});
 
   const max = addDays(hoje, LIMITE_INICIO);
   let erroInicio: string | undefined;
@@ -83,13 +84,16 @@ function Corpo({ jogo, hoje }: { jogo: GameDetail; hoje: string }) {
         retry.falhou(e, async () => {
           const atual = client.getQueryData<Cart>(CART_KEY);
           if (atual?.itens.some((i) => i.jogo_id === jogo.id)) setAdicionado(true);
-          else await enviar();
+          // O envio da renderização atual: período e início como estão na hora do clique.
+          else await enviarAtual.current();
         });
       }
     } finally {
       setEnviando(false);
     }
   };
+
+  enviarAtual.current = enviar;
 
   if (adicionado) {
     return (

@@ -1,5 +1,5 @@
 import type { Profile } from "@gamebug/shared";
-import { type FormEvent, useEffect, useState } from "react";
+import { type FormEvent, useEffect, useRef, useState } from "react";
 import { ApiError, NetworkError } from "@/api/client";
 import { Field } from "@/components/Field";
 import { Button } from "@/components/ui/button";
@@ -28,6 +28,9 @@ export function ProfileForm({
   const [mensagem, setMensagem] = useState<{ ok: boolean; texto: string } | null>(null);
   const [salvando, setSalvando] = useState(false);
   const retry = useRetry();
+  // "Tentar de novo" envia o que está nos campos na hora do clique, e não o que estava na falha.
+  const campos = useRef({ nome_exibicao: nome, bio });
+  campos.current = { nome_exibicao: nome, bio };
 
   // "Perfil atualizado." é um aviso passageiro: sai quando outra ação começa ou quando um campo é editado.
   useEffect(() => {
@@ -58,7 +61,7 @@ export function ProfileForm({
           ok: false,
           texto: erro instanceof NetworkError ? t.conexao.semResposta : t.perfil.erroSalvar,
         });
-        retry.falhou(erro, () => gravar(dados));
+        retry.falhou(erro, () => gravar(campos.current));
       }
     } finally {
       setSalvando(false);

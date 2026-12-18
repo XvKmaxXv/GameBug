@@ -213,6 +213,26 @@ describe("RentPanel", () => {
     expect(chamadas).toHaveLength(2);
   });
 
+  test("Tentar de novo envia o período escolhido agora, e não o da falha", async () => {
+    let n = 0;
+    const fetchMock = mockApi({
+      ...rotas,
+      "POST /rentals/r1/renew": () =>
+        n++ === 0
+          ? problem(503, MSG_PAGAMENTO_FORA)
+          : { status: 201, body: cart([{ id: 7, slug: "farol-de-cobre", preco: 89.9 }]) },
+    });
+    await abrir({ aluguel_atual: { id: "r1", status: "ativo", vence_em: "2026-12-08T03:00:00.000Z" } });
+    await userEvent.click(periodo(7));
+    await userEvent.click(screen.getByRole("button", { name: "Renovar" }));
+    await screen.findByRole("alert");
+    await userEvent.click(periodo(14));
+    await userEvent.click(screen.getByRole("button", { name: "Tentar de novo" }));
+    expect(await screen.findByRole("status")).toHaveTextContent("Adicionado ao carrinho");
+    const segunda = fetchMock.mock.calls.findLastIndex(([u]) => u === "/api/rentals/r1/renew");
+    expect(sentBody(fetchMock, segunda)).toEqual({ dias: 14 });
+  });
+
   test("sem data-testid", async () => {
     mockApi(rotas);
     const { container } = await abrir();

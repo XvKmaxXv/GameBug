@@ -259,4 +259,22 @@ describe("ProfilePage", () => {
     const [um, dois] = patches(m);
     expect(sentBody(m, dois!.n)).toEqual(sentBody(m, um!.n));
   });
+
+  test("Tentar de novo envia o que está nos campos agora, e não o da falha", async () => {
+    const m = abrir(perfil(), {
+      "PATCH /profile": { status: 200, body: perfil({ nome_exibicao: "Outra" }) } as never,
+    });
+    semRespostaUmaVez(m, "/api/profile", "PATCH");
+    const nome = await screen.findByLabelText("Nome de exibição");
+    await userEvent.clear(nome);
+    await userEvent.type(nome, "Nova");
+    await userEvent.click(screen.getByRole("button", { name: "Salvar" }));
+    await screen.findByRole("alert");
+    await userEvent.clear(nome);
+    await userEvent.type(nome, "Outra");
+    await userEvent.click(screen.getByRole("button", { name: "Tentar de novo" }));
+    expect(await screen.findByText("Perfil atualizado.")).toBeInTheDocument();
+    const [, dois] = patches(m);
+    expect(sentBody(m, dois!.n)).toMatchObject({ nome_exibicao: "Outra" });
+  });
 });
