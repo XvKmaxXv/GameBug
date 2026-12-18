@@ -1,7 +1,7 @@
 import type { InboxMessage } from "@gamebug/shared";
 import { useEffect, useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
-import { apiFetch, apiPost } from "@/api/client";
+import { ApiError, apiFetch, apiPost, NetworkError } from "@/api/client";
 import { t } from "@/i18n/pt-BR";
 import { formatDateTimeSeconds } from "@/lib/dates";
 
@@ -24,7 +24,17 @@ export function InboxMessagePage() {
         setMsg(m);
         if (!m.lido) await apiPost(`/inbox/${encodeURIComponent(id)}/read`).catch(() => undefined);
       })
-      .catch(() => ativo && setErro(t.inbox.naoEncontrado));
+      .catch(
+        (e: unknown) =>
+          ativo &&
+          setErro(
+            e instanceof NetworkError
+              ? t.conexao.semResposta
+              : e instanceof ApiError && e.status >= 500
+                ? t.erroGenerico
+                : t.inbox.naoEncontrado,
+          ),
+      );
     return () => {
       ativo = false;
     };

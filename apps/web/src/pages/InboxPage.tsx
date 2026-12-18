@@ -1,7 +1,7 @@
 import type { InboxMessage } from "@gamebug/shared";
 import { useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
-import { ApiError, apiFetch } from "@/api/client";
+import { ApiError, apiFetch, NetworkError } from "@/api/client";
 import { Field } from "@/components/Field";
 import { Button } from "@/components/ui/button";
 import { t } from "@/i18n/pt-BR";
@@ -28,7 +28,13 @@ export function InboxPage() {
       .catch((e: unknown) => {
         if (!ativo) return;
         setMensagens(null);
-        setErro(e instanceof ApiError && e.status === 422 ? t.inbox.emailInvalido : t.erroGenerico);
+        setErro(
+          e instanceof ApiError && e.status === 422
+            ? t.inbox.emailInvalido
+            : e instanceof NetworkError
+              ? t.conexao.semResposta
+              : t.erroGenerico,
+        );
       });
     return () => {
       ativo = false;

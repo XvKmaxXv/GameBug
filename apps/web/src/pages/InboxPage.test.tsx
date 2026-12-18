@@ -1,4 +1,4 @@
-import { render, screen, within } from "@testing-library/react";
+import { cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { afterEach, describe, expect, test, vi } from "vitest";
@@ -74,6 +74,19 @@ describe("caixa de e-mail", () => {
     });
     renderAt("/inbox?to=x");
     expect(await screen.findByRole("alert")).toHaveTextContent("Informe um e-mail válido.");
+  });
+
+  test("sem resposta do servidor: o texto de conexão, na lista e na mensagem", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(() => Promise.reject(new TypeError("Failed to fetch"))),
+    );
+    const semResposta = "Não foi possível falar com o servidor. Verifique sua conexão e tente de novo.";
+    renderAt("/inbox?to=ana%40exemplo.test");
+    expect(await screen.findByRole("alert")).toHaveTextContent(semResposta);
+    cleanup();
+    renderAt(`/inbox/${MSG.id}`);
+    expect(await screen.findByRole("alert")).toHaveTextContent(semResposta);
   });
 
   test("abre, marca como lida e mostra o código e os links, sem executar HTML", async () => {
