@@ -253,7 +253,7 @@ function Formulario({ cart, aoConcluir }: { cart: Cart; aoConcluir: () => void }
     try {
       const pedido = await checkout({ ...dados, total_esperado: cart.total }, key);
       aoConcluir();
-      navigate(`/pedidos/${encodeURIComponent(pedido.id)}`, {
+      void navigate(`/pedidos/${encodeURIComponent(pedido.id)}`, {
         state: { concluido: pedido.status === "pago" },
       });
       for (const queryKey of [CART_KEY, LIBRARY_KEY, LIBRARY_GAME_KEY, ORDERS_KEY, RENTALS_KEY, WISHLIST_KEY])

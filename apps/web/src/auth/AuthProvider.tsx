@@ -107,7 +107,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setMotivo("expirou");
       setMe(null);
       setStatus("anonimo");
-      navigate(
+      void navigate(
         rota.startsWith("/login") ? "/login?expirou=1" : `/login?expirou=1&volta=${encodeURIComponent(rota)}`,
       );
     };
@@ -132,7 +132,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setMotivo("saiu");
     setMe(null);
     setStatus("anonimo");
-    navigate("/login");
+    void navigate("/login");
   }, [navigate]);
 
   const value = useMemo<AuthValue>(

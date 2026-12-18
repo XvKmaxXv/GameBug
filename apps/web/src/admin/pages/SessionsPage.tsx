@@ -149,7 +149,7 @@ export function SessionsPage() {
                     key={s.id}
                     data-testid="admin-sessao-linha"
                     className="cursor-pointer border-b border-slate-800 hover:bg-slate-800/60"
-                    onClick={() => navigate(`/admin/sessoes/${s.id}`)}
+                    onClick={() => void navigate(`/admin/sessoes/${s.id}`)}
                   >
                     <td className="py-2 pr-4 font-mono">
                       <Link

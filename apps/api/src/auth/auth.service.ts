@@ -14,7 +14,7 @@ import { SESSAO_INVALIDA, SessionsService } from "../sessions/sessions.service";
 import { CustomUsersService } from "../users/custom-users.service";
 import { PROFILES } from "../users/profiles";
 import { AccessTokenService } from "./access-tokens";
-import { verifyPassword } from "./passwords";
+import { hashPassword, needsRehash, verifyPassword } from "./passwords";
 import { RefreshTokenService } from "./refresh-tokens";
 
 export const CREDENCIAL_INVALIDA = "Usuário ou senha inválidos.";
@@ -53,6 +53,13 @@ export class AuthService {
       const account = await this.accounts.findByEmail(usuario);
       if (!account || !(await verifyPassword(senha, account.passwordHash))) throw invalido();
       if (account.status !== "ativa") throw new ProblemException(HttpStatus.FORBIDDEN, CONTA_PENDENTE);
+      if (needsRehash(account.passwordHash)) {
+        // Senha certa: aproveita para subir o hash ao custo atual.
+        await this.prisma.account.update({
+          where: { id: account.id },
+          data: { passwordHash: await hashPassword(senha) },
+        });
+      }
       session = await this.sessions.createForAccount(account);
     } else {
       // Usuários de teste: nome exato (Object.hasOwn barra "constructor" e afins) e a senha comum.

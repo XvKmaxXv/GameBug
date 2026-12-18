@@ -90,7 +90,7 @@ export function Bell({ vertical = false }: { vertical?: boolean }) {
   const abrirNotificacao = (n: AppNotification) => {
     if (!n.lida) marcarLida(n.id);
     fechar();
-    if (n.link) navigate(n.link);
+    if (n.link) void navigate(n.link);
   };
 
   return (

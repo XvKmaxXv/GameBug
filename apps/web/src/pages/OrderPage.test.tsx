@@ -60,7 +60,9 @@ const pix: Order = {
 /** Abre o pedido como o checkout faz: navegando com o estado. */
 function Entrada({ id, state }: { id: string; state: unknown }) {
   const navigate = useNavigate();
-  useEffect(() => navigate(`/pedidos/${id}`, { state }), [navigate, id, state]);
+  useEffect(() => {
+    void navigate(`/pedidos/${id}`, { state });
+  }, [navigate, id, state]);
   return null;
 }
 

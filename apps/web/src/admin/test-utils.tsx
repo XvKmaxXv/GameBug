@@ -33,7 +33,7 @@ export function renderAdmin(path: string) {
   }
   const result = render(
     <QueryClientProvider client={new QueryClient()}>
-      <MemoryRouter initialEntries={[path]} future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
+      <MemoryRouter initialEntries={[path]}>
         <App />
         <LocationSpy />
       </MemoryRouter>

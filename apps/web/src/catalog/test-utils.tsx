@@ -79,12 +79,7 @@ export function renderComAuth(ui: ReactNode, auth: Partial<AuthValue> = {}, path
   return render(
     <QueryClientProvider client={client}>
       <AuthContext.Provider value={value}>
-        <MemoryRouter
-          initialEntries={[path]}
-          future={{ v7_startTransition: true, v7_relativeSplatPath: true }}
-        >
-          {ui}
-        </MemoryRouter>
+        <MemoryRouter initialEntries={[path]}>{ui}</MemoryRouter>
       </AuthContext.Provider>
     </QueryClientProvider>,
   );

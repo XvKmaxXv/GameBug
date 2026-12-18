@@ -127,7 +127,7 @@ function Jogo({ slug }: { slug: string }) {
           />
           <p className="text-slate-100">{t.jogar.pontuacao(pontos)}</p>
           <div>
-            <Button type="button" onClick={() => navigate("/biblioteca")}>
+            <Button type="button" onClick={() => void navigate("/biblioteca")}>
               {t.jogar.sair}
             </Button>
           </div>

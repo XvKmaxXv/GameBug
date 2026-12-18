@@ -38,7 +38,7 @@ function LocationSpy() {
 function renderAt(path: string) {
   return render(
     <QueryClientProvider client={new QueryClient()}>
-      <MemoryRouter initialEntries={[path]} future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
+      <MemoryRouter initialEntries={[path]}>
         <App />
         <LocationSpy />
       </MemoryRouter>

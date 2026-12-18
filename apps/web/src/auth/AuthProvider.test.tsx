@@ -50,10 +50,7 @@ describe("AuthProvider", () => {
   test("sair de uma página protegida leva a /login, sem ?volta", async () => {
     mockApi({ "GET /auth/me": { status: 200, body: ME }, "POST /auth/logout": { status: 204 } });
     render(
-      <MemoryRouter
-        initialEntries={["/minha-sessao"]}
-        future={{ v7_startTransition: true, v7_relativeSplatPath: true }}
-      >
+      <MemoryRouter initialEntries={["/minha-sessao"]}>
         <AuthProvider>
           <Routes>
             <Route
@@ -76,10 +73,7 @@ describe("AuthProvider", () => {
   test("sessão expirada numa página protegida leva ao aviso, guardando a volta", async () => {
     mockApi({ "GET /auth/me": { status: 200, body: ME } });
     render(
-      <MemoryRouter
-        initialEntries={["/minha-sessao"]}
-        future={{ v7_startTransition: true, v7_relativeSplatPath: true }}
-      >
+      <MemoryRouter initialEntries={["/minha-sessao"]}>
         <AuthProvider>
           <Routes>
             <Route
@@ -106,10 +100,7 @@ describe("AuthProvider", () => {
 
   function renderProtegida() {
     return render(
-      <MemoryRouter
-        initialEntries={["/minha-sessao"]}
-        future={{ v7_startTransition: true, v7_relativeSplatPath: true }}
-      >
+      <MemoryRouter initialEntries={["/minha-sessao"]}>
         <AuthProvider>
           <Routes>
             <Route
@@ -204,10 +195,7 @@ describe("AuthProvider", () => {
 
   function renderLogin() {
     return render(
-      <MemoryRouter
-        initialEntries={["/login"]}
-        future={{ v7_startTransition: true, v7_relativeSplatPath: true }}
-      >
+      <MemoryRouter initialEntries={["/login"]}>
         <AuthProvider>
           <Routes>
             <Route path="*" element={<Onde />} />
@@ -242,10 +230,7 @@ describe("AuthProvider", () => {
         "POST /auth/refresh": { status: 401, body: PROBLEMA },
       });
       render(
-        <MemoryRouter
-          initialEntries={[rota]}
-          future={{ v7_startTransition: true, v7_relativeSplatPath: true }}
-        >
+        <MemoryRouter initialEntries={[rota]}>
           <AuthProvider>
             <Routes>
               <Route path="*" element={<Onde />} />
@@ -296,10 +281,7 @@ describe("AuthProvider", () => {
     await carregou();
     login.unmount();
     render(
-      <MemoryRouter
-        initialEntries={["/jogos"]}
-        future={{ v7_startTransition: true, v7_relativeSplatPath: true }}
-      >
+      <MemoryRouter initialEntries={["/jogos"]}>
         <AuthProvider>
           <Routes>
             <Route path="*" element={<Onde />} />
@@ -360,7 +342,7 @@ describe("AuthProvider", () => {
       );
     }
     render(
-      <MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
+      <MemoryRouter>
         <AuthProvider>
           <Painel />
         </AuthProvider>

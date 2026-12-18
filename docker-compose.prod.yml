@@ -41,6 +41,8 @@ services:
       APP_ENV: production
       # Caddy e nginx na frente da API.
       TRUST_PROXY_HOPS: "2"
+      # Domínio dos links dos e-mails: o do Caddy, nunca o Origin/Host que o cliente mandar (a API tira o :443).
+      PUBLIC_ORIGIN: "https://${DOMAIN}:${HTTPS_PORT:-443}"
 
   db:
     <<: *logs

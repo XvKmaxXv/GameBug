@@ -36,7 +36,7 @@ export function AdminLayout() {
       // O navegador já esqueceu o login, mas o servidor pode não ter revogado: o admin precisa saber.
       aviso = t.admin.sairFalhou;
     }
-    navigate("/admin/login", { replace: true, state: aviso ? { aviso } : undefined });
+    void navigate("/admin/login", { replace: true, state: aviso ? { aviso } : undefined });
   };
 
   const navegacao = (

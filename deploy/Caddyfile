@@ -12,6 +12,10 @@
 
 {$DOMAIN} {
 	encode gzip
+	# HSTS: o navegador passa a usar só https neste domínio por 1 ano. Nunca em localhost: lá o HSTS
+	# grudaria no nome e quebraria o modo local em http://localhost:8180.
+	@dominio_publico not host localhost
+	header @dominio_publico Strict-Transport-Security "max-age=31536000"
 	# O Caddy sobrescreve X-Forwarded-For e X-Forwarded-Proto com os valores reais do visitante
 	# (o que vier do cliente é ignorado), e o nginx do "web" repassa esse protocolo à API.
 	reverse_proxy web:80 {

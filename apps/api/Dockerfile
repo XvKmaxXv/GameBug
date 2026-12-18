@@ -17,7 +17,7 @@ COPY packages/shared packages/shared
 COPY apps/api apps/api
 RUN pnpm --filter @gamebug/shared build \
  && pnpm --filter api build \
- && pnpm --filter api deploy --prod /out \
+ && pnpm --filter api deploy --legacy --prod /out \
  && cd /out && node node_modules/prisma/build/index.js generate
 
 FROM node:22-alpine AS runtime

@@ -1,7 +1,8 @@
+import { randomBytes, scryptSync } from "node:crypto";
 import type { INestApplication } from "@nestjs/common";
 import request from "supertest";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
-import { hashPassword } from "../../src/auth/passwords";
+import { hashPassword, verifyPassword } from "../../src/auth/passwords";
 import { CATALOG } from "../../src/bugs/catalog";
 import { draw } from "../../src/bugs/engine";
 import { PACKS } from "../../src/bugs/packs";
@@ -118,6 +119,32 @@ describe("POST /api/auth/login", () => {
       .send({ usuario: "ativa@exemplo.test", senha: "errada123" });
     expect(e.status).toBe(401);
     expect(e.body.detail).toBe(INVALIDO);
+  });
+
+  it("hash com o custo antigo (p=1) é regravado com o atual no login certo; no errado, não", async () => {
+    const sal = randomBytes(16);
+    const chave = scryptSync("segredo123", sal, 64, { N: 16384, r: 8, p: 1 });
+    const antigo = `scrypt$16384$8$1$${sal.toString("base64")}$${chave.toString("base64")}`;
+    await prisma.account.create({
+      data: {
+        email: "antiga@exemplo.test",
+        name: "Ana",
+        passwordHash: antigo,
+        status: "ativa",
+        activeBugs: [],
+      },
+    });
+    const errado = await request(server)
+      .post("/api/auth/login")
+      .send({ usuario: "antiga@exemplo.test", senha: "errada123" });
+    expect(errado.status).toBe(401);
+    const intacta = await prisma.account.findUniqueOrThrow({ where: { email: "antiga@exemplo.test" } });
+    expect(intacta.passwordHash).toBe(antigo);
+
+    await login(server, "antiga@exemplo.test", { senha: "segredo123" });
+    const conta = await prisma.account.findUniqueOrThrow({ where: { email: "antiga@exemplo.test" } });
+    expect(conta.passwordHash).toMatch(/^scrypt\$16384\$8\$5\$/);
+    expect(await verifyPassword("segredo123", conta.passwordHash)).toBe(true);
   });
 
   it("conta pendente com senha errada → 401, não 403", async () => {

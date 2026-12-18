@@ -24,7 +24,7 @@ export function ConfirmPage() {
     setEnviando(true);
     try {
       await apiPost("/auth/confirm", corpo);
-      navigate("/login?confirmado=1");
+      void navigate("/login?confirmado=1");
     } catch (e) {
       setErro(errorMessage(e));
     } finally {
