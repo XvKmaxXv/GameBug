@@ -9,7 +9,7 @@ import { CLOCK_EVENT } from "@/api/client";
 const TOLERANCIA_MS = 5_000;
 
 /**
- * Relê as consultas quando o relógio da sessão muda por fora (ex.: `POST /api/test/clock` numa suíte de
+ * Relê as consultas quando o relógio da sessão muda por fora (ex.: `POST /api/test/clock/advance` numa suíte de
  * API). Sem isso, o cache de 30 s mostraria pedidos, aluguéis e assinatura de antes do avanço.
  * A hora chega pelo `CLOCK_EVENT`, que o `apiFetch` dispara com o `agora` de `/auth/me` e do carrinho.
  */
