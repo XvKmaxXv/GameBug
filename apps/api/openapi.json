@@ -2466,6 +2466,7 @@
             "items": {
               "type": "integer"
             },
+            "maxItems": 30,
             "type": "array"
           }
         },

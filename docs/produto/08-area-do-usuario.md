@@ -132,25 +132,25 @@ Tags "Perfil" e "Lista de desejos" no Swagger. Toda rota daqui exige login (401 
 
 ### Mensagens e status de erro
 
-| Situação                                 | Status | Campo                  | Mensagem                                                            |
-| ---------------------------------------- | ------ | ---------------------- | ------------------------------------------------------------------- |
-| Nome de exibição fora de 2–40            | 422    | `nome_exibicao`        | "O nome de exibição precisa ter de 2 a 40 caracteres."              |
-| Bio acima de 160                         | 422    | `bio`                  | "A bio pode ter no máximo 160 caracteres."                          |
-| Preferência não booleana                 | 422    | `preferencias.<chave>` | "A preferência precisa ser true ou false."                          |
-| `preferencias` que não é objeto          | 422    | `preferencias`         | "As preferências precisam ser um objeto com valores true ou false." |
-| Sem arquivo                              | 422    | `arquivo`              | "Escolha uma imagem."                                               |
-| Arquivo acima de 1 MB                    | 422    | `arquivo`              | "A imagem deve ter no máximo 1 MB."                                 |
-| Arquivo que não é PNG/JPEG/WebP          | 422    | `arquivo`              | "Envie uma imagem PNG, JPEG ou WebP."                               |
-| Corpo acima de 10 MB                     | 413    | —                      | "O arquivo passa do limite de envio (10 MB)."                       |
-| `GET /api/profile/avatar` sem foto       | 404    | —                      | "Você não tem foto de perfil."                                      | 404 (sem foto) |
-| Jogo já comprado, ao adicionar à lista   | 409    | —                      | "Você já tem este jogo."                                            |
-| Jogo já na lista                         | 409    | —                      | "Este jogo já está na sua lista de desejos."                        |
-| Lista cheia                              | 409    | —                      | "Sua lista de desejos está cheia (30 jogos)."                       |
-| Jogo inexistente                         | 404    | —                      | "Jogo não encontrado."                                              |
-| `DELETE` de jogo fora da lista           | 404    | —                      | "Este jogo não está na sua lista de desejos."                       |
-| `PUT /order` com outro conjunto de jogos | 422    | `jogo_ids`             | "A lista enviada não corresponde à sua lista de desejos."           |
-| `ordem` do histórico inválida            | 422    | `ordem`                | "Ordem inválida: use data ou valor."                                |
-| `direcao` do histórico inválida          | 422    | `direcao`              | "Direção inválida: use desc ou asc."                                |
+| Situação                                                 | Status | Campo                  | Mensagem                                                            |
+| -------------------------------------------------------- | ------ | ---------------------- | ------------------------------------------------------------------- |
+| Nome de exibição fora de 2–40                            | 422    | `nome_exibicao`        | "O nome de exibição precisa ter de 2 a 40 caracteres."              |
+| Bio acima de 160                                         | 422    | `bio`                  | "A bio pode ter no máximo 160 caracteres."                          |
+| Preferência não booleana                                 | 422    | `preferencias.<chave>` | "A preferência precisa ser true ou false."                          |
+| `preferencias` que não é objeto                          | 422    | `preferencias`         | "As preferências precisam ser um objeto com valores true ou false." |
+| Sem arquivo                                              | 422    | `arquivo`              | "Escolha uma imagem."                                               |
+| Arquivo acima de 1 MB                                    | 422    | `arquivo`              | "A imagem deve ter no máximo 1 MB."                                 |
+| Arquivo que não é PNG/JPEG/WebP                          | 422    | `arquivo`              | "Envie uma imagem PNG, JPEG ou WebP."                               |
+| Corpo acima de 10 MB                                     | 413    | —                      | "O arquivo passa do limite de envio (10 MB)."                       |
+| `GET /api/profile/avatar` sem foto                       | 404    | —                      | "Você não tem foto de perfil."                                      | 404 (sem foto) |
+| Jogo já comprado, ao adicionar à lista                   | 409    | —                      | "Você já tem este jogo."                                            |
+| Jogo já na lista                                         | 409    | —                      | "Este jogo já está na sua lista de desejos."                        |
+| Lista cheia                                              | 409    | —                      | "Sua lista de desejos está cheia (30 jogos)."                       |
+| Jogo inexistente                                         | 404    | —                      | "Jogo não encontrado."                                              |
+| `DELETE` de jogo fora da lista                           | 404    | —                      | "Este jogo não está na sua lista de desejos."                       |
+| `PUT /order` com outro conjunto de jogos (ou mais de 30) | 422    | `jogo_ids`             | "A lista enviada não corresponde à sua lista de desejos."           |
+| `ordem` do histórico inválida                            | 422    | `ordem`                | "Ordem inválida: use data ou valor."                                |
+| `direcao` do histórico inválida                          | 422    | `direcao`              | "Direção inválida: use desc ou asc."                                |
 
 Nos 422, o `detail` é "Os dados enviados são inválidos." e a mensagem fixa da tabela vem em `errors[].mensagem`, com o `campo`. `jogo_id` não inteiro → 422 "jogo_id precisa ser um número inteiro". Sem login → 401.
 

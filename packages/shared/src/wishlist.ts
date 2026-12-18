@@ -2,6 +2,8 @@ import { z } from "zod";
 
 /** Máximo de jogos na lista de desejos. */
 export const WISHLIST_MAX = 30;
+/** `PUT /api/wishlist/order` com uma lista que não é a da sessão (outros jogos, outra contagem ou longa demais). */
+export const WISHLIST_ORDEM_DIFERENTE = "A lista enviada não corresponde à sua lista de desejos.";
 
 const jogoId = z
   .number({
@@ -30,9 +32,12 @@ export const addWishlistSchema = z.object({ jogo_id: jogoId });
 export type AddWishlist = z.infer<typeof addWishlistSchema>;
 
 export const reorderWishlistSchema = z.object({
-  jogo_ids: z.array(jogoId, {
-    required_error: "jogo_ids é obrigatório",
-    invalid_type_error: "jogo_ids precisa ser uma lista de números inteiros",
-  }),
+  // Nenhuma lista passa de WISHLIST_MAX (o limite vale até com jogo repetido): uma maior nunca é a da sessão.
+  jogo_ids: z
+    .array(jogoId, {
+      required_error: "jogo_ids é obrigatório",
+      invalid_type_error: "jogo_ids precisa ser uma lista de números inteiros",
+    })
+    .max(WISHLIST_MAX, WISHLIST_ORDEM_DIFERENTE),
 });
 export type ReorderWishlist = z.infer<typeof reorderWishlistSchema>;
