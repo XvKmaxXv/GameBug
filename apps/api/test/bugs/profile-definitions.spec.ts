@@ -68,6 +68,4 @@ describe("bugs da área do usuário", () => {
   it("pacote profile = os 12", () => {
     expect([...PACKS.profile].sort()).toEqual(PROFILE_BUGS.map((b) => b.code).sort());
   });
-
-  it("o catálogo sorteável tem 74", () => expect(CATALOG.drawableCodes()).toHaveLength(74));
 });

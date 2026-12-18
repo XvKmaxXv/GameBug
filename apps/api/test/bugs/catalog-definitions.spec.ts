@@ -68,7 +68,15 @@ describe("bugs do catálogo", () => {
     expect([...PACKS.flaky].sort()).toEqual(["CAT_AVALIACAO_DUPLICADA", "CAT_LISTA_FALHA_INTERMITENTE"]);
   });
 
-  it("drawableCodes tem 74", () => expect(CATALOG.drawableCodes()).toHaveLength(74));
+  // A contagem do catálogo sorteável fica só aqui (antes repetida em cada spec de área).
+  it("drawableCodes tem 74: todos os bugs de escopo sessão", () => {
+    const sessao = CATALOG.all()
+      .filter((b) => b.scope === "sessao")
+      .map((b) => b.code)
+      .sort();
+    expect([...CATALOG.drawableCodes()].sort()).toEqual(sessao);
+    expect(sessao).toHaveLength(74);
+  });
 
   it("cada CHAOS_SEEDS sorteia o seu bug com 5 bugs por login", () => {
     for (const [codigo, seed] of Object.entries(CHAOS_SEEDS)) {

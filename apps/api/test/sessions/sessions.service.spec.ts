@@ -154,7 +154,7 @@ describe("SessionsService com o catálogo real", () => {
   afterAll(async () => app.close());
   beforeEach(async () => truncateAll(app.get(PrismaService)));
 
-  it("chaos_user com catálogo real sorteia 5 dos 26 bugs de sessão", async () => {
+  it("chaos_user com catálogo real sorteia 5 dos bugs de sessão", async () => {
     const s = await app.get(SessionsService).create("chaos_user", "qualquer");
     expect(s.activeBugs).toHaveLength(5);
     expect(s.activeBugs).toEqual(draw("qualquer", CATALOG.drawableCodes(), 5));
