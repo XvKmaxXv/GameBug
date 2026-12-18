@@ -5,6 +5,7 @@ import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { z } from "zod";
 import { ApiError } from "@/api/client";
 import { useAuth } from "@/auth/AuthProvider";
+import { inputClass } from "@/components/Field";
 import { Button } from "@/components/ui/button";
 import { t } from "@/i18n/pt-BR";
 import { SessionNotice } from "@/presentation/SessionNotice";
@@ -47,9 +48,6 @@ function destinoSeguro(volta: string | null): string {
   }
   return url.origin === window.location.origin ? `${url.pathname}${url.search}${url.hash}` : "/";
 }
-
-export const inputClass =
-  "w-full rounded-md border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-slate-100 focus:border-violet-400 focus:outline-none";
 
 export function LoginPage() {
   const { login } = useAuth();

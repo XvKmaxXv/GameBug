@@ -6,7 +6,7 @@ import { Navigate, useLocation, useSearchParams } from "react-router-dom";
 import { errorMessage } from "@/api/errors";
 import { Button } from "@/components/ui/button";
 import { t } from "@/i18n/pt-BR";
-import { inputClass } from "@/pages/LoginPage";
+import { inputClass } from "@/components/Field";
 import { useAdminAuth } from "../AdminAuthProvider";
 
 /** Só telas do admin: "/admin/...", nunca "//outro-site", "https://..." nem telas do site. */
