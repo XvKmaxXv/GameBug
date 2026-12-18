@@ -57,7 +57,7 @@ A quarta preferência, `perfil_publico` (padrão desligada), é a do cartão do 
 
 - "Enviar foto" abre o seletor de arquivo (`accept="image/png,image/jpeg,image/webp"`, com rótulo).
 - Aceita **PNG, JPEG ou WebP**, reconhecidos pela **assinatura do conteúdo** (não pela extensão nem pelo tipo informado), de até **1 MB** (1.048.576 bytes). O tamanho é conferido antes do tipo.
-- **Teto do envio: 10 MB** (10.485.760 bytes). Acima disso, a API responde **413**. O nginx do Docker aceita corpos de até 11 MB, para o 413 vir da API.
+- **Teto do envio: 10 MB** (10.485.760 bytes). Acima disso, a API responde **413**. O nginx do Docker aceita corpos de até 11 MB, para o 413 vir da API; acima disso, ele mesmo responde o 413 com a mesma mensagem, em Problem Details.
 - Durante o envio, a tela mostra uma prévia e "Enviando...". Sucesso: a foto aparece no perfil e no menu do usuário.
 - "Remover foto" volta às iniciais do nome de exibição.
 
