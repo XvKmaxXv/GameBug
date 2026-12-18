@@ -6,7 +6,7 @@ import { afterEach, describe, expect, test, vi } from "vitest";
 import { jogo, ligarVariacoes, logado, renderComAuth } from "@/catalog/test-utils";
 import { cart } from "@/commerce/test-cart";
 import { DATE_ORDER, LIST_QUIET } from "@/presentation/ids";
-import { mockApi, problem } from "@/test/api";
+import { mockApi, problem, semRespostaUmaVez } from "@/test/api";
 import { LibraryPage, normalizeSearch } from "./LibraryPage";
 
 function JogarFalso() {
@@ -42,6 +42,28 @@ afterEach(() => {
 });
 
 describe("LibraryPage", () => {
+  test("sem resposta da API: alerta com Tentar novamente, que carrega a biblioteca", async () => {
+    const f = mockApi({
+      "GET /library": {
+        status: 200,
+        body: {
+          comprados: [
+            { jogo_id: 1, slug: "estrela", nome: "Estrela", comprado_em: "2026-01-10T12:00:00.000Z" },
+          ],
+          alugados: [],
+          do_plano: { acesso: false, jogos: [] },
+        },
+      },
+    });
+    semRespostaUmaVez(f, "/api/library");
+    abrir();
+    const alerta = await screen.findByRole("alert");
+    expect(alerta).toHaveTextContent("Não foi possível carregar a biblioteca.");
+    await userEvent.click(within(alerta).getByRole("button", { name: "Tentar novamente" }));
+    expect(await screen.findByRole("link", { name: /Estrela/ })).toBeInTheDocument();
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
   test("biblioteca lista e vazia", async () => {
     mockApi({
       "GET /library": {
