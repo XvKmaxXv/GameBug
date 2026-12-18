@@ -144,7 +144,7 @@ describe("Header", () => {
   });
 
   test("celular: a gaveta fechada não aponta para id inexistente; aberta lista tudo sem submenu", async () => {
-    renderHeader({ status: "logado", me: ME }, true);
+    const auth = renderHeader({ status: "logado", me: ME }, true);
     const toggle = screen.getByRole("button", { name: "Abrir menu" });
     expect(toggle).not.toHaveAttribute("aria-controls");
     await userEvent.click(toggle);
@@ -168,5 +168,6 @@ describe("Header", () => {
       expect(within(gaveta).getByRole("link", { name: nome })).toBeInTheDocument();
     }
     await userEvent.click(within(gaveta).getByTestId("header-sair"));
+    expect(auth.logout).toHaveBeenCalledTimes(1);
   });
 });
