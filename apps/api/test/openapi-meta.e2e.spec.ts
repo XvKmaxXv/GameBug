@@ -82,6 +82,39 @@ describe("Swagger, ReDoc e OpenAPI", () => {
     }
   });
 
+  it("toda rota com security documenta o 401, e todo 401 vem com security (menos login e refresh)", () => {
+    // Login e refresh respondem 401 por credencial ou cookie inválido, sem exigir o token de acesso.
+    const semToken = new Set(["post /api/auth/login", "post /api/auth/refresh"]);
+    const faltas: string[] = [];
+    for (const [path, ops] of Object.entries(schema.paths)) {
+      for (const [method, op] of Object.entries(ops)) {
+        const rota = `${method} ${path}`;
+        const tem401 = "401" in (op.responses ?? {});
+        if (op.security && !tem401) faltas.push(`${rota}: security sem 401`);
+        if (tem401 && !op.security && !semToken.has(rota)) faltas.push(`${rota}: 401 sem security`);
+      }
+    }
+    expect(faltas).toEqual([]);
+  });
+
+  it("toda resposta 2xx em JSON tem exemplo no próprio conteúdo da resposta", () => {
+    type Conteudo = { example?: unknown; examples?: unknown; schema?: { example?: unknown } };
+    const faltas: string[] = [];
+    for (const [path, ops] of Object.entries(schema.paths)) {
+      for (const [method, op] of Object.entries(ops)) {
+        for (const [st, r] of Object.entries(op.responses ?? {})) {
+          const content = (r as { content?: Record<string, Conteudo> }).content;
+          if (!st.startsWith("2") || !content) continue;
+          for (const [tipo, c] of Object.entries(content)) {
+            if (tipo.includes("json") && !c.example && !c.examples && !c.schema?.example)
+              faltas.push(`${method} ${path} ${st}`);
+          }
+        }
+      }
+    }
+    expect(faltas).toEqual([]);
+  });
+
   it("rotas da Etapa 1 documentadas, com exemplos, e as protegidas com security", () => {
     const rotas: [string, string, boolean][] = [
       ["post", "/api/auth/login", false],
