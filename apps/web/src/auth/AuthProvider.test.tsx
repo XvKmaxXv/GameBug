@@ -227,6 +227,33 @@ describe("AuthProvider", () => {
     localStorage.clear();
   });
 
+  test.each(["/cadastro", "/esqueci-senha", "/redefinir-senha", "/confirmar"])(
+    "abrir %s com as flags de uma sessão morta não mostra o aviso, como no /login",
+    async (rota) => {
+      localStorage.clear();
+      saveFlags({ nonce: "n1", tokens: ["aaaaaaaaaaaaaaaa"] });
+      mockApi({
+        "GET /auth/me": { status: 401, body: PROBLEMA },
+        "POST /auth/refresh": { status: 401, body: PROBLEMA },
+      });
+      render(
+        <MemoryRouter
+          initialEntries={[rota]}
+          future={{ v7_startTransition: true, v7_relativeSplatPath: true }}
+        >
+          <AuthProvider>
+            <Routes>
+              <Route path="*" element={<Onde />} />
+            </Routes>
+          </AuthProvider>
+        </MemoryRouter>,
+      );
+      await new Promise((r) => setTimeout(r, 50));
+      expect(screen.getByTestId("onde")).toHaveTextContent(new RegExp(`^${rota}$`));
+      localStorage.clear();
+    },
+  );
+
   test("abrir /login sem nunca ter entrado não mostra o aviso", async () => {
     localStorage.clear();
     mockApi({
