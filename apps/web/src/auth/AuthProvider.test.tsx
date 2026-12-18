@@ -304,4 +304,43 @@ describe("AuthProvider", () => {
     await vi.waitFor(() => expect(loadFlags()).toEqual({ nonce: "n9", tokens: ["bbbbbbbbbbbbbbbb"] }));
     localStorage.clear();
   });
+
+  test("recarregar com erro de rede ou 5xx mantém a pessoa logada", async () => {
+    let falha: "rede" | "500" | null = null;
+    const fetchMock = mockApi({
+      "GET /auth/me": () => (falha === "500" ? { status: 500, body: {} } : { status: 200, body: ME }),
+    });
+    const base = fetchMock.getMockImplementation()!;
+    fetchMock.mockImplementation(async (u: string, init: RequestInit = {}) => {
+      if (u === "/api/auth/me" && falha === "rede") throw new TypeError("Failed to fetch");
+      return base(u, init);
+    });
+    saveFlags({ nonce: "n", tokens: [] });
+    function Painel() {
+      const { status, recarregar } = useAuth();
+      return (
+        <>
+          <p>status {status}</p>
+          <button type="button" onClick={() => void recarregar?.().catch(() => undefined)}>
+            Recarregar
+          </button>
+        </>
+      );
+    }
+    render(
+      <MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
+        <AuthProvider>
+          <Painel />
+        </AuthProvider>
+      </MemoryRouter>,
+    );
+    await screen.findByText("status logado");
+    falha = "rede";
+    await userEvent.click(screen.getByRole("button", { name: "Recarregar" }));
+    expect(screen.getByText("status logado")).toBeInTheDocument();
+    falha = "500";
+    await userEvent.click(screen.getByRole("button", { name: "Recarregar" }));
+    expect(screen.getByText("status logado")).toBeInTheDocument();
+    localStorage.clear();
+  });
 });

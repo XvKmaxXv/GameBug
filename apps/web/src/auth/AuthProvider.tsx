@@ -10,7 +10,7 @@ import {
   useState,
 } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
-import { apiFetch, apiPost, SESSION_EXPIRED_EVENT } from "@/api/client";
+import { ApiError, apiFetch, apiPost, SESSION_EXPIRED_EVENT } from "@/api/client";
 import {
   clearFlags,
   expiryNotified,
@@ -68,7 +68,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       }
       setMe(dados);
       setStatus("logado");
-    } catch {
+    } catch (e) {
+      // Quem já estava logado só sai com um 401: sem resposta ou com 5xx, a sessão pode estar viva.
+      if (statusRef.current === "logado" && !(e instanceof ApiError && e.status === 401)) return;
       setMe(null);
       setStatus("anonimo");
     }
