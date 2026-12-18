@@ -204,6 +204,54 @@ function suite(nome: string, env: Record<string, string>, ligado: boolean) {
       expect(pagos).toHaveLength(ligado ? 3 : 2);
     });
 
+    if (ligado) {
+      it("CHK_PAGAMENTO_DUPLICADO sozinho na sessão: o clique duplo paga duas vezes, com o UMAVEZ nos dois", async () => {
+        // Sem os outros bugs do pacote (o CHK_UMAVEZ_REUTILIZAVEL, o CHK_STATUS_201_VIRA_200...): a duplicata
+        // pula as conferências do carrinho por conta própria.
+        const b = await login(server, "checkout_bug_user");
+        await prisma.testSession.update({
+          where: { id: b.sessionId },
+          data: { activeBugs: ["CHK_PAGAMENTO_DUPLICADO"] },
+        });
+        const bug = cliente(b.accessToken, b.sessionId);
+        await bug.add(VALE);
+        expect((await bug.pagar()).status).toBe(201);
+        await bug.add(ESTRELA);
+        expect((await bug.coupon("UMAVEZ")).status).toBe(200);
+        // Clique duplo: os dois envios levam o mesmo corpo (o total que a tela mostrou), com chaves diferentes.
+        const total = (await bug.cart()).body.total as number;
+        expect(total).toBe(85);
+        const envio = () =>
+          request(server)
+            .post("/api/checkout")
+            .set("Authorization", `Bearer ${b.accessToken}`)
+            .set("Idempotency-Key", randomUUID())
+            .send({
+              comprador: { nome: "Ana Teste", cpf: "529.982.247-25", email: "ana@exemplo.test" },
+              pagamento: {
+                tipo: "cartao",
+                numero: "4111 1111 1111 1111",
+                nome: "ANA TESTE",
+                validade: "12/30",
+                cvv: "123",
+                parcelas: 1,
+              },
+              total_esperado: total,
+            });
+        const b1 = await envio();
+        const b2 = await envio();
+        expect(b1.status, b1.text).toBe(201);
+        expect(b2.status, b2.text).toBe(201);
+        expect(b2.body.id).not.toBe(b1.body.id);
+        expect(b2.body).toMatchObject({ status: "pago", cupom: "UMAVEZ", total: 85, itens: b1.body.itens });
+        // Fora da janela, um 3º envio acha o carrinho vazio.
+        relogio.t += 3001;
+        const b3 = await envio();
+        expect(b3.status).toBe(409);
+        expect(b3.body.detail).toBe("Seu carrinho está vazio.");
+      });
+    }
+
     it(`CHK_PAGAMENTO_DUPLICADO ${ligado ? "ligado" : "desligado"}: depois de 3 s o carrinho esvazia`, async () => {
       const { bug } = await usuarios();
       await bug.add(VALE);
