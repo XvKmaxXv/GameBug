@@ -105,12 +105,17 @@ describe("admin: catálogo de bugs e prévia do chaos_user", () => {
       });
       expect(r.body.surpresas.length).toBeGreaterThan(0);
       expect(sessao.incidents).toHaveLength(r.body.surpresas.length);
-      sessao.incidents.forEach((inc, i) => {
-        const s = r.body.surpresas[i];
-        expect(inc.tipo).toBe(s.tipo);
-        const inicio = (inc.inicio.getTime() - sessao.startedAt.getTime()) / 1000;
-        expect(Math.abs(inicio - s.inicio_segundos)).toBeLessThan(2);
-      });
+      // Pareia sem depender da ordem: cada surpresa casa com uma gravada (mesmo tipo e início), uma vez só.
+      const livres = sessao.incidents.map((inc) => ({
+        tipo: inc.tipo,
+        inicio: (inc.inicio.getTime() - sessao.startedAt.getTime()) / 1000,
+      }));
+      for (const s of r.body.surpresas as { tipo: string; inicio_segundos: number }[]) {
+        const i = livres.findIndex((g) => g.tipo === s.tipo && Math.abs(g.inicio - s.inicio_segundos) < 2);
+        expect(i, `surpresa ${s.tipo} em ${s.inicio_segundos} s sem par gravado`).toBeGreaterThanOrEqual(0);
+        livres.splice(i, 1);
+      }
+      expect(livres).toEqual([]);
     });
 
     it("seed ausente ou fora do formato dá 422", async () => {
