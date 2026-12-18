@@ -29,7 +29,7 @@ export function RegisterPage() {
     setErro(null);
     try {
       const r = await apiPost<{ email: string }>("/auth/register", { nome, email, senha });
-      navigate(`/confirmar?email=${encodeURIComponent(r.email)}`);
+      void navigate(`/confirmar?email=${encodeURIComponent(r.email)}`);
     } catch (e) {
       const porCampo = fieldErrors(e);
       for (const campo of ["nome", "email", "senha"] as const) {

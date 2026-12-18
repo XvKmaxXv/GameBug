@@ -26,7 +26,7 @@ function arvore(auth: Partial<AuthValue>, client: QueryClient) {
   return (
     <QueryClientProvider client={client}>
       <AuthContext.Provider value={value}>
-        <MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
+        <MemoryRouter>
           <ComNotificacoes>
             <UltimoIncidente />
             <Contagem />

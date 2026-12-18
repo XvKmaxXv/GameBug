@@ -40,7 +40,7 @@ export function WishlistButton({ jogo }: { jogo: GameDetail }) {
         type="button"
         variant="outline"
         aria-pressed="false"
-        onClick={() => navigate(`/login?volta=${encodeURIComponent(`/jogos/${jogo.slug}`)}`)}
+        onClick={() => void navigate(`/login?volta=${encodeURIComponent(`/jogos/${jogo.slug}`)}`)}
       >
         {t.desejos.adicionar}
       </Button>

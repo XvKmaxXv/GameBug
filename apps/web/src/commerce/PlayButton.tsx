@@ -15,7 +15,7 @@ export function PlayButton({
   const navigate = useNavigate();
   return (
     <div className={`flex flex-col gap-1 ${className}`}>
-      <Button type="button" disabled={desativado} onClick={() => navigate(`/jogar/${slug}`)}>
+      <Button type="button" disabled={desativado} onClick={() => void navigate(`/jogar/${slug}`)}>
         {t.biblioteca.jogar}
       </Button>
     </div>

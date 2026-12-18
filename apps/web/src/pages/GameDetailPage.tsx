@@ -398,7 +398,7 @@ function BotaoParaLogin({
       aria-disabled={sessaoCarregando || undefined}
       className="aria-disabled:pointer-events-none aria-disabled:opacity-50"
       onClick={() => {
-        if (!sessaoCarregando) navigate(`/login?volta=${encodeURIComponent(`/jogos/${jogo.slug}`)}`);
+        if (!sessaoCarregando) void navigate(`/login?volta=${encodeURIComponent(`/jogos/${jogo.slug}`)}`);
       }}
     >
       {rotulo}

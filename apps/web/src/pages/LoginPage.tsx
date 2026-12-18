@@ -67,7 +67,7 @@ export function LoginPage() {
     setErro(null);
     try {
       await login(dados.usuario, dados.senha, dados.seed || undefined);
-      navigate(destinoSeguro(params.get("volta")), { replace: true });
+      void navigate(destinoSeguro(params.get("volta")), { replace: true });
     } catch (e) {
       setErro(e instanceof ApiError ? e.problem.detail || e.message : t.login.erroInesperado);
     }

@@ -120,7 +120,7 @@ describe("PlayPage", () => {
     function Ir() {
       const navigate = useNavigate();
       return (
-        <button type="button" onClick={() => navigate("/jogar/arena-de-gelo")}>
+        <button type="button" onClick={() => void navigate("/jogar/arena-de-gelo")}>
           Ir para Arena
         </button>
       );
