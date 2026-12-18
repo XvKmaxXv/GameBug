@@ -96,13 +96,21 @@ describe("limpeza de contas pendentes e e-mails antigos", () => {
     await prisma.cartItem.create({
       data: { sessionId: velha.id, gameId: 3, addedAt: agora },
     });
+    // A sessão de 6 dias também tem dados: eles precisam sobreviver.
+    await prisma.cartItem.create({ data: { sessionId: nova.id, gameId: 5, addedAt: agora } });
+    await prisma.wishlistItem.create({
+      data: { sessionId: nova.id, gameId: 8, posicao: 1, adicionadoEm: agora },
+    });
 
     const r = await app.get(CleanupService).run(agora);
 
     expect(r.sessoes).toBe(2);
     expect((await prisma.testSession.findMany()).map((s) => s.id)).toEqual([nova.id]);
     expect(await prisma.account.count({ where: { id: conta.id } })).toBe(1);
-    expect(await prisma.cartItem.count()).toBe(0);
+    expect((await prisma.cartItem.findMany()).map((i) => [i.sessionId, i.gameId])).toEqual([[nova.id, 5]]);
+    expect((await prisma.wishlistItem.findMany()).map((i) => [i.sessionId, i.gameId])).toEqual([
+      [nova.id, 8],
+    ]);
     expect(await prisma.order.count()).toBe(0);
   });
 
