@@ -17,6 +17,7 @@ import { Bell } from "@/realtime/Bell";
 import { currentAvatarVersion } from "@/profile/api";
 import { t } from "@/i18n/pt-BR";
 import { cn } from "@/lib/utils";
+import { Logo } from "./Logo";
 
 const linksBase = [
   { to: "/", label: t.nav.inicio, end: true, testid: undefined },
@@ -151,10 +152,8 @@ export function Header() {
   return (
     <header className="border-b border-slate-800 bg-slate-950/90 backdrop-blur">
       <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-4">
-        <Link to="/" className="text-xl font-bold tracking-tight text-white">
-          <span aria-hidden="true" className="mr-2 text-violet-400">
-            ◆
-          </span>
+        <Link to="/" className="flex items-center gap-2 text-xl font-bold tracking-tight text-white">
+          <Logo className="h-8 w-8" />
           {t.app.nome}
         </Link>
 
