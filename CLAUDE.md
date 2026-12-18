@@ -2,13 +2,13 @@
 
 ## 1. O que é este projeto
 
-O **GameBug é um ambiente de treino para QA**. Não é uma loja de jogos de verdade. O site é o **alvo** dos testes: é onde o Matheus (e no futuro outras pessoas) pratica testes manuais, automação de interface (Playwright) e testes de API. O resto do código deve ser lido com isso em mente.
+O **GameBug é um ambiente de treino para QA**. Não é uma loja de jogos de verdade. O site é o **alvo** dos testes: é onde o Matheus (e no futuro outras pessoas) pratica testes manuais, automação de interface e testes de API, com a ferramenta de testes de sua preferência (Playwright, Cypress, Selenium ou outra). O resto do código deve ser lido com isso em mente.
 
 Regras para quem constrói (inclusive o Claude Code):
 
 1. **Os bugs são intencionais.** Nunca "corrija" um bug do catálogo, nunca remova um bug por achar que é erro e nunca deixe o código mais "limpo" apagando um desvio proposital. Na dúvida, pergunte.
 2. **O `qa_user` e a documentação oficial são a verdade.** O comportamento sem bugs precisa ser impecável, porque é o oráculo contra o qual os testes comparam.
-3. **Este repositório não contém a suíte de treino.** Os testes de interface e de API do produto são escritos pelo Matheus, num repositório separado. Aqui só entram **testes internos de construção** (motor de bugs, seed, relógio, isolamento, comportamento do `qa_user`). Não escreva aqui uma suíte Playwright do produto.
+3. **Este repositório não contém a suíte de treino.** Os testes de interface e de API do produto são escritos pelo Matheus, num repositório separado. Aqui só entram **testes internos de construção** (motor de bugs, seed, relógio, isolamento, comportamento do `qa_user`). Não escreva aqui uma suíte de testes do produto, seja qual for a ferramenta.
 4. **Facilitar o teste não é o objetivo; ser testável como um site real é.** Não adicione atalhos, IDs ou pistas além do que o design define (`data-testid` só nas telas marcadas para isso; nada que denuncie bugs ativos).
 5. **O propósito fica explícito no código.** O `README` abre explicando que é um ambiente de treino para QA, e o módulo `apps/api/src/bugs` tem um aviso de que os desvios são propositais.
 6. **O propósito fica explícito no site.** Aviso fixo no rodapé (e na tela de login): "Ambiente de treino para QA: jogos, pagamentos e dados fictícios. Não use dados reais."

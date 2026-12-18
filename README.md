@@ -1,6 +1,6 @@
 # GameBug
 
-> **Ambiente de treino para QA.** O GameBug é um site de jogos **fictício**, feito para praticar testes manuais, automação de interface (Playwright) e testes de API. Jogos, pagamentos e dados são fictícios: **não use dados reais**. Os bugs do site são plantados de propósito.
+> **Ambiente de treino para QA.** O GameBug é um site de jogos **fictício**, feito para praticar testes manuais, automação de interface e testes de API, com a ferramenta de testes de sua preferência. Jogos, pagamentos e dados são fictícios: **não use dados reais**. Os bugs do site são plantados de propósito.
 
 ## Pré-requisitos
 

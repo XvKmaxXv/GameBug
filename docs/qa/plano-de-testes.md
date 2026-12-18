@@ -119,15 +119,15 @@ Regras práticas:
 
 A maior parte das regras é provada pela API, que é rápida e estável; a interface cobre as jornadas críticas e o que só existe na tela. Antes de automatizar, cada área passa por exploração manual: é ali que você aprende o produto e acha os primeiros defeitos.
 
-| Nível               | O que cobre                                                                                         | Ferramenta                                    | Volume esperado        |
-| ------------------- | --------------------------------------------------------------------------------------------------- | --------------------------------------------- | ---------------------- |
-| Exploratório manual | Cada área, sessões de 60 a 90 min com um objetivo (charter), com `qa_user` e com o suspeito da área | Navegador + DevTools                          | 2 a 3 sessões por área |
-| Casos manuais       | Critérios de aceite da documentação, um caso por critério, mais bordas                              | Planilha ou gestão de testes                  | 150 a 250 casos        |
-| API                 | Regras de negócio, validações (422), permissões (401/403/404), contrato, isolamento entre sessões   | Playwright (`request`) + validação de esquema | A maior suíte          |
-| Interface (E2E)     | Jornadas ponta a ponta, mensagens na tela, estados de carregamento e erro, celular                  | Playwright                                    | 30 a 60 testes         |
-| Acessibilidade      | Teclado, foco, nomes acessíveis, anúncios de erro                                                   | axe-core + teclado manual                     | Telas principais       |
-| Visual              | Layout, sobreposição, cortes, celular                                                               | Comparação de screenshots do Playwright       | Catálogo e telas-chave |
-| Resiliência         | Comportamento durante quedas, manutenção, lentidão e conexão cortada; idempotência do checkout      | Incidentes de teste + Playwright              | Uma suíte própria      |
+| Nível               | O que cobre                                                                                         | Ferramenta                                                | Volume esperado        |
+| ------------------- | --------------------------------------------------------------------------------------------------- | --------------------------------------------------------- | ---------------------- |
+| Exploratório manual | Cada área, sessões de 60 a 90 min com um objetivo (charter), com `qa_user` e com o suspeito da área | Navegador + DevTools                                      | 2 a 3 sessões por área |
+| Casos manuais       | Critérios de aceite da documentação, um caso por critério, mais bordas                              | Planilha ou gestão de testes                              | 150 a 250 casos        |
+| API                 | Regras de negócio, validações (422), permissões (401/403/404), contrato, isolamento entre sessões   | Ferramenta de API da sua escolha + validação de esquema   | A maior suíte          |
+| Interface (E2E)     | Jornadas ponta a ponta, mensagens na tela, estados de carregamento e erro, celular                  | Ferramenta de automação de interface da sua escolha       | 30 a 60 testes         |
+| Acessibilidade      | Teclado, foco, nomes acessíveis, anúncios de erro                                                   | axe-core + teclado manual                                 | Telas principais       |
+| Visual              | Layout, sobreposição, cortes, celular                                                               | Comparação de screenshots (da ferramenta ou de um plugin) | Catálogo e telas-chave |
+| Resiliência         | Comportamento durante quedas, manutenção, lentidão e conexão cortada; idempotência do checkout      | Incidentes de teste + automação de interface              | Uma suíte própria      |
 
 **Prioridade por risco.** Comece pelo que mexe com dinheiro e acesso; termine pelo que é aparência.
 
@@ -142,29 +142,29 @@ Fora do escopo: carga e estresse (o site é de treino, não tem meta de capacida
 
 ## Repositório de testes
 
-Os testes moram num repositório próprio, `gamebug-tests`, separado do site. A stack recomendada é Playwright com TypeScript: uma única ferramenta cobre API e interface, com relatório HTML, rastreamento (trace) e execução em paralelo.
+Os testes moram num repositório próprio, `gamebug-tests`, separado do site. A ferramenta é de sua preferência: o GameBug é um site comum (React + API REST) e funciona com qualquer ferramenta de automação web e de API, como Playwright, Cypress, WebdriverIO, Selenium, Robot Framework, Postman/Newman ou REST Assured. Vale preferir uma que cubra API e interface na mesma suíte, com relatório HTML, registro das falhas (trace, vídeo ou prints) e execução em paralelo. Os exemplos deste documento citam Playwright e Cypress só como referência; o método vale para qualquer uma.
 
-| Peça                         | Escolha                                                              |
-| ---------------------------- | -------------------------------------------------------------------- |
-| Linguagem                    | TypeScript                                                           |
-| Testes de API e de interface | `@playwright/test` (`request` para API, `page` para tela)            |
-| Validação de contrato        | Esquemas gerados de `/api/openapi.json` (por exemplo, com `ajv`)     |
-| Acessibilidade               | `@axe-core/playwright`                                               |
-| Dados                        | Fábricas (`factories/`) que criam e-mails únicos e cenários pela API |
-| Configuração                 | `.env` com `BASE_URL=http://127.0.0.1:8180`                          |
+| Peça                         | Escolha                                                                                              |
+| ---------------------------- | ---------------------------------------------------------------------------------------------------- |
+| Linguagem                    | A da ferramenta escolhida (TypeScript, JavaScript, Python, Java...)                                  |
+| Testes de API e de interface | A ferramenta escolhida (ex.: `request` e `page` no Playwright, `cy.request` e `cy.visit` no Cypress) |
+| Validação de contrato        | Esquemas gerados de `/api/openapi.json` (por exemplo, com `ajv`)                                     |
+| Acessibilidade               | axe-core pela integração da ferramenta (`@axe-core/playwright`, `cypress-axe`...)                    |
+| Dados                        | Fábricas (`factories/`) que criam e-mails únicos e cenários pela API                                 |
+| Configuração                 | `.env` com `BASE_URL=http://127.0.0.1:8180`                                                          |
 
 Estrutura de pastas sugerida:
 
 ```
 gamebug-tests/
-  api/            # um arquivo por área: auth.spec.ts, checkout.spec.ts...
+  api/            # um arquivo por área: auth, checkout...
   e2e/            # jornadas de tela
   pages/          # page objects (uma classe por tela)
   clients/        # chamadas de API reutilizáveis (login, reset, relógio)
   fixtures/       # login por usuário, reset antes de cada teste
   factories/      # dados únicos (e-mails, carrinhos)
   schemas/        # esquemas tirados do OpenAPI
-  playwright.config.ts
+  <configuração da ferramenta>
 ```
 
 Cada teste faz o próprio login (sessão nova), começa com reset e não depende de outro teste.
@@ -241,10 +241,10 @@ Um defeito por relatório, sempre com: a conta e a seed usadas, o resultado com 
 
 ### Localizadores
 
-- Prefira o que o usuário enxerga: `getByRole` com o nome acessível, `getByLabel` para campos, `getByText` para mensagens. Se o teste não acha um botão pelo papel e pelo nome, isso já pode ser defeito de acessibilidade.
+- Prefira o que o usuário enxerga: o papel com o nome acessível, o rótulo dos campos, o texto das mensagens (`getByRole`, `getByLabel` e `getByText` no Playwright e na Testing Library; `cy.findByRole` com `@testing-library/cypress`). Se o teste não acha um botão pelo papel e pelo nome, isso já pode ser defeito de acessibilidade.
 - O site só tem `data-testid` nas telas em que o design previu. Não conte com eles em toda parte; nunca use classes CSS nem caminhos XPath longos.
-- Dentro do cartão do jogador (Shadow DOM aberto), os localizadores do Playwright entram na sombra sozinhos.
-- O minijogo roda num iframe: use `page.frameLocator('iframe[title^="Jogo:"]')`.
+- Dentro do cartão do jogador (Shadow DOM aberto), veja como a sua ferramenta entra na sombra: o Playwright entra sozinho; no Cypress, use `.shadow()` ou `includeShadowDom: true`; no Selenium, `getShadowRoot()`.
+- O minijogo roda num iframe do mesmo domínio (`iframe[title^="Jogo:"]`): `page.frameLocator(...)` no Playwright, `.its("0.contentDocument.body")` ou o plugin `cypress-iframe` no Cypress, `switchTo().frame(...)` no Selenium.
 
 ### Dados e independência
 
@@ -253,6 +253,8 @@ Um defeito por relatório, sempre com: a conta e a seed usadas, o resultado com 
 - Monte o cenário pela API (carrinho, pedido, assinatura, relógio) e use a tela só para o que está sendo testado.
 - E-mails de cadastro únicos por teste, como `qa+<timestamp>-<aleatório>@exemplo.test`.
 - Nenhum teste depende da ordem ou do resultado de outro.
+
+Exemplo de login pela API seguido de reset, que vale como fixture ou comando reutilizável. Em Playwright:
 
 ```ts
 // fixtures/sessao.ts
@@ -272,24 +274,37 @@ export const test = base.extend<{ logarComo: (usuario: string) => Promise<void> 
 });
 ```
 
+O mesmo em Cypress:
+
+```js
+// cypress/support/commands.js
+Cypress.Commands.add("logarComo", (usuario) => {
+  // o cy.request grava os cookies no navegador do teste
+  cy.request("POST", "/api/auth/login", { usuario, senha: Cypress.env("SENHA_TESTE") })
+    .its("status")
+    .should("eq", 200);
+  cy.request("POST", "/api/test/reset");
+});
+```
+
 ### Tempo
 
 - Para regras de data, avance o relógio (`POST /api/test/clock/advance`) em vez de esperar. Prazos da sessão: `"afeta_login": true`. Prazos de e-mail: o relógio da conta.
 - Nunca calcule a data esperada com o relógio da sua máquina: leia `agora` em `GET /api/test/clock` e calcule a partir dele, no horário de Brasília.
-- Rode a suíte também com outro fuso (`timezoneId` no `playwright.config.ts`).
+- Rode a suíte também com outro fuso no navegador (`timezoneId` no Playwright; nas outras ferramentas, a variável de ambiente `TZ` ao abrir o navegador).
 
 ### Esperas
 
-- Use as esperas automáticas do Playwright e asserções que repetem (`expect(locator).toHaveText`, `expect.poll`). Nunca `waitForTimeout` fixo.
-- A busca do catálogo dispara 300 ms depois da digitação: espere a resposta (`page.waitForResponse`) ou o resultado na tela.
-- Notificações ao vivo e toasts chegam em segundos: `expect.poll` com prazo explícito.
+- Use as esperas automáticas da ferramenta e asserções que repetem até passar (`expect(locator).toHaveText` e `expect.poll` no Playwright, `.should(...)` no Cypress, esperas explícitas no Selenium). Nunca espera fixa (`waitForTimeout`, `cy.wait(3000)`, `sleep`).
+- A busca do catálogo dispara 300 ms depois da digitação: espere a resposta (`page.waitForResponse` no Playwright, `cy.intercept` com `cy.wait("@alias")` no Cypress) ou o resultado na tela.
+- Notificações ao vivo e toasts chegam em segundos: asserção que repete, com prazo explícito.
 - Incidentes duram segundos reais: encerre sempre com `DELETE /api/test/incident` no `afterEach`, mesmo se o teste falhar.
 
 ### Testes instáveis
 
 - Um teste que às vezes passa e às vezes falha com o `qa_user` é defeito do teste: corrija antes de seguir.
 - Com `flaky_user` e `slow_user`, a instabilidade é o que está sendo testado: registre quantas vezes falhou em quantas execuções.
-- No CI, `retries: 1` e `trace: "on-first-retry"`. Um teste que só passa na repetição entra no relatório como instável, nunca como verde.
+- No CI, no máximo uma repetição e registro da falha (por exemplo, `retries: 1` e `trace: "on-first-retry"` no Playwright; `retries: { runMode: 1 }` e vídeo no Cypress). Um teste que só passa na repetição entra no relatório como instável, nunca como verde.
 
 ## Modelo de relatório de bug e de execução
 
@@ -312,7 +327,7 @@ Esperado (documentação): ...
 Obtido: ...
 Com o qa_user: o mesmo passo dá o esperado
 
-Evidência: print, vídeo, trace do Playwright ou requisição e resposta (curl)
+Evidência: print, vídeo, trace ou log da ferramenta, ou requisição e resposta (curl)
 Reprodução: sempre | intermitente (N de M)
 ```
 
@@ -350,12 +365,14 @@ O pipeline do `gamebug-tests` sobe o GameBug do zero, roda as suítes e publica 
 1. Baixar o `gamebug-tests` e o repositório do GameBug.
 2. No GameBug: `cp .env.example .env` e `docker compose up --build -d`.
 3. Esperar `GET http://127.0.0.1:8180/api/health` responder 200.
-4. No `gamebug-tests`: instalar as dependências e os navegadores do Playwright.
+4. No `gamebug-tests`: instalar as dependências e os navegadores que a ferramenta pede.
 5. Rodar a suíte de API, depois a de interface (a de API é mais rápida e falha primeiro).
-6. Publicar o relatório HTML e os traces como artefatos, mesmo quando falha.
+6. Publicar o relatório HTML e os registros das falhas (traces, vídeos, prints) como artefatos, mesmo quando falha.
 7. Derrubar os containers (`docker compose down`).
 
 ### Exemplo (GitHub Actions)
+
+O exemplo usa Playwright; com outra ferramenta, troque só os passos de instalação, execução e o caminho do relatório (no Cypress, por exemplo, `npx cypress run`).
 
 ```yaml
 name: testes
@@ -388,13 +405,13 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: relatorio-playwright
+          name: relatorio-testes
           path: playwright-report/
 ```
 
 ### O que o relatório precisa mostrar
 
-- Resultado separado por projeto do Playwright (API, interface, celular) e por usuário, para ver de cara o que só falha nos suspeitos.
+- Resultado separado por suíte (API, interface, celular) e por usuário, para ver de cara o que só falha nos suspeitos.
 - Trace e vídeo das falhas.
 - Os testes instáveis marcados como tal.
 
@@ -403,7 +420,7 @@ jobs:
 Os testes rodados com os usuários suspeitos vão falhar, e essa é a prova dos defeitos. Para o pipeline continuar útil:
 
 - a suíte do `qa_user` precisa estar **sempre verde**; vermelho nela quebra o pipeline;
-- os testes de suspeitos com defeito já reportado levam a anotação `test.fail()` com o link do relatório; se um deles passar a passar, o Playwright avisa, e o defeito pode ter sido corrigido;
+- os testes de suspeitos com defeito já reportado levam a marcação de falha esperada da ferramenta (`test.fail()` no Playwright, `xfail` no pytest) com o link do relatório; se um deles passar a passar, a ferramenta avisa, e o defeito pode ter sido corrigido. Se a ferramenta não tem essa marcação (o Cypress, por exemplo), separe esses testes numa suíte própria que não quebra o pipeline e confira o resultado a cada rodada;
 - falha nova em suspeito que não tem anotação é defeito novo para investigar.
 
 ## Critérios de pronto e métricas
@@ -450,7 +467,7 @@ Não existe meta de “número de bugs”: o objetivo é cobrir os requisitos e 
 - [ ] Abrir o Swagger (`/api/docs`), clicar em “Authorize” e chamar `GET /api/auth/me`.
 - [ ] Avançar o relógio 2 dias pelo Swagger e ver o aluguel de Noite sem Lua expirar na biblioteca.
 - [ ] Disparar um incidente `fora_do_ar` de 30 s e ver o aviso de página inteira.
-- [ ] Criar o repositório `gamebug-tests` com Playwright e TypeScript e fazer o primeiro teste: login do `qa_user` pela API responde 200.
+- [ ] Criar o repositório `gamebug-tests` com a ferramenta de testes de sua preferência e fazer o primeiro teste: login do `qa_user` pela API responde 200.
 - [ ] Escrever o primeiro teste de tela: o catálogo mostra “40 jogos encontrados”.
 - [ ] Fazer a primeira sessão exploratória, em Autenticação, com o `qa_user` e o `auth_bug_user`.
 - [ ] Abrir o primeiro relatório de bug no modelo deste documento.
