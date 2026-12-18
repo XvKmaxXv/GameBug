@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { t } from "@/i18n/pt-BR";
 import { MODAL_PLAIN } from "@/presentation/ids";
@@ -12,6 +12,8 @@ interface CancelDialogProps {
   readonly texto: string;
   /** Erro da última tentativa (ex.: 409); mostrado dentro do diálogo, que continua aberto. */
   readonly erro?: string | undefined;
+  /** "Tentar de novo" do cancelamento que ficou sem resposta ou com 503, mostrado junto do erro. */
+  readonly repetir?: ReactNode;
   readonly onConfirmar: () => void;
   readonly onFechar: () => void;
   readonly ocupado?: boolean;
@@ -21,7 +23,14 @@ interface CancelDialogProps {
  * Confirmação do cancelamento. Modal acessível: `role="dialog"`, `aria-modal`, rotulado pelo título,
  * foco movido para dentro e preso, Esc fecha e o foco volta ao elemento que abriu.
  */
-export function CancelDialog({ texto, erro, onConfirmar, onFechar, ocupado = false }: CancelDialogProps) {
+export function CancelDialog({
+  texto,
+  erro,
+  repetir,
+  onConfirmar,
+  onFechar,
+  ocupado = false,
+}: CancelDialogProps) {
   const simples = useVariant(MODAL_PLAIN);
   const caixa = useRef<HTMLDivElement>(null);
   const fechar = useRef(onFechar);
@@ -72,6 +81,7 @@ export function CancelDialog({ texto, erro, onConfirmar, onFechar, ocupado = fal
           {erro}
         </p>
       )}
+      {erro && repetir}
       <div className="flex gap-2">
         <Button type="button" onClick={onConfirmar} disabled={ocupado}>
           {t.assinatura.cancelar}

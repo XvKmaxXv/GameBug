@@ -2,6 +2,7 @@ import { MSG_PAGAMENTO_FORA, type Subscription } from "@gamebug/shared";
 import { cleanup, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useQuery } from "@tanstack/react-query";
+import { useState } from "react";
 import { afterEach, describe, expect, test, vi } from "vitest";
 import { logado, renderComAuth } from "@/catalog/test-utils";
 import { mockApi, problem, sentBody } from "@/test/api";
@@ -409,5 +410,49 @@ describe("MySubscription", () => {
       "Não foi possível falar com o servidor. Verifique sua conexão e tente de novo.",
     );
     expect(screen.getByRole("button", { name: "Tentar de novo" })).toBeInTheDocument();
+  });
+
+  test("o status da assinatura mudou: some o erro e o Tentar de novo da ação antiga", async () => {
+    mockApi({ ...rotas, "POST /subscription/retry": problem(503, MSG_PAGAMENTO_FORA) });
+    const pendente = assinatura({
+      status: "pendente",
+      pendente_desde: "2026-12-20",
+      motivo_recusa: "Saldo insuficiente",
+    });
+    function Troca() {
+      const [a, setA] = useState(pendente);
+      return (
+        <>
+          <button type="button" onClick={() => setA({ ...pendente, status: "ativa", pendente_desde: null })}>
+            Mudar status
+          </button>
+          <MySubscription assinatura={a} />
+        </>
+      );
+    }
+    renderComAuth(<Troca />, logado);
+    await userEvent.click(screen.getByTestId("assinatura-pagar-agora"));
+    expect(await screen.findByRole("button", { name: "Tentar de novo" })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Mudar status" }));
+    await waitFor(() => expect(screen.queryByRole("button", { name: "Tentar de novo" })).toBeNull());
+    expect(screen.queryByTestId("assinatura-erro")).toBeNull();
+  });
+
+  test("cancelamento sem resposta: Tentar de novo dentro do diálogo repete o DELETE", async () => {
+    let n = 0;
+    const fetchMock = mockApi({
+      ...rotas,
+      "DELETE /subscription": () =>
+        n++ === 0
+          ? problem(503, MSG_PAGAMENTO_FORA)
+          : { status: 200, body: assinatura({ status: "cancelada", acesso_ate: "2026-12-30" }) },
+    });
+    abrir(assinatura());
+    await userEvent.click(screen.getByRole("button", { name: "Cancelar assinatura" }));
+    const dialogo = screen.getByRole("dialog");
+    await userEvent.click(within(dialogo).getByRole("button", { name: "Cancelar assinatura" }));
+    await userEvent.click(await within(dialogo).findByRole("button", { name: "Tentar de novo" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(fetchMock.mock.calls.filter(([, i]) => i?.method === "DELETE")).toHaveLength(2);
   });
 });
