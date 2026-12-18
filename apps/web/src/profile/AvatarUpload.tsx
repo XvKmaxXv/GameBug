@@ -19,16 +19,25 @@ import {
 export function AvatarUpload({
   perfil,
   aoIniciar,
+  limparErro = 0,
 }: {
   readonly perfil: Profile;
   /** Chamado quando um envio ou remoção começa (a página limpa os avisos de sucesso antigos). */
   readonly aoIniciar?: () => void;
+  /** Muda quando outra ação da tela (salvar o perfil) começa: o erro antigo da foto sai. */
+  readonly limparErro?: number;
 }) {
   const afterChange = useAfterProfileChange();
   const [previa, setPrevia] = useState<string | null>(null);
   const [enviando, setEnviando] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
   const retry = useRetry();
+
+  useEffect(() => {
+    setErro(null);
+    retry.limpar();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- só reage ao sinal da página
+  }, [limparErro]);
 
   useEffect(
     () => () => {
@@ -105,16 +114,20 @@ export function AvatarUpload({
           />
         )}
         <div className="flex flex-col gap-2">
-          <label htmlFor="perfil-arquivo" className="text-sm font-medium">
-            {t.perfil.enviarFoto}
-          </label>
+          {/* O seletor nativo fica escondido (mas focável); o rótulo, com cara de botão, abre a escolha. */}
           <input
             id="perfil-arquivo"
             type="file"
             accept="image/png,image/jpeg,image/webp"
             onChange={escolher}
-            className="text-sm text-slate-300"
+            className="peer sr-only"
           />
+          <label
+            htmlFor="perfil-arquivo"
+            className="cursor-pointer self-start rounded-md border border-slate-700 px-3 py-2 text-sm font-medium text-slate-100 hover:bg-slate-800 peer-focus-visible:outline-2 peer-focus-visible:outline-violet-400"
+          >
+            {t.perfil.enviarFoto}
+          </label>
         </div>
       </div>
       {enviando && (

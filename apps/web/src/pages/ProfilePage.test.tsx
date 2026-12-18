@@ -105,6 +105,32 @@ describe("ProfilePage", () => {
     expect(screen.queryByText("Perfil atualizado.")).toBeNull();
   });
 
+  test("erro antigo da foto sai quando o perfil é salvo", async () => {
+    URL.createObjectURL = vi.fn(() => "blob:previa");
+    URL.revokeObjectURL = vi.fn();
+    abrir(perfil(), {
+      "PATCH /profile": { status: 200, body: perfil() } as never,
+      "POST /profile/avatar": problem(422, "Os dados enviados são inválidos.", [
+        { campo: "arquivo", mensagem: "Envie uma imagem PNG, JPEG ou WebP." },
+      ]) as never,
+    });
+    await userEvent.upload(
+      await screen.findByLabelText("Enviar foto"),
+      new File([new Uint8Array([1])], "x.png", { type: "image/png" }),
+    );
+    expect(await screen.findByText("Envie uma imagem PNG, JPEG ou WebP.")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Salvar" }));
+    expect(await screen.findByText("Perfil atualizado.")).toBeInTheDocument();
+    expect(screen.queryByText("Envie uma imagem PNG, JPEG ou WebP.")).toBeNull();
+  });
+
+  test("o seletor de arquivo nativo fica escondido; o rótulo Enviar foto é o botão", async () => {
+    abrir(perfil());
+    const input = await screen.findByLabelText("Enviar foto");
+    expect(input).toHaveClass("sr-only");
+    expect(screen.getByText("Enviar foto").closest("label")).toHaveAttribute("for", input.id);
+  });
+
   test("Perfil atualizado. sai da tela ao editar um campo", async () => {
     abrir(perfil(), { "PATCH /profile": { status: 200, body: perfil() } as never });
     await userEvent.click(await screen.findByRole("button", { name: "Salvar" }));

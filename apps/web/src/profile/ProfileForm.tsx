@@ -16,10 +16,13 @@ const campoClass =
 export function ProfileForm({
   perfil,
   limparAviso = 0,
+  aoIniciar,
 }: {
   readonly perfil: Profile;
   /** Muda quando outra ação da tela (a foto) começa: o aviso de sucesso antigo sai. */
   readonly limparAviso?: number;
+  /** Chamado quando um salvamento começa (a página limpa o erro antigo da foto). */
+  readonly aoIniciar?: () => void;
 }) {
   const afterChange = useAfterProfileChange();
   const [nome, setNome] = useState(perfil.nome_exibicao);
@@ -49,6 +52,7 @@ export function ProfileForm({
     setErros({});
     setMensagem(null);
     retry.limpar();
+    aoIniciar?.();
     try {
       await updateProfile(dados);
       await afterChange();
