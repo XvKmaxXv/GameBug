@@ -20,7 +20,7 @@ import {
 import { CSS } from "@dnd-kit/utilities";
 import type { Cart, WishlistItem } from "@gamebug/shared";
 import { useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { errorMessage } from "@/api/errors";
 import { formatBRL } from "@/catalog/Price";
 import { GameCover } from "@/catalog/cover";
@@ -132,6 +132,8 @@ export function WishlistList({ itens }: { itens: WishlistItem[] }) {
   const proximo = useVariant(ROW_NEXT);
   const [erro, setErro] = useState<string | null>(null);
   const retry = useRetry();
+  const filaOrdem = useRef<Promise<void>>(Promise.resolve());
+  const ultimaOrdem = useRef(0);
   const lista = () => client.getQueryData<WishlistItem[]>(WISHLIST_KEY);
 
   const sensores = useSensors(
@@ -168,9 +170,18 @@ export function WishlistList({ itens }: { itens: WishlistItem[] }) {
     retry.limpar();
     client.setQueryData(WISHLIST_KEY, nova);
     const ids = nova.map((i) => i.jogo_id);
+    // Um PUT por vez, na ordem dos arrastes: em paralelo, o servidor poderia gravar o mais velho por último.
+    const minha = ++ultimaOrdem.current;
+    const vez = filaOrdem.current.then(() => reorderWishlist(ids));
+    filaOrdem.current = vez.then(
+      () => undefined,
+      () => undefined,
+    );
     try {
-      await reorderWishlist(ids);
+      await vez;
     } catch (e) {
+      // Um arraste seguinte já grava a ordem nova: a falha deste não tem mais o que desfazer.
+      if (minha !== ultimaOrdem.current) return;
       // A ordem certa é a do servidor: reler em vez de restaurar um retrato que pode já estar velho
       // (um item removido nesse meio tempo não pode voltar, nem um arraste seguinte ser desfeito).
       setErro(errorMessage(e));

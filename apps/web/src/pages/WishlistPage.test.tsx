@@ -127,6 +127,27 @@ describe("WishlistPage", () => {
     expect(screen.getByTestId("desejo-pista-neon-posicao")).toHaveTextContent("2");
   });
 
+  test("dois arrastes rápidos: o segundo PUT só sai depois que o primeiro responde", async () => {
+    const respostas: (() => void)[] = [];
+    const f = abrir({ "PUT /wishlist/order": { status: 200, body: [] } });
+    const base = f.getMockImplementation()!;
+    f.mockImplementation(async (u: string, init: RequestInit = {}) => {
+      if (init.method === "PUT") await new Promise<void>((r) => respostas.push(r));
+      return base(u, init);
+    });
+    const user = userEvent.setup();
+    await moverComTeclado(user, "Pista Neon");
+    await waitFor(() => expect(chamadas(f, "PUT")).toHaveLength(1));
+    await moverComTeclado(user, "Pista Neon");
+    expect(nomes()).toEqual(["Estrela de Ferro", "Farol de Cobre", "Pista Neon"]);
+    expect(chamadas(f, "PUT")).toHaveLength(1);
+    respostas[0]!();
+    await waitFor(() => expect(chamadas(f, "PUT")).toHaveLength(2));
+    const ultimo = f.mock.calls.findLastIndex(([, init]) => init?.method === "PUT");
+    expect(sentBody(f, ultimo)).toEqual({ jogo_ids: [2, 7, 11] });
+    respostas[1]!();
+  });
+
   test("anuncia em pt-BR para leitores de tela", async () => {
     abrir({ "PUT /wishlist/order": { status: 200, body: [] } });
     const user = userEvent.setup();
