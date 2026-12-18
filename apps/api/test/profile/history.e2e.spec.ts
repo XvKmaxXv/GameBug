@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import type { INestApplication } from "@nestjs/common";
-import { historyPageSchema, type HistoryItem } from "@gamebug/shared";
+import { brasiliaDay, historyPageSchema, type HistoryItem, type Order } from "@gamebug/shared";
 import request from "supertest";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { hashPassword } from "../../src/auth/passwords";
@@ -111,6 +111,56 @@ describe("histórico da conta (qa_user)", () => {
       valor: 29.9,
       status: "aprovada",
     });
+  });
+
+  it("pedidos de aluguel, misto e Pix expirado entram como pedido, com os nomes e o status do pedido", async () => {
+    const [J1, J2, J3] = LIVRES.filter((i) => i !== ESTRELA);
+    const item = (body: object) => auth(request(server).post("/api/cart/items")).send(body);
+    const hoje = async () => brasiliaDay(new Date((await auth(request(server).get("/api/cart"))).body.agora));
+    const pagar = async (pagamento: object) => {
+      const total = (await auth(request(server).get("/api/cart"))).body.total;
+      const r = await auth(request(server).post("/api/checkout"))
+        .set("Idempotency-Key", randomUUID())
+        .send({
+          comprador: { nome: "Ana Teste", cpf: "529.982.247-25", email: "ana@example.com" },
+          pagamento,
+          total_esperado: total,
+        });
+      expect(r.status, r.text).toBe(201);
+      return r.body as Order;
+    };
+    const cartao = { tipo: "cartao", ...CARTAO, parcelas: 1 };
+
+    expect((await item({ jogo_id: J1, tipo: "aluguel", dias: 7, inicio: await hoje() })).status).toBe(201);
+    const aluguel = await pagar(cartao);
+    expect((await item({ jogo_id: ESTRELA })).status).toBe(201);
+    expect((await item({ jogo_id: J2, tipo: "aluguel", dias: 3, inicio: await hoje() })).status).toBe(201);
+    const misto = await pagar(cartao);
+    expect(misto.itens.map((i) => i.tipo).sort()).toEqual(["aluguel", "compra"]);
+    expect((await item({ jogo_id: J3 })).status).toBe(201);
+    const pix = await pagar({ tipo: "pix" });
+    expect((await auth(request(server).post("/api/test/clock/advance")).send({ minutos: 30 })).status).toBe(
+      200,
+    );
+
+    const h = await hist();
+    expect(h.body.total).toBe(6);
+    const linhas = h.body.itens as HistoryItem[];
+    for (const [o, status] of [
+      [aluguel, "pago"],
+      [misto, "pago"],
+      [pix, "expirado"],
+    ] as const) {
+      expect(
+        linhas.find((l) => l.numero === o.numero),
+        o.numero,
+      ).toMatchObject({
+        tipo: "pedido",
+        descricao: o.itens.map((i) => i.nome).join(", "),
+        valor: o.total,
+        status,
+      });
+    }
   });
 
   it("pagina além da última: 200 com itens vazios; parâmetros inválidos: 422", async () => {
