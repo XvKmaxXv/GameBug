@@ -556,6 +556,13 @@ function Detalhe({
       ? Math.max(1, Math.ceil((Date.parse(jogo.promocao_termina_em) - Date.parse(agora)) / DIA_MS))
       : null;
   const [painel, setPainel] = useState(false);
+  // O jogo que entra no carrinho como compra não pode mais ser alugado: o painel "Alugar" fecha.
+  const carrinho = useCart();
+  const comoCompra =
+    logado && (carrinho.data?.itens.some((i) => i.jogo_id === jogo.id && i.tipo === "compra") ?? false);
+  useEffect(() => {
+    if (comoCompra) setPainel(false);
+  }, [comoCompra]);
   const planos = jogo.planos.map((p) => t.detalhe.planoNome[p]);
 
   return (
@@ -658,7 +665,7 @@ function Detalhe({
                 onAlternar={() => setPainel((p) => !p)}
               />
             </div>
-            {logado && painel && !jogo.na_biblioteca && (
+            {logado && painel && !comoCompra && !jogo.na_biblioteca && (
               <div className="mt-2 border-t border-slate-800 pt-4">
                 <RentPanel jogo={jogo} />
               </div>

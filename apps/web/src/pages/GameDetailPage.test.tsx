@@ -313,6 +313,17 @@ describe("GameDetailPage", () => {
     expect(screen.getByRole("textbox", { name: "Início" })).toHaveValue("10/01/2026");
   });
 
+  test("o painel Alugar fecha quando o jogo entra no carrinho como compra", async () => {
+    api();
+    abrir(logado);
+    await userEvent.click(await screen.findByRole("button", { name: "Alugar" }));
+    expect(await screen.findByRole("heading", { name: "Alugar Farol de Cobre" })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Comprar" }));
+    expect(await screen.findByRole("button", { name: "No carrinho" })).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "Alugar Farol de Cobre" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Alugar" })).toHaveAttribute("aria-disabled", "true");
+  });
+
   test("jogo comprado desativa Alugar", async () => {
     api({ jogo: detalhe({ na_biblioteca: true }) });
     abrir(logado);
