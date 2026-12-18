@@ -177,6 +177,16 @@ const formSchema = z.object({
 type FormEntrada = z.input<typeof formSchema>;
 type FormSaida = z.infer<typeof formSchema>;
 
+/** A sessão já tem avaliação deste jogo? Procura página a página; sem resposta, considera que não. */
+async function jaAvaliou(slug: string): Promise<boolean> {
+  for (let n = 1; ; n++) {
+    const pagina = await fetchReviews(slug, n).catch(() => null);
+    if (!pagina) return false;
+    if (pagina.itens.some((r) => r.da_sessao)) return true;
+    if (n >= pagina.total_paginas) return false;
+  }
+}
+
 function FormularioAvaliacao({ slug, onEnviada }: { slug: string; onEnviada: () => void }) {
   const retry = useRetry();
   const [erro, setErro] = useState<string | null>(null);
@@ -212,9 +222,8 @@ function FormularioAvaliacao({ slug, onEnviada }: { slug: string; onEnviada: () 
             : t.avaliacoes.erroEnvio,
       );
       retry.falhou(e, async () => {
-        // Relidas as avaliações: se a desta sessão já está lá, o envio valeu e não é repetido.
-        const pagina = await fetchReviews(slug, 1).catch(() => null);
-        if (pagina?.itens.some((r) => r.da_sessao)) {
+        // Relidas as avaliações (todas as páginas): se a desta sessão já está lá, o envio valeu e não é repetido.
+        if (await jaAvaliou(slug)) {
           reset();
           setErro(null);
           setEnviada(true);

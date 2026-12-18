@@ -58,6 +58,8 @@ interface Opcoes {
   jogar?: boolean;
   /** Segura a resposta do carrinho até `soltarCarrinho()`. */
   segurarCarrinho?: boolean;
+  /** A avaliação nova vai para o fim da lista (ex.: fixas com data mais recente que o relógio da sessão). */
+  novaNoFim?: boolean;
 }
 
 const carrinho = (ids: number[]) => cart(ids.map((id) => ({ id, slug: "farol-de-cobre", preco: 89.9 })));
@@ -114,7 +116,8 @@ function api(o: Opcoes = {}) {
         data: "2026-01-10T12:00:00.000Z",
         da_sessao: true,
       });
-      lista.unshift(nova);
+      if (o.novaNoFim) lista.push(nova);
+      else lista.unshift(nova);
       return json(201, nova);
     }
     if (u.pathname === "/api/games/farol-de-cobre/reviews") {
@@ -598,5 +601,27 @@ describe("GameDetailPage", () => {
     expect(fetchMock.mock.calls.filter(([, i]) => i?.method === "POST")).toHaveLength(1);
     const secao = screen.getByRole("region", { name: "Avaliações" });
     await waitFor(() => expect(within(secao).getAllByRole("article")[0]).toHaveTextContent("Bom demais"));
+  });
+
+  test("avaliação gravada fora da página 1: o Tentar de novo procura em todas as páginas e não reenvia", async () => {
+    const { fetchMock } = api({ novaNoFim: true });
+    const base = fetchMock.getMockImplementation()!;
+    let falhou = false;
+    fetchMock.mockImplementation(async (url, init) => {
+      if (url.startsWith("/api/games/farol-de-cobre/reviews") && init?.method === "POST" && !falhou) {
+        falhou = true;
+        await base(url, init);
+        throw new TypeError("Failed to fetch");
+      }
+      return base(url, init);
+    });
+    abrir(logado);
+    const form = await screen.findByRole("form", { name: "Avaliar este jogo" });
+    await userEvent.click(within(form).getByRole("radio", { name: "4 estrelas" }));
+    await userEvent.type(within(form).getByLabelText("Comentário"), "Bom demais");
+    await userEvent.click(within(form).getByRole("button", { name: "Enviar avaliação" }));
+    await userEvent.click(await within(form).findByRole("button", { name: "Tentar de novo" }));
+    expect(await within(form).findByText("Avaliação enviada.")).toBeInTheDocument();
+    expect(fetchMock.mock.calls.filter(([, i]) => i?.method === "POST")).toHaveLength(1);
   });
 });
