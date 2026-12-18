@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { t } from "@/i18n/pt-BR";
 import { useIncidentEvents } from "@/realtime/NotificationsProvider";
 
@@ -16,11 +16,26 @@ export function MaintenanceBanner() {
     return () => clearInterval(id);
   }, [inicio]);
 
-  if (inicio === null) return null;
-  const restante = Math.ceil((inicio - agora) / 1000);
-  if (restante <= 0) return null;
+  const restante = inicio === null ? 0 : Math.ceil((inicio - agora) / 1000);
+  const visivel = restante > 0;
+
+  // A faixa fica presa no topo: a rolagem até um elemento (foco, âncora) para abaixo dela, sem escondê-lo.
+  const faixa = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    if (!visivel) return;
+    const raiz = document.documentElement;
+    raiz.style.scrollPaddingTop = `${faixa.current?.offsetHeight ?? 0}px`;
+    return () => {
+      raiz.style.scrollPaddingTop = "";
+    };
+  }, [visivel]);
+
+  if (!visivel) return null;
   return (
-    <div className="sticky top-0 z-40 border-b border-amber-500/40 bg-amber-500/15 px-4 py-2 text-center text-sm font-medium text-amber-100">
+    <div
+      ref={faixa}
+      className="sticky top-0 z-40 border-b border-amber-500/40 bg-amber-500/15 px-4 py-2 text-center text-sm font-medium text-amber-100"
+    >
       {t.incidentes.manutencaoEm(restante)}
     </div>
   );
