@@ -23,7 +23,7 @@ docker compose up --build
 | ReDoc   | http://localhost:8180/api/redoc        |
 | OpenAPI | http://localhost:8180/api/openapi.json |
 
-A porta padrão é 8180 para não disputar a 8080 com outros programas. Para usar outra, mude `WEB_PORT` no `.env`. Se `localhost` não responder no Windows, use `127.0.0.1` no lugar.
+A porta padrão é 8180 para não disputar a 8080 com outros programas. Para usar outra, mude `WEB_PORT` no `.env`. Se `localhost` não responder no Windows, use `127.0.0.1` no lugar. O site só escuta nesta máquina; para abrir de outro aparelho da rede, ponha `WEB_BIND=0.0.0.0` no `.env`.
 
 ## Usuários de teste
 
