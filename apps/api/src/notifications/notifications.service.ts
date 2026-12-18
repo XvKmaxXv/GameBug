@@ -248,7 +248,8 @@ export class NotificationsService implements OnModuleInit, OnModuleDestroy {
     for (const m of manutencoes) {
       const status = this.incidents.status(m, real);
       if (status === "avisado") {
-        const n = Math.ceil((m.inicio.getTime() - real.getTime()) / 1000);
+        // Os segundos do aviso configurado (`aviso_segundos`), e não os que restam quando a sincronização roda.
+        const n = Math.round((m.inicio.getTime() - (m.avisoEm ?? real).getTime()) / 1000);
         drafts.push({
           chave: `manutencao:${m.id}:aviso`,
           tipo: "manutencao_programada",

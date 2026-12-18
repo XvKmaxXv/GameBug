@@ -296,6 +296,19 @@ describe("notificações", () => {
       fim: Date;
     }) => prisma.sessionIncident.create({ data: { sessionId: s.sessionId, ...data } });
 
+    it("o aviso diz os segundos configurados, mesmo lido um pouco depois de começar", async () => {
+      await incidente({
+        tipo: "manutencao",
+        origem: "comando",
+        avisoEm: seg(-1.5),
+        inicio: seg(13.5),
+        fim: seg(43.5),
+      });
+      const [aviso] = (await c.lista()).itens;
+      expect(aviso?.tipo).toBe("manutencao_programada");
+      expect(aviso?.mensagem).toBe("O site entra em manutenção em 15 segundos.");
+    });
+
     it("a manutenção que já acabou gera uma vez só e não volta depois do reset", async () => {
       await incidente({
         tipo: "manutencao",
