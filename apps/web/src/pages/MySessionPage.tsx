@@ -1,5 +1,5 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { apiPost } from "@/api/client";
 import { useAuth } from "@/auth/AuthProvider";
 import { Button } from "@/components/ui/button";
@@ -9,9 +9,14 @@ import { formatDateTimeSeconds as data } from "@/lib/dates";
 
 /** Dados da sessão atual e o reset dos dados de teste. */
 export function MySessionPage() {
-  const { me } = useAuth();
+  const { me, recarregar } = useAuth();
   const client = useQueryClient();
   const [mensagem, setMensagem] = useState<string | null>(null);
+  // O relógio da sessão pode ter avançado (pela API) desde o login: relê a sessão ao abrir a página.
+  useEffect(() => {
+    void recarregar?.();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- uma vez por abertura
+  }, []);
   if (!me) return null;
 
   const resetar = async () => {

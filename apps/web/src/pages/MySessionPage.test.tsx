@@ -1,5 +1,5 @@
 import { cleanup, screen } from "@testing-library/react";
-import { afterEach, describe, expect, test } from "vitest";
+import { afterEach, describe, expect, test, vi } from "vitest";
 import { ME_QA, renderComAuth } from "@/catalog/test-utils";
 import { MySessionPage } from "./MySessionPage";
 
@@ -29,5 +29,11 @@ describe("MySessionPage", () => {
       if (fuso === undefined) delete process.env.TZ;
       else process.env.TZ = fuso;
     }
+  });
+
+  test("ao abrir, relê a sessão: a hora do relógio não fica a do cache", () => {
+    const recarregar = vi.fn(() => Promise.resolve());
+    renderComAuth(<MySessionPage />, { status: "logado", me: ME_QA, recarregar });
+    expect(recarregar).toHaveBeenCalledTimes(1);
   });
 });
