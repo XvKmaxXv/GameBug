@@ -112,9 +112,28 @@ function suite(nome: string, env: Record<string, string>, ligado: boolean) {
       const { bug, qa } = await usuarios();
       expect((await qa.assinar({ plano: "basico", teste_gratis: true, cartao: CARTAO })).status).toBe(201);
       expect(sleep).not.toHaveBeenCalled();
-      expect((await bug.assinar({ plano: "basico", teste_gratis: true, cartao: CARTAO })).status).toBe(201);
-      if (ligado) expect(sleep).toHaveBeenCalledWith(6000);
-      else expect(sleep).not.toHaveBeenCalled();
+      if (!ligado) {
+        expect((await bug.assinar({ plano: "basico", teste_gratis: true, cartao: CARTAO })).status).toBe(201);
+        expect(sleep).not.toHaveBeenCalled();
+        return;
+      }
+      // Segura o atraso: a assinatura já está gravada enquanto a resposta não chega.
+      let soltar: () => void = () => undefined;
+      sleep.mockImplementationOnce(() => new Promise<void>((r) => (soltar = r)));
+      let respondeu = false;
+      const post = bug.assinar({ plano: "basico", teste_gratis: true, cartao: CARTAO }).then((r) => {
+        respondeu = true;
+        return r;
+      });
+      try {
+        await vi.waitFor(() => expect(sleep).toHaveBeenCalledWith(6000));
+        const durante = await bug.get();
+        expect(durante.body).toMatchObject({ plano: "basico", status: "teste" });
+        expect(respondeu).toBe(false);
+      } finally {
+        soltar();
+      }
+      expect((await post).status).toBe(201);
     });
 
     it(`SUB_VALOR_EM_CENTAVOS ${ligado ? "ligado" : "desligado"}`, async () => {
