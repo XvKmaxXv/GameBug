@@ -36,6 +36,7 @@ function suite(nome: string, env: Record<string, string>, ligado: boolean) {
         get: () => auth(request(server).get("/api/wishlist")),
         add: (jogo_id: number) => auth(request(server).post("/api/wishlist")).send({ jogo_id }),
         reorder: (jogo_ids: number[]) => auth(request(server).put("/api/wishlist/order")).send({ jogo_ids }),
+        remove: (jogo_id: number) => auth(request(server).delete(`/api/wishlist/${jogo_id}`)),
       };
     };
     const vale = (usuario: string) => ligado && usuario === "profile_bug_user";
@@ -72,6 +73,34 @@ function suite(nome: string, env: Record<string, string>, ligado: boolean) {
         }
       }
     });
+
+    if (ligado) {
+      it("lista com o jogo repetido (PRF_DESEJO_DUPLICADO): reordenar conta as repetições; remover tira as duas", async () => {
+        const c = await entrar("profile_bug_user");
+        for (const id of [A, B, C, A]) expect((await c.add(id)).status).toBe(201);
+        const msg = "A lista enviada não corresponde à sua lista de desejos.";
+        // Mesmo conjunto, mas com a repetição no jogo errado, ou sem ela: 422.
+        for (const ordem of [
+          [A, B, C, B],
+          [A, B, C],
+          [A, A, A, B, C],
+        ]) {
+          const r = await c.reorder(ordem);
+          expect(r.status, JSON.stringify(ordem)).toBe(422);
+          expect(r.body.errors).toEqual([{ campo: "jogo_ids", mensagem: msg }]);
+        }
+        // Com o mesmo 1º jogo (o PRF_ORDEM_NAO_SALVA não interfere), grava as duas linhas.
+        const r = await c.reorder([A, A, C, B]);
+        expect(r.status).toBe(200);
+        expect(c.ids(await c.get())).toEqual([A, A, C, B]);
+        // Remover o jogo repetido tira as duas linhas e renumera.
+        expect((await c.remove(A)).status).toBe(204);
+        const l = await c.get();
+        expect(c.ids(l)).toEqual([C, B]);
+        expect((l.body as WishlistItem[]).map((i) => i.posicao)).toEqual([1, 2]);
+        expect((await c.remove(A)).status).toBe(404);
+      });
+    }
 
     it(`PRF_PROMO_IGNORADA ${ligado ? "ligado" : "desligado"}`, async () => {
       for (const usuario of ["profile_bug_user", "qa_user"]) {
