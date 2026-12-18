@@ -35,6 +35,21 @@ export const SESSION_EXPIRED_EVENT = "gb:sessao-expirada";
 /** Disparado num 503 de site fora do ar ou em manutenção (o `motivo` do Problem Details decide). */
 export const UNAVAILABLE_EVENT = "gb:indisponivel";
 
+/** Evento com o `agora` da sessão (ISO 8601) que veio numa resposta de `/auth/me` ou do carrinho. */
+export const CLOCK_EVENT = "gb:relogio";
+
+/** O `agora` da sessão numa resposta que o traz: `/auth/me` (`sessao.agora`) e o carrinho (`agora`). */
+function agoraDaResposta(path: string, body: unknown): string | null {
+  if (typeof body !== "object" || body === null) return null;
+  const valor =
+    path === "/auth/me"
+      ? (body as { sessao?: { agora?: unknown } }).sessao?.agora
+      : path === "/cart" || path.startsWith("/cart/")
+        ? (body as { agora?: unknown }).agora
+        : undefined;
+  return typeof valor === "string" ? valor : null;
+}
+
 export interface UnavailableDetail {
   readonly motivo: Extract<UnavailableMotivo, "fora_do_ar" | "manutencao">;
   readonly detail: string;
@@ -132,6 +147,10 @@ export async function apiFetch<T>(path: string, init?: RequestInit): Promise<T> 
     }
     throw new ApiError(response.status, problem);
   }
+  const agora = agoraDaResposta(path, body);
+  // Depois desta resposta: uma releitura disparada pelo aviso não cancela a consulta que o trouxe.
+  if (agora)
+    setTimeout(() => window.dispatchEvent(new CustomEvent<string>(CLOCK_EVENT, { detail: agora })), 0);
   return body as T;
 }
 
