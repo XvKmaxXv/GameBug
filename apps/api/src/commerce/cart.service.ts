@@ -226,7 +226,8 @@ export class CartService {
 
   /**
    * Põe a renovação de um aluguel no carrinho (chamada por `RentalsService.renew`, que já conferiu o aluguel
-   * e o limite). Trava a sessão, como a adição, para o limite de itens valer.
+   * e o limite). Trava a sessão, como a adição, para o limite de itens valer. 409 se o jogo já está no
+   * carrinho, num pedido Pix aguardando pagamento (ainda no prazo) ou se o carrinho está cheio.
    */
   async addRenewal(session: TestSession, rentalId: string, jogoId: number, dias: number): Promise<Cart> {
     const where = { sessionId: session.id };

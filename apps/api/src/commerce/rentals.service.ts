@@ -308,7 +308,7 @@ export class RentalsService {
 
   /**
    * Põe a renovação do aluguel no carrinho. 404 se não é da sessão; 409 se expirou ou foi encerrado, se o
-   * último dia passaria de hoje + 60 ou se o jogo já está no carrinho.
+   * último dia passaria de hoje + 60, se o jogo já está no carrinho ou num pedido Pix aguardando pagamento.
    */
   async renew(session: TestSession, rentalId: string, dias: number): Promise<Cart> {
     // O estado inicial (os aluguéis iniciais) precisa existir antes da busca.

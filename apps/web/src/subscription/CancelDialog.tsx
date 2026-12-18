@@ -8,7 +8,7 @@ const FOCAVEIS =
   "button:not(:disabled), [href], input:not(:disabled), select:not(:disabled), textarea:not(:disabled), [tabindex]:not([tabindex='-1'])";
 
 interface CancelDialogProps {
-  /** Último dia com acesso (`AAAA-MM-DD` já formatado como DD/MM/AAAA). */
+  /** O texto do diálogo, já pronto: até quando o acesso continua, ou o encerramento imediato (pendente). */
   readonly texto: string;
   /** Erro da última tentativa (ex.: 409); mostrado dentro do diálogo, que continua aberto. */
   readonly erro?: string | undefined;
