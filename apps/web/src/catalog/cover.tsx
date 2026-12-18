@@ -1,5 +1,6 @@
 import { useId } from "react";
 import { t } from "@/i18n/pt-BR";
+import { POSE_PADRAO, TEMAS } from "./arte";
 
 export interface CoverRecipe {
   readonly cores: readonly [string, string, string];
@@ -126,6 +127,51 @@ export function GameCover({
   // miniatura); com ids repetidos o navegador usaria o degradê do primeiro, mesmo escondido.
   const id = `g${useId().replace(/[^a-zA-Z0-9]/g, "")}`;
   const rotulo = variante === 0 ? `${t.catalogo.capaDe} ${nome}` : t.catalogo.imagemDe(variante, nome);
+  const tema = TEMAS[slug];
+  if (tema) {
+    const [topo, base] = tema.ceu[variante];
+    return (
+      <svg
+        role="img"
+        aria-label={rotulo}
+        data-capa={slug}
+        viewBox="0 0 300 400"
+        preserveAspectRatio="xMidYMid slice"
+        className={className}
+      >
+        <defs>
+          <linearGradient id={id} x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stopColor={topo} />
+            <stop offset="1" stopColor={base} />
+          </linearGradient>
+          <linearGradient id={`${id}t`} x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stopColor="#020617" stopOpacity="0" />
+            <stop offset="1" stopColor="#020617" stopOpacity="0.85" />
+          </linearGradient>
+        </defs>
+        <rect width="300" height="400" fill={`url(#${id})`} />
+        {tema.cenario(variante)}
+        <g transform={tema.pose?.[variante] ?? POSE_PADRAO[variante]}>{tema.heroi}</g>
+        {tema.frente?.(variante)}
+        {variante === 0 && (
+          <>
+            <rect y="290" width="300" height="110" fill={`url(#${id}t)`} />
+            <text
+              x="20"
+              y="375"
+              fill="#ffffff"
+              fontFamily="system-ui, sans-serif"
+              fontSize="26"
+              fontWeight="800"
+              aria-hidden="true"
+            >
+              {nome.length > 18 ? `${nome.slice(0, 17)}…` : nome}
+            </text>
+          </>
+        )}
+      </svg>
+    );
+  }
   return (
     <svg
       role="img"
