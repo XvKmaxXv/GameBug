@@ -12,6 +12,7 @@ COPY apps/web/package.json apps/web/
 RUN pnpm install --frozen-lockfile --filter "web..."
 COPY packages/shared packages/shared
 COPY docs/produto docs/produto
+COPY docs/qa/requisitos-gamebug.md docs/qa/requisitos-gamebug.md
 COPY apps/web apps/web
 RUN pnpm --filter web build
 
