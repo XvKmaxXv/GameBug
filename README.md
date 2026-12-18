@@ -75,6 +75,8 @@ O GameBug pode ir para a internet num servidor Linux simples, com Docker e HTTPS
 
 Passo a passo, com os comandos prontos, backup e solução de problemas: [Publicar o GameBug](docs/deploy.md).
 
+O que está protegido e os riscos aceitos: [Segurança do GameBug](docs/seguranca.md).
+
 ## Documentos
 
 - [Documento de design](docs/superpowers/specs/2026-11-28-site-jogos-qa-design.md)
