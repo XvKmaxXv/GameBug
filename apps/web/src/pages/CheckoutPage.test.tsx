@@ -629,6 +629,27 @@ describe("CheckoutPage", () => {
     );
   });
 
+  test("Tentar de novo fica inativo durante o envio: dois cliques mandam um pedido só", async () => {
+    let n = 0;
+    const fetchMock = mockApi({
+      "GET /cart": { status: 200, body: cart([A]) },
+      "POST /checkout": () =>
+        n++ === 0
+          ? indisponivel("pagamento_fora", MSG_PAGAMENTO_FORA)
+          : { status: 201, body: { id: "p9", status: "pago" } },
+    });
+    abrir();
+    await preencherComprador();
+    await preencherCartao();
+    await userEvent.click(screen.getByRole("button", { name: "Pagar" }));
+    const repetir = await screen.findByRole("button", { name: "Tentar de novo" });
+    fireEvent.click(repetir);
+    expect(repetir).toBeDisabled();
+    fireEvent.click(repetir);
+    await screen.findByText(/pedido \/pedidos\/p9/);
+    expect(chamadasCheckout(fetchMock)).toHaveLength(2);
+  });
+
   test("sem resposta do servidor: o texto de conexão e Tentar de novo com a mesma chave", async () => {
     const fetchMock = mockApi({
       "GET /cart": { status: 200, body: cart([A]) },

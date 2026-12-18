@@ -202,7 +202,7 @@ function Formulario({ cart, aoConcluir }: { cart: Cart; aoConcluir: () => void }
     setValue,
     getValues,
     watch,
-    formState: { errors },
+    formState: { errors, isSubmitting },
   } = useForm<FormEntrada, unknown, FormSaida>({ resolver, defaultValues: VAZIO, shouldFocusError: false });
 
   const tipo = watch("pagamento.tipo");
@@ -415,7 +415,13 @@ function Formulario({ cart, aoConcluir }: { cart: Cart; aoConcluir: () => void }
       )}
       {aviso && repetivel && (
         // Sem resposta ou serviço indisponível: repete o envio com os mesmos dados e a mesma chave.
-        <Button type="button" variant="outline" className="self-start" onClick={() => void enviar()}>
+        <Button
+          type="button"
+          variant="outline"
+          className="self-start"
+          disabled={(enviando || isSubmitting) && !variacaoPagar}
+          onClick={() => void enviar()}
+        >
           {t.incidentes.tentarDeNovo}
         </Button>
       )}
