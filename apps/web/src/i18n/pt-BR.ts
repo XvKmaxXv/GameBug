@@ -477,6 +477,7 @@ export const t = {
     dialogoVoltar: "Voltar",
     historico: "Histórico de cobranças",
     semCobrancas: "Nenhuma cobrança ainda.",
+    erroHistorico: "Não foi possível carregar o histórico de cobranças.",
     colNumero: "Número",
     colData: "Data",
     colDescricao: "Descrição",

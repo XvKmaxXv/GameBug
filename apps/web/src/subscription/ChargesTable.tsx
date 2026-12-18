@@ -1,9 +1,19 @@
 import { brasiliaDay, formatDayBr, PLAN_NAME, type Charge } from "@gamebug/shared";
 import { formatBRL } from "@/catalog/Price";
+import { Button } from "@/components/ui/button";
 import { t } from "@/i18n/pt-BR";
 
-/** Histórico de cobranças da assinatura, da mais nova para a mais antiga (como a API devolve). */
-export function ChargesTable({ cobrancas }: { cobrancas: readonly Charge[] }) {
+/**
+ * Histórico de cobranças da assinatura, da mais nova para a mais antiga (como a API devolve).
+ * Sem `cobrancas` e com `onTentarNovamente`, a leitura falhou: o histórico avisa e oferece reler.
+ */
+export function ChargesTable({
+  cobrancas,
+  onTentarNovamente,
+}: {
+  cobrancas: readonly Charge[] | undefined;
+  onTentarNovamente?: (() => void) | undefined;
+}) {
   return (
     <section
       data-testid="assinatura-historico"
@@ -13,7 +23,16 @@ export function ChargesTable({ cobrancas }: { cobrancas: readonly Charge[] }) {
       <h2 id="assinatura-historico-titulo" className="text-xl font-semibold text-white">
         {t.assinatura.historico}
       </h2>
-      {cobrancas.length === 0 ? (
+      {cobrancas === undefined ? (
+        onTentarNovamente && (
+          <div role="alert" className="flex flex-col items-start gap-2">
+            <p className="text-red-300">{t.assinatura.erroHistorico}</p>
+            <Button type="button" variant="outline" onClick={onTentarNovamente}>
+              {t.assinatura.tentarNovamente}
+            </Button>
+          </div>
+        )
+      ) : cobrancas.length === 0 ? (
         <p className="text-slate-400">{t.assinatura.semCobrancas}</p>
       ) : (
         <div className="overflow-x-auto">

@@ -209,6 +209,24 @@ describe("SubscriptionPage", () => {
     expect(screen.queryByTestId("plano-premium-selo")).toBeNull();
   });
 
+  test("erro nas cobranças avisa no histórico e Tentar novamente relê", async () => {
+    let cobrancas: { status: number; body?: unknown } = problem(500, "Erro interno.");
+    mockApi({
+      "GET /plans": { status: 200, body: planos(comLogin) },
+      "GET /subscription": { status: 200, body: assinatura() },
+      "GET /subscription/charges": () => cobrancas,
+      ...capas,
+    });
+    abrir();
+    const historico = await screen.findByRole("region", { name: "Histórico de cobranças" });
+    expect(await within(historico).findByRole("alert")).toHaveTextContent(
+      "Não foi possível carregar o histórico de cobranças.",
+    );
+    cobrancas = { status: 200, body: [] };
+    await userEvent.click(within(historico).getByRole("button", { name: "Tentar novamente" }));
+    expect(await within(historico).findByText("Nenhuma cobrança ainda.")).toBeInTheDocument();
+  });
+
   test("402 vira alerta e 422 vira erro no campo", async () => {
     let resposta = problem(402, "Pagamento recusado pelo emissor.");
     mockApi({
