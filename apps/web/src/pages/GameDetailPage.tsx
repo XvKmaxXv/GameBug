@@ -645,16 +645,14 @@ function Detalhe({
                 </Link>
               </p>
             )}
-            {logado && jogo.incluso_na_assinatura && (
-              <div className="flex flex-wrap items-start gap-3">
-                <span className="rounded bg-emerald-700 px-2 py-0.5 text-xs font-semibold text-white">
-                  {t.detalhe.inclusoNaAssinatura}
-                </span>
-                <PlayButton slug={jogo.slug} className="items-start" />
-              </div>
-            )}
+            {logado && jogo.incluso_na_assinatura && <PlayButton slug={jogo.slug} className="items-start" />}
 
             <div className="mt-2 flex flex-wrap gap-3">
+              {logado && jogo.incluso_na_assinatura && (
+                <span className="self-center rounded bg-emerald-700 px-2 py-0.5 text-xs font-semibold text-white">
+                  {t.detalhe.inclusoNaAssinatura}
+                </span>
+              )}
               <BotaoComprar jogo={jogo} logado={logado} sessaoCarregando={sessaoCarregando} />
               <WishlistButton jogo={jogo} />
               <BotaoAlugar

@@ -203,7 +203,9 @@ describe("GameDetailPage", () => {
   test("incluso na assinatura: selo, Jogar, Alugar desativado com dica e Comprar ativo", async () => {
     const { fetchMock } = api({ jogo: detalhe({ incluso_na_assinatura: true }), jogar: true });
     abrir(logado);
-    expect(await screen.findByText("Incluso na sua assinatura")).toBeInTheDocument();
+    const selo = await screen.findByText("Incluso na sua assinatura");
+    // O selo fica ao lado do Comprar, na mesma linha dos botões.
+    expect(selo.parentElement).toContainElement(screen.getByRole("button", { name: "Comprar" }));
     const alugar = screen.getByRole("button", { name: "Alugar" });
     expect(alugar).toHaveAttribute("aria-disabled", "true");
     expect(alugar).toHaveAccessibleDescription("Este jogo está incluso na sua assinatura.");
