@@ -590,6 +590,14 @@ export const t = {
   },
   admin: {
     carregando: "Carregando o admin...",
+    formato: {
+      semDeslocamento: "relógio da sessão: sem deslocamento",
+      deslocamento: (valor: string) => `relógio da sessão: ${valor}`,
+      dias: (n: number) => (n === 1 ? "1 dia" : `${n} dias`),
+      horas: (n: number) => `${n} h`,
+      minutos: (n: number) => `${n} min`,
+      segundos: (n: number) => `${n} s`,
+    },
     tituloPagina: "GameBug Admin",
     nome: "Admin",
     navegacao: "Admin",

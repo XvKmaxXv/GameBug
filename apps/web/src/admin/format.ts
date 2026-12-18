@@ -1,3 +1,5 @@
+import { t } from "@/i18n/pt-BR";
+
 /** Formatação das telas do admin: tudo em hora real, no horário de Brasília. */
 
 const formatter = new Intl.DateTimeFormat("pt-BR", {
@@ -22,18 +24,19 @@ export function formatRealBr(iso: string): string {
  * dias, horas e minutos (os segundos ficam de fora); 0 vira "sem deslocamento".
  */
 export function formatOffset(segundos: number): string {
-  if (segundos === 0) return "relógio da sessão: sem deslocamento";
+  const f = t.admin.formato;
+  if (segundos === 0) return f.semDeslocamento;
   const sinal = segundos < 0 ? "-" : "+";
   const total = Math.abs(Math.trunc(segundos));
   const dias = Math.floor(total / 86400);
   const horas = Math.floor((total % 86400) / 3600);
   const minutos = Math.floor((total % 3600) / 60);
   const partes = [
-    dias > 0 ? `${dias} ${dias === 1 ? "dia" : "dias"}` : null,
-    horas > 0 ? `${horas} h` : null,
-    minutos > 0 ? `${minutos} min` : null,
+    dias > 0 ? f.dias(dias) : null,
+    horas > 0 ? f.horas(horas) : null,
+    minutos > 0 ? f.minutos(minutos) : null,
   ].filter(Boolean);
-  return `relógio da sessão: ${sinal}${partes.length > 0 ? partes.join(" ") : "0 min"}`;
+  return f.deslocamento(`${sinal}${partes.length > 0 ? partes.join(" ") : f.minutos(0)}`);
 }
 
 /** Segundos desde o login, como "+1 min 30 s" (para as surpresas). */
@@ -42,10 +45,11 @@ export function formatRelativo(segundos: number): string {
   const horas = Math.floor(total / 3600);
   const minutos = Math.floor((total % 3600) / 60);
   const resto = total % 60;
+  const f = t.admin.formato;
   const partes = [
-    horas > 0 ? `${horas} h` : null,
-    minutos > 0 ? `${minutos} min` : null,
-    resto > 0 ? `${resto} s` : null,
+    horas > 0 ? f.horas(horas) : null,
+    minutos > 0 ? f.minutos(minutos) : null,
+    resto > 0 ? f.segundos(resto) : null,
   ].filter(Boolean);
-  return `+${partes.length > 0 ? partes.join(" ") : "0 s"}`;
+  return `+${partes.length > 0 ? partes.join(" ") : f.segundos(0)}`;
 }
