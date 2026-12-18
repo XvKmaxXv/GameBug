@@ -51,16 +51,28 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   const timers = useRef(new Map<number, ReturnType<typeof setTimeout>>());
   const seq = useRef(0);
 
-  const fechar = useCallback((id: number) => {
+  /** Os toasts na tela, fora do estado: o toast novo sabe na hora quem sai pelo limite. */
+  const atuais = useRef<Toast[]>([]);
+
+  const soltarTimer = (id: number) => {
     clearTimeout(timers.current.get(id));
     timers.current.delete(id);
-    setToasts((lista) => lista.filter((x) => x.id !== id));
+  };
+
+  const fechar = useCallback((id: number) => {
+    soltarTimer(id);
+    atuais.current = atuais.current.filter((x) => x.id !== id);
+    setToasts(atuais.current);
   }, []);
 
   const toast = useCallback(
     (input: ToastInput) => {
       const id = ++seq.current;
-      setToasts((lista) => [...lista, { ...input, id }].slice(-TOAST_MAXIMO));
+      const todos = [...atuais.current, { ...input, id }];
+      // O que sai pelo limite leva junto o seu timer.
+      for (const x of todos.slice(0, -TOAST_MAXIMO)) soltarTimer(x.id);
+      atuais.current = todos.slice(-TOAST_MAXIMO);
+      setToasts(atuais.current);
       timers.current.set(
         id,
         setTimeout(() => fechar(id), TOAST_DURACAO_MS),
