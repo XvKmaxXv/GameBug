@@ -15,7 +15,7 @@ describe("AreasService", () => {
     const { service, createMany } = servico();
     await service.record(sessao(1), "catalogo");
     await service.record(sessao(1), "catalogo");
-    await service.record(sessao(1), "carrinho");
+    await service.record(sessao(1), "checkout");
     expect(createMany).toHaveBeenCalledTimes(2);
     const { at, realAt } = createMany.mock.calls[0]![0].data[0]!;
     expect(at.getTime() - realAt.getTime()).toBe(3_600_000);
