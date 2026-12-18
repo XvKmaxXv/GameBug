@@ -117,6 +117,27 @@ describe("Bell", () => {
     expect(botao()).toHaveFocus();
   });
 
+  test("Esc dentro de outro diálogo não fecha o painel do sino", async () => {
+    mockApi({
+      "GET /notifications": { status: 200, body: lista([notificacao(1)]) },
+      "GET /auth/me": { status: 200, body: ME_QA },
+    });
+    renderComAuth(
+      <ComNotificacoes>
+        <Bell />
+        <div role="dialog" aria-label="Outro diálogo">
+          <button type="button">Dentro</button>
+        </div>
+      </ComNotificacoes>,
+      logado,
+    );
+    await userEvent.click(botao());
+    expect(screen.getByRole("dialog", { name: "Notificações" })).toBeInTheDocument();
+    screen.getByRole("button", { name: "Dentro" }).focus();
+    await userEvent.keyboard("{Escape}");
+    expect(screen.getByRole("dialog", { name: "Notificações" })).toBeInTheDocument();
+  });
+
   test("clique fora fecha o painel e devolve o foco ao sino", async () => {
     montar([notificacao(1)]);
     await userEvent.click(botao());
