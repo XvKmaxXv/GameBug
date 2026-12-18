@@ -396,6 +396,43 @@ describe("rotas da assinatura não vazam código de bug nem sintoma (subscriptio
     confere("PUT /api/subscription/card", await sub.cartao(CARTAO), 200);
     confere("GET /api/subscription/charges", await sub.cobrancas(), 200);
   }, 30_000);
+
+  it("teste grátis: assinar, ler, os planos, cancelar no teste e assinar de novo", async () => {
+    const server = app.getHttpServer();
+    const l = await login(server, "subscription_bug_user");
+    const sub = cliente(server, l.accessToken);
+    const jogos = acesso(server, l.accessToken);
+    const proibidos = [
+      "SUB_",
+      ...SUBSCRIPTION_BUGS.map((b) => b.code),
+      ...SUBSCRIPTION_BUGS.map((b) => b.symptom),
+    ];
+    const confere = (rotulo: string, r: request.Response, status: number) => {
+      expect(r.status, `${rotulo} respondeu ${r.status}: ${r.text}`).toBe(status);
+      const partes = [r.text ?? "", JSON.stringify(r.headers)];
+      for (const proibido of proibidos)
+        for (const parte of partes) expect(parte, `${rotulo} vazou "${proibido}"`).not.toContain(proibido);
+      return r;
+    };
+    const rally = GAMES.find((g) => g.slug === "rally-das-dunas")!.id;
+
+    confere(
+      "POST /api/subscription teste grátis",
+      await sub.assinar({ plano: "basico", teste_gratis: true, cartao: CARTAO }),
+      201,
+    );
+    expect((await sub.get()).body.status).toBe("teste");
+    confere("GET /api/subscription em teste", await sub.get(), 200);
+    confere("GET /api/plans em teste", await sub.plans(), 200);
+    confere("POST /api/library/{id}/play em teste", await jogos.jogar(rally), 200);
+    confere("GET /api/subscription/charges em teste", await sub.cobrancas(), 200);
+    confere("DELETE /api/subscription no teste", await sub.cancelar(), 200);
+    confere("GET /api/subscription cancelada no teste", await sub.get(), 200);
+    // De novo com teste grátis: o status depende do estado e dos bugs do pacote; aqui só importa não vazar.
+    const deNovo = await sub.assinar({ plano: "premium", teste_gratis: true, cartao: CARTAO });
+    confere("POST /api/subscription teste de novo", deNovo, deNovo.status);
+    expect([201, 409]).toContain(deNovo.status);
+  }, 30_000);
 });
 
 describe("rotas da área do usuário não vazam código de bug nem sintoma (profile_bug_user, com os 12 bugs)", () => {
@@ -582,6 +619,26 @@ describe("notificações e incidentes não vazam código de bug nem sintoma (res
       503,
     );
     await encerra();
+
+    // Lentidão (o SLEEP é trocado): as respostas saem, atrasadas.
+    confere("POST /api/test/incident lentidao", await inicia({ tipo: "lentidao", segundos: 60 }), 201);
+    confere("GET /api/cart com lentidão", await auth(request(server).get("/api/cart")), 200);
+    confere(
+      "GET /api/test/incident com lentidão",
+      await auth(request(server).get("/api/test/incident")),
+      200,
+    );
+    await encerra();
+
+    // Queda da conexão: a ação que altera dados fica sem resposta; o que vem depois responde.
+    confere("POST /api/test/incident queda", await inicia({ tipo: "queda_conexao", segundos: 60 }), 201);
+    await expect(auth(request(server).post("/api/cart/items")).send({ jogo_id: 3 })).rejects.toThrow();
+    confere("GET /api/cart depois da queda", await auth(request(server).get("/api/cart")), 200);
+    confere(
+      "GET /api/test/incident depois da queda",
+      await auth(request(server).get("/api/test/incident")),
+      200,
+    );
     confere("GET /api/notifications", await auth(request(server).get("/api/notifications")), 200);
 
     // Canal: abre, gera uma notificação (compra aprovada), lê o que chegar e fecha.
