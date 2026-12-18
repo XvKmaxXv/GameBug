@@ -1,14 +1,17 @@
 import Markdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { Navigate, NavLink, useParams } from "react-router-dom";
-import { DOC_PAGES } from "@/docs/content";
+import { COMECE_AQUI, DOC_PAGES, type DocPage } from "@/docs/content";
 import { t } from "@/i18n/pt-BR";
 import { cn } from "@/lib/utils";
 import { NotFoundPage } from "./NotFoundPage";
 
+/** Ordem do índice: "Comece aqui" no topo, depois as páginas do produto. */
+const INDICE: readonly DocPage[] = [COMECE_AQUI, ...DOC_PAGES];
+
 export function DocsPage() {
   const { slug } = useParams();
-  const page = slug ? DOC_PAGES.find((p) => p.slug === slug) : DOC_PAGES[0];
+  const page = slug ? INDICE.find((p) => p.slug === slug) : DOC_PAGES[0];
 
   if (!page) return <NotFoundPage />;
   // A introdução mora em /docs (é para lá que o índice aponta): o endereço com o slug dela não duplica a página.
@@ -22,10 +25,10 @@ export function DocsPage() {
             {t.docs.titulo}
           </p>
           <ul className="flex flex-col gap-1">
-            {DOC_PAGES.map((p, i) => (
+            {INDICE.map((p) => (
               <li key={p.slug}>
                 <NavLink
-                  to={i === 0 ? "/docs" : `/docs/${p.slug}`}
+                  to={p === DOC_PAGES[0] ? "/docs" : `/docs/${p.slug}`}
                   end
                   className={cn(
                     "block rounded-md px-3 py-2 text-sm hover:bg-slate-800",

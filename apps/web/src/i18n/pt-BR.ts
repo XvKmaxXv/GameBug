@@ -72,6 +72,7 @@ export const t = {
     criarConta: "Criar conta",
     usuariosTeste: "Usuários de teste",
     senhaComum: "Senha de todos:",
+    comeceAqui: "Novo por aqui? Comece pela carta da Bugs S.A.",
     verGuia: "Ver o guia de teste",
     informeUsuario: "Informe o usuário ou e-mail.",
     informeSenha: "Informe a senha.",

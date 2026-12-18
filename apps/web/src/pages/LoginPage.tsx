@@ -170,9 +170,14 @@ export function LoginPage() {
         <p className="mt-2">
           {t.login.senhaComum} <code className="font-mono text-violet-300">{SENHA_COMUM}</code>
         </p>
-        <Link to="/docs/90-guia-de-teste" className="mt-2 inline-block text-violet-300 hover:underline">
-          {t.login.verGuia}
-        </Link>
+        <div className="mt-2 flex flex-col gap-1">
+          <Link to="/docs/comece-aqui" className="text-violet-300 hover:underline">
+            {t.login.comeceAqui}
+          </Link>
+          <Link to="/docs/90-guia-de-teste" className="text-violet-300 hover:underline">
+            {t.login.verGuia}
+          </Link>
+        </div>
       </section>
     </div>
   );

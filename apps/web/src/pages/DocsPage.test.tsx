@@ -22,6 +22,21 @@ function renderDocs(path = "/docs") {
 }
 
 describe("DocsPage", () => {
+  test("Comece aqui: a carta da Bugs S.A. fica no topo do índice e liga as páginas citadas", () => {
+    renderDocs("/docs/comece-aqui");
+    const links = within(screen.getByRole("navigation")).getAllByRole("link");
+    expect(links[0]).toHaveTextContent("Comece aqui: carta da Bugs S.A.");
+    expect(links[0]).toHaveAttribute("aria-current", "page");
+    const artigo = screen.getByRole("article");
+    expect(
+      within(artigo).getByRole("heading", { level: 1, name: /Bugs S\.A\. — Contratação de QA/ }),
+    ).toBeInTheDocument();
+    expect(within(artigo).getAllByRole("link", { name: "/docs/01-autenticacao" })[0]).toHaveAttribute(
+      "href",
+      "/docs/01-autenticacao",
+    );
+  });
+
   test("a introdução tem um endereço só: /docs/<primeira> vai para /docs", () => {
     renderDocs(`/docs/${DOC_PAGES[0]!.slug}`);
     expect(screen.getByText("endereço /docs")).toBeInTheDocument();
