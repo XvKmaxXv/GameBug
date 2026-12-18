@@ -6,7 +6,7 @@ import { afterEach, describe, expect, test, vi } from "vitest";
 import { jogo, ligarVariacoes, logado, renderComAuth } from "@/catalog/test-utils";
 import { cart } from "@/commerce/test-cart";
 import { DATE_ORDER, LIST_QUIET } from "@/presentation/ids";
-import { mockApi } from "@/test/api";
+import { mockApi, problem } from "@/test/api";
 import { LibraryPage, normalizeSearch } from "./LibraryPage";
 
 function JogarFalso() {
@@ -368,6 +368,41 @@ describe("LibraryPage: do plano", () => {
       "Não conseguimos cobrar a sua assinatura: Saldo insuficiente. Atualize o cartão até 07/12/2026",
     );
     expect(screen.getByRole("button", { name: "Jogar" })).toBeDisabled();
+  });
+  test("pendente: o texto genérico não pisca antes do aviso com o prazo", async () => {
+    let responder: (r: Response) => void = () => {};
+    const fetchMock = mockApi({
+      "GET /library": { status: 200, body: { ...LIB, do_plano: { acesso: false, jogos } } },
+    });
+    const base = fetchMock.getMockImplementation()!;
+    fetchMock.mockImplementation((u: string, init: RequestInit = {}) =>
+      u.endsWith("/subscription") ? new Promise<Response>((r) => (responder = r)) : base(u, init),
+    );
+    abrir();
+    await abaPlano();
+    await screen.findByRole("button", { name: "Jogar" });
+    expect(screen.queryByText("Sua assinatura está com pagamento pendente.")).toBeNull();
+    responder(
+      new Response(
+        JSON.stringify({
+          status: "pendente",
+          pendente_desde: "2026-12-01",
+          motivo_recusa: "Saldo insuficiente.",
+        }),
+        { status: 200, headers: { "content-type": "application/json" } },
+      ),
+    );
+    expect(await screen.findByRole("alert")).toHaveTextContent("Atualize o cartão até 07/12/2026");
+  });
+
+  test("pendente sem conseguir ler a assinatura: mostra o texto genérico", async () => {
+    mockApi({
+      "GET /library": { status: 200, body: { ...LIB, do_plano: { acesso: false, jogos } } },
+      "GET /subscription": problem(500, "Erro interno."),
+    });
+    abrir();
+    await abaPlano();
+    expect(await screen.findByRole("alert")).toHaveTextContent("Sua assinatura está com pagamento pendente.");
   });
 });
 

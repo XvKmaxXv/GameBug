@@ -247,7 +247,8 @@ function DoPlano({ busca, ordem }: Filtro) {
   const lista = filtrarEOrdenar(doPlano.jogos, busca, ordem, null);
   return (
     <div className="flex flex-col gap-3">
-      {pendente && (
+      {/* O aviso espera a assinatura: com o prazo quando ela chega, o texto genérico só se a leitura falhar. */}
+      {pendente && !assinatura.isPending && (
         <p role="alert" className="rounded-md border border-amber-500 p-3 text-sm text-amber-200">
           {a?.pendente_desde
             ? t.assinatura.avisoPendente(a.motivo_recusa ?? "", formatDayBr(pendingLastDay(a.pendente_desde)))
