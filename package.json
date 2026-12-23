@@ -2,6 +2,7 @@
   "name": "gamebug",
   "private": true,
   "description": "GameBug: ambiente de treino para QA (site de jogos fictício)",
+  "author": "Matheus Peyerl",
   "packageManager": "pnpm@10.34.10",
   "engines": {
     "node": ">=22"
