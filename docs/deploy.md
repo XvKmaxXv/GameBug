@@ -162,7 +162,7 @@ chmod 600 ~/.ssh/config
 Clone o código (na primeira vez o SSH pergunta se confia no GitHub: responda `yes`):
 
 ```bash
-git clone git@github.com:XvKmaxXv/GameBug.git
+git clone git@github.com:matheus-peyerl/GameBug.git
 cd GameBug
 ```
 
